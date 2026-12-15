@@ -1,0 +1,63 @@
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import 'growing_button.dart';
+
+/// Asks before something that cannot be undone. Closing the dialog in any
+/// other way than with [action] means no.
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+  required String cancel,
+}) async {
+  final confirmed = await showShadDialog<bool>(
+    context: context,
+    barrierLabel: cancel,
+    builder: (context) {
+      final theme = ShadTheme.of(context);
+      return Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: title,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: ShadDialog.alert(
+            removeBorderRadiusWhenTiny: false,
+            radius: theme.radius,
+            border: Border.all(color: theme.colorScheme.border, width: 2),
+            titleStyle: theme.textTheme.h2,
+            titleTextAlign: TextAlign.start,
+            descriptionStyle: theme.textTheme.p,
+            descriptionTextAlign: TextAlign.start,
+            gap: 12,
+            title: Text(title),
+            description: Text(message),
+            // Not the dialog's actions, which do not wrap.
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  GrowingButton(
+                    label: cancel,
+                    onPressed: () => Navigator.pop(context, false),
+                  ),
+                  GrowingButton(
+                    label: action,
+                    variant: ShadButtonVariant.destructive,
+                    onPressed: () => Navigator.pop(context, true),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+  return confirmed ?? false;
+}

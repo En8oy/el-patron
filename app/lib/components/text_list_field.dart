@@ -1,0 +1,122 @@
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import 'growing_button.dart';
+import 'growing_input.dart';
+
+/// A list of short texts, one field each, to add to and remove from.
+class TextListField extends StatefulWidget {
+  const TextListField({
+    super.key,
+    required this.label,
+    required this.hint,
+    required this.itemName,
+    required this.initial,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String hint;
+
+  /// What one text is called, such as "message".
+  final String itemName;
+
+  final List<String> initial;
+
+  /// Gets every text as typed, also the empty ones.
+  final ValueChanged<List<String>> onChanged;
+
+  @override
+  State<TextListField> createState() => _TextListFieldState();
+}
+
+class _TextListFieldState extends State<TextListField> {
+  late final _items = [for (final text in widget.initial) _Item(text)];
+
+  @override
+  void dispose() {
+    for (final item in _items) {
+      item.dispose();
+    }
+    super.dispose();
+  }
+
+  void _report() =>
+      widget.onChanged([for (final item in _items) item.text.text]);
+
+  void _add() {
+    final item = _Item('');
+    setState(() => _items.add(item));
+    _report();
+    item.focus.requestFocus();
+  }
+
+  void _remove(_Item item) {
+    setState(() => _items.remove(item));
+    _report();
+    // Its field still uses it until the next frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => item.dispose());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final name = widget.itemName;
+    final title = '${name[0].toUpperCase()}${name.substring(1)}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        Text(
+          widget.label,
+          style: theme.textTheme.small.copyWith(
+            color: theme.colorScheme.foreground,
+          ),
+        ),
+        Text(widget.hint, style: theme.textTheme.muted),
+        for (final (i, item) in _items.indexed)
+          Row(
+            key: ObjectKey(item),
+            spacing: 8,
+            children: [
+              Expanded(
+                child: GrowingInput(
+                  name: '$title ${i + 1}',
+                  controller: item.text,
+                  focusNode: item.focus,
+                  onChanged: (_) => _report(),
+                ),
+              ),
+              ShadIconButton.ghost(
+                icon: Icon(
+                  LucideIcons.x,
+                  size: 20,
+                  applyTextScaling: true,
+                  semanticLabel: 'Remove $name ${i + 1}',
+                ),
+                onPressed: () => _remove(item),
+              ),
+            ],
+          ),
+        GrowingButton(
+          label: 'Add a $name',
+          icon: LucideIcons.plus,
+          onPressed: _add,
+        ),
+      ],
+    );
+  }
+}
+
+class _Item {
+  _Item(String text) : text = TextEditingController(text: text);
+
+  final TextEditingController text;
+  final focus = FocusNode();
+
+  void dispose() {
+    text.dispose();
+    focus.dispose();
+  }
+}

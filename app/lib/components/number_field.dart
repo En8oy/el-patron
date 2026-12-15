@@ -7,7 +7,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 /// Every valid number is reported as it is typed. When the text becomes empty
 /// or invalid, the number the field had when it gained the focus is reported
 /// again, and shows once the person leaves the field. With [onCleared], an
-/// empty field means no number instead.
+/// empty field means no number instead, and with [zeroClears] so does a zero.
 class NumberField extends StatefulWidget {
   const NumberField({
     super.key,
@@ -15,12 +15,14 @@ class NumberField extends StatefulWidget {
     required this.value,
     required this.onChanged,
     this.onCleared,
+    this.zeroClears = false,
   });
 
   final String label;
   final int? value;
   final ValueChanged<int> onChanged;
   final VoidCallback? onCleared;
+  final bool zeroClears;
 
   @override
   State<NumberField> createState() => _NumberFieldState();
@@ -56,7 +58,8 @@ class _NumberFieldState extends State<NumberField> {
     final number = int.tryParse(text);
     if (number != null && number > 0) {
       _report(number);
-    } else if (text.isEmpty && widget.onCleared != null) {
+    } else if (widget.onCleared != null &&
+        (text.isEmpty || widget.zeroClears)) {
       _report(null);
     } else if (_held != null) {
       _report(_remembered);

@@ -30,6 +30,31 @@ class HostState<T> extends State<Host<T>> {
   });
 }
 
+/// Sets the window and text size until the end of the test.
+void setView(
+  WidgetTester tester, {
+  Size size = const Size(390, 844),
+  double textScale = 1,
+}) {
+  tester.view
+    ..physicalSize = size
+    ..devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+/// Every control is at least 44 by 44 and has a name.
+Future<void> expectReachableControls(WidgetTester tester) async {
+  await expectLater(
+    tester,
+    meetsGuideline(
+      const MinimumTapTargetGuideline(size: Size(44, 44), link: ''),
+    ),
+  );
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+}
+
 /// Pumps a component in a scrolling page with the app theme.
 Future<HostState<T>> pumpHost<T>(
   WidgetTester tester, {
@@ -38,12 +63,7 @@ Future<HostState<T>> pumpHost<T>(
   Size size = const Size(390, 844),
   double textScale = 1,
 }) async {
-  tester.view
-    ..physicalSize = size
-    ..devicePixelRatio = 1;
-  tester.platformDispatcher.textScaleFactorTestValue = textScale;
-  addTearDown(tester.view.reset);
-  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  setView(tester, size: size, textScale: textScale);
   await tester.pumpWidget(
     ShadApp(
       theme: patronTheme(Brightness.light),

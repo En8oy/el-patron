@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
-import 'package:uuid/uuid.dart';
 
+import '../domain/id.dart';
 import '../domain/schedule.dart';
 import '../domain/task.dart';
 import 'converters.dart';
@@ -142,8 +142,6 @@ class AppDatabase extends _$AppDatabase {
     return id;
   }
 }
-
-String newId() => const Uuid().v4();
 
 DateTime _utcNow() => DateTime.now().toUtc();
 

@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../domain/activation.dart';
+import '../domain/id.dart';
 import '../domain/routine.dart';
 import '../domain/schedule.dart';
 import '../domain/task.dart';

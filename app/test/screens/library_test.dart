@@ -1,0 +1,368 @@
+import 'package:drift/native.dart';
+import 'package:el_patron/app.dart';
+import 'package:el_patron/components/task_form.dart';
+import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/routine_repository.dart';
+import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/domain/task.dart';
+import 'package:el_patron/domain/task_bank.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../components/harness.dart';
+
+const gym = Task(
+  id: 'gym',
+  name: 'Gym',
+  type: TaskType.exercise,
+  closing: Closing.quantity,
+  goal: Minutes(45),
+);
+const english = Task(
+  id: 'english',
+  name: 'English',
+  type: TaskType.study,
+  closing: Closing.requiredNote,
+);
+const phone = Size(390, 844);
+const desktop = Size(1200, 800);
+
+void main() {
+  late AppDatabase db;
+  late TaskRepository tasks;
+  late RoutineRepository routines;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    tasks = TaskRepository(db);
+    routines = RoutineRepository(db);
+  });
+  tearDown(() => db.close());
+
+  /// Opens the app, and closes it at the end of [body].
+  void testApp(
+    String name,
+    Future<void> Function(WidgetTester tester) body, {
+    List<Task> library = const [],
+    int routinesWithGym = 0,
+    Size size = phone,
+    double textScale = 1,
+  }) => testWidgets(name, (tester) async {
+    setView(tester, size: size, textScale: textScale);
+    await tester.runAsync(() async {
+      for (final task in library) {
+        await tasks.save(task);
+      }
+      for (var i = 1; i <= routinesWithGym; i++) {
+        await routines.save(
+          Routine(
+            id: 'routine-$i',
+            name: 'Routine $i',
+            entries: [RoutineEntry(id: 'entry-$i', task: gym)],
+          ),
+        );
+      }
+    });
+    await tester.pumpWidget(ElPatronApp(database: db));
+    await tester.pumpAndSettle();
+    await body(tester);
+    // Closing the streams of the database takes one more frame.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+
+  // The database answers in real time, which a widget test does not have.
+  Future<List<Task>> stored(WidgetTester tester) async =>
+      (await tester.runAsync(() => tasks.watchAll().first))!;
+
+  Future<void> tapText(WidgetTester tester, String text) =>
+      tapOn(tester, find.text(text));
+
+  testApp('create, edit and delete a task', (tester) async {
+    await tapText(tester, 'Create a task');
+    await type(tester, 'Name', 'Gym');
+    await tapText(tester, 'Save');
+    expect(find.byType(TaskForm), findsNothing);
+    expect((await stored(tester)).single.name, 'Gym');
+
+    await tapText(tester, 'Gym');
+    await type(tester, 'Name', 'Swimming');
+    await tapText(tester, 'Save');
+    expect(find.text('Gym'), findsNothing);
+    expect((await stored(tester)).single.name, 'Swimming');
+
+    await tapText(tester, 'Swimming');
+    await tapText(tester, 'Delete task');
+    expect(find.text('Delete Swimming?'), findsOneWidget);
+    await tapText(tester, 'Keep it');
+    expect(await stored(tester), hasLength(1));
+    expect(find.byType(TaskForm), findsOneWidget);
+
+    await tapText(tester, 'Delete task');
+    await tapText(tester, 'Delete');
+    expect(await stored(tester), isEmpty);
+    expect(find.text('Create a task'), findsOneWidget);
+  });
+
+  testApp(
+    'deleting a task in 2 routines warns first',
+    library: [gym],
+    routinesWithGym: 2,
+    (tester) async {
+      expect(find.textContaining('in 2 routines'), findsOneWidget);
+      await tapText(tester, 'Gym');
+      await tapText(tester, 'Delete task');
+      expect(
+        find.text(
+          'Gym is used in 2 routines. It will be taken out of them too.',
+        ),
+        findsOneWidget,
+      );
+      expect(await stored(tester), [gym]);
+
+      await tapText(tester, 'Delete');
+      expect(await stored(tester), isEmpty);
+      final left = await tester.runAsync(() => routines.watchAll().first);
+      for (final routine in left!) {
+        expect(routine.entries, isEmpty);
+      }
+    },
+  );
+
+  testApp(
+    'one routine is named in the singular',
+    library: [gym, english],
+    routinesWithGym: 1,
+    (tester) async {
+      expect(find.text('45 minutes, in 1 routine'), findsOneWidget);
+      expect(find.text('Not in a routine yet'), findsOneWidget);
+      await tapText(tester, 'Gym');
+      await tapText(tester, 'Delete task');
+      expect(
+        find.text('Gym is used in 1 routine. It will be taken out of it too.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testApp('adding from the bank opens TaskForm filled in, and saves only on '
+      'Save', (tester) async {
+    final legDay = taskBank[BankSubject.exercise]!.first;
+    await tapText(tester, 'Open the task bank');
+    await tapText(tester, legDay.name);
+    expect(textIn(tester, 'Name'), legDay.name);
+    expect(textIn(tester, 'Step 1'), legDay.steps.first);
+    expect(find.text('Delete task'), findsNothing);
+    expect(await stored(tester), isEmpty);
+
+    // Back to the bank, with nothing to lose.
+    await tapText(tester, 'Cancel');
+    expect(await stored(tester), isEmpty);
+
+    await tapText(tester, legDay.name);
+    await type(tester, 'Name', 'My leg day');
+    await tapText(tester, 'Save');
+    final task = (await stored(tester)).single;
+    expect(task.id, isNot(legDay.id));
+    expect(task.name, 'My leg day');
+    expect(task.steps, legDay.steps);
+    expect(task.usualSchedule, legDay.usualSchedule);
+    // In the library again, where the new task is.
+    expect(find.text('My leg day'), findsOneWidget);
+    expect(find.text('Library'), findsOneWidget);
+  });
+
+  testApp('the same bank task can be added twice', (tester) async {
+    for (final open in ['Open the task bank', 'Task bank']) {
+      await tapText(tester, open);
+      await tapText(tester, 'Read');
+      await tapText(tester, 'Save');
+    }
+    expect(await stored(tester), hasLength(2));
+  });
+
+  testApp('the bank can be left', library: [gym], (tester) async {
+    await tapText(tester, 'Task bank');
+    expect(find.text('Gym'), findsNothing);
+    await tapOn(tester, find.bySemanticsLabel('Back'));
+    expect(find.text('Gym'), findsOneWidget);
+  });
+
+  testWidgets('says that the library is loading, then shows it', (
+    tester,
+  ) async {
+    setView(tester);
+    await tester.pumpWidget(ElPatronApp(database: db));
+    expect(find.text('Opening your library'), findsOneWidget);
+    expect(find.text('Create a task'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text('Opening your library'), findsNothing);
+    expect(find.text('Create a task'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+
+  testApp('a task that cannot be saved stays in the form', (tester) async {
+    await tapText(tester, 'Create a task');
+    await type(tester, 'Name', 'Gym');
+    await tester.runAsync(
+      () => db.customStatement(
+        'CREATE TRIGGER full BEFORE INSERT ON tasks '
+        "BEGIN SELECT RAISE(FAIL, 'disk full'); END",
+      ),
+    );
+    await tapText(tester, 'Save');
+    expect(find.text('The task was not saved'), findsOneWidget);
+    expect(textIn(tester, 'Name'), 'Gym');
+
+    await tester.runAsync(() => db.customStatement('DROP TRIGGER full'));
+    await tapText(tester, 'Save');
+    expect((await stored(tester)).single.name, 'Gym');
+    await tester.pumpAndSettle(const Duration(seconds: 10));
+  });
+
+  group('on a wide window', () {
+    testApp(
+      'a task is edited beside the list',
+      library: [gym, english],
+      size: desktop,
+      (tester) async {
+        await tapText(tester, 'Gym');
+        expect(find.text('English').hitTestable(), findsOneWidget);
+        expect(textIn(tester, 'Name'), 'Gym');
+        await type(tester, 'Name', 'Swimming');
+        await tapText(tester, 'Save');
+        expect(find.byType(TaskForm), findsNothing);
+        expect(
+          [for (final t in await stored(tester)) t.name],
+          ['English', 'Swimming'],
+        );
+      },
+    );
+
+    testApp(
+      'choosing another task asks about unsaved changes',
+      library: [gym, english],
+      size: desktop,
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'English');
+        expect(textIn(tester, 'Name'), 'English');
+
+        await type(tester, 'Name', 'French');
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Keep editing');
+        expect(textIn(tester, 'Name'), 'French');
+
+        await tapText(tester, 'New task');
+        await tapText(tester, 'Leave');
+        expect(textIn(tester, 'Name'), '');
+        expect(await stored(tester), [english, gym]);
+      },
+    );
+
+    testApp(
+      'deleting the open task closes its form',
+      library: [gym, english],
+      size: desktop,
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Delete task');
+        await tapText(tester, 'Delete');
+        expect(find.byType(TaskForm), findsNothing);
+        expect(await stored(tester), [english]);
+      },
+    );
+
+    testApp(
+      'narrowing the window keeps what was typed',
+      library: [gym, english],
+      size: desktop,
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await type(tester, 'Name', 'Swimming');
+        tester.view.physicalSize = phone;
+        await tester.pumpAndSettle();
+        expect(textIn(tester, 'Name'), 'Swimming');
+
+        // The back button closes the form, not the app.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tapText(tester, 'Leave');
+        expect(find.byType(TaskForm), findsNothing);
+        expect(find.text('English'), findsOneWidget);
+      },
+    );
+  });
+
+  final long = 'Extraordinarily${'long' * 12} name';
+  for (final (size, textScale) in [
+    (const Size(320, 568), 2.0),
+    (const Size(900, 412), 2.0),
+    (desktop, 1.0),
+  ]) {
+    testApp(
+      'everything is reachable at ${size.width} px and $textScale text',
+      library: [
+        gym.copyWith(name: long),
+        english,
+        for (var i = 0; i < 15; i++)
+          Task(
+            id: '$i',
+            name: 'Task $i',
+            type: TaskType.other,
+            closing: Closing.optionalNote,
+          ),
+      ],
+      routinesWithGym: 1,
+      size: size,
+      textScale: textScale,
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await expectReachableControls(tester);
+        await tester.scrollUntilVisible(
+          find.text('Task 9'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tapText(tester, 'Task 9');
+        await tapText(tester, 'Cancel');
+        await tester.scrollUntilVisible(
+          find.text(long),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tapText(tester, long);
+        await expectReachableControls(tester);
+        await tapText(tester, 'Delete task');
+        await expectReachableControls(tester);
+        await tapText(tester, 'Keep it');
+        await tapText(tester, 'Cancel');
+        await tester.scrollUntilVisible(
+          find.text('Task bank'),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tapText(tester, 'Task bank');
+        await expectReachableControls(tester);
+        await tapText(tester, taskBank.values.last.last.name);
+        await expectReachableControls(tester);
+        await tapText(tester, 'Cancel');
+        semantics.dispose();
+      },
+    );
+
+    testApp(
+      'the empty library fits ${size.width} px and $textScale text',
+      size: size,
+      textScale: textScale,
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await expectReachableControls(tester);
+        await tapText(tester, 'Open the task bank');
+        semantics.dispose();
+      },
+    );
+  }
+}

@@ -5,6 +5,7 @@ import '../domain/schedule.dart';
 import 'frequency_picker.dart';
 import 'growing_button.dart';
 import 'number_field.dart';
+import 'problem_notice.dart';
 import 'weekday_picker.dart';
 
 /// What to tell the person about each problem, and how to fix it.
@@ -20,7 +21,8 @@ extension ScheduleProblemMessage on ScheduleProblem {
   };
 }
 
-const _defaultSchedule = Schedule(
+/// What the editor shows while it has no value.
+const defaultSchedule = Schedule(
   weekdays: {1, 2, 3, 4, 5},
   frequency: Every(defaultMinutes, window: defaultWindow),
 );
@@ -29,6 +31,10 @@ const _defaultInsideBlock = Schedule(
   weekdays: {},
   frequency: Every(defaultMinutes),
 );
+
+/// From this width on, the summary sits beside the fields, not below them.
+const summaryBesideWidth = 800.0;
+const _summaryWidth = 240.0;
 
 const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -59,7 +65,7 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
 
   Schedule get _schedule =>
       widget.value ??
-      (widget.block == null ? _defaultSchedule : _defaultInsideBlock);
+      (widget.block == null ? defaultSchedule : _defaultInsideBlock);
 
   bool get _inheritsHours => _schedule.frequency.windowOrNull == null;
 
@@ -91,13 +97,41 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
     final schedule = _schedule;
-    final block = widget.block;
-    final resolved = schedule.within(block);
+    final resolved = schedule.within(widget.block);
     // The resolved schedule also shows problems the block's hours cause.
     final problem = validate(resolved).firstOrNull;
+    final summary = problem == null
+        ? _Preview(timesFor(resolved.frequency))
+        : ProblemNotice(problem.message);
 
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final beside = constraints.maxWidth >= summaryBesideWidth;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          spacing: 20,
+          children: [
+            // Always a row, so that the fields keep their state on a resize.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 24,
+              children: [
+                Expanded(child: _fields(context, schedule, resolved)),
+                if (beside) SizedBox(width: _summaryWidth, child: summary),
+              ],
+            ),
+            if (!beside) summary,
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _fields(BuildContext context, Schedule schedule, Schedule resolved) {
+    final theme = ShadTheme.of(context);
+    final block = widget.block;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -145,10 +179,6 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
             const _Note('Leave it empty for no reminder'),
           ],
         ),
-        if (problem == null)
-          _Preview(timesFor(resolved.frequency))
-        else
-          _Problem(problem.message),
       ],
     );
   }
@@ -234,47 +264,6 @@ class _Preview extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Problem extends StatelessWidget {
-  const _Problem(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
-    final color = theme.colorScheme.destructive;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          border: Border.all(color: color, width: 2),
-          borderRadius: theme.radius,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
-          children: [
-            Icon(
-              LucideIcons.triangleAlert,
-              size: 20,
-              applyTextScaling: true,
-              color: color,
-            ),
-            Expanded(
-              child: Text(
-                message,
-                style: theme.textTheme.small.copyWith(color: color),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
