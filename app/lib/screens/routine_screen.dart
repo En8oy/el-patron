@@ -91,33 +91,35 @@ class _RoutineScreenState extends State<RoutineScreen>
       });
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: ShadTheme.of(context).colorScheme.background,
-    body: PlayingBuilder(
-      routines: widget.routines,
-      now: widget.now,
-      builder: (context, playing) => StreamBuilder(
-        stream: _routine,
-        builder: (context, snapshot) {
-          final routine = snapshot.data;
-          if (snapshot.hasError) {
-            return _page(
-              const ProblemNotice(
-                'This routine could not be opened. Close the app and open it '
-                'again.',
-              ),
-            );
-          }
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return _message('Opening the routine');
-          }
-          if (routine == null) {
-            return _message('This routine was deleted.');
-          }
-          final current = playing.data?.playing;
-          final plays = current?.routine.id == routine.id;
-          return _page(
-            routine.entries.isEmpty
+  Widget build(BuildContext context) => PopScope(
+    // A write that fails has to be able to say so.
+    canPop: !isBusy,
+    child: Scaffold(
+      backgroundColor: ShadTheme.of(context).colorScheme.background,
+      body: PlayingBuilder(
+        routines: widget.routines,
+        now: widget.now,
+        builder: (context, playing) => StreamBuilder(
+          stream: _routine,
+          builder: (context, snapshot) {
+            final routine = snapshot.data;
+            if (snapshot.hasError) {
+              return _page(
+                const ProblemNotice(
+                  'This routine could not be opened. Close the app and open it '
+                  'again.',
+                ),
+              );
+            }
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return _message('Opening the routine');
+            }
+            if (routine == null) {
+              return _message('This routine was deleted.');
+            }
+            final current = playing.data?.playing;
+            final plays = current?.routine.id == routine.id;
+            final content = routine.entries.isEmpty
                 ? EmptyState(
                     title: 'Nothing planned yet',
                     message:
@@ -126,29 +128,49 @@ class _RoutineScreenState extends State<RoutineScreen>
                     action: 'Add a task',
                     onAction: _add,
                   )
-                : _week(context, routine),
-            title: routine.name,
-            status: plays ? 'Playing' : null,
-            subtitle: plays ? current!.duration(playing.data!.now) : null,
-            actions: [
-              // Left out until it is known which one it is.
-              if (plays)
-                (label: 'Pause', icon: LucideIcons.pause, onPressed: pause)
-              else if (playing.hasData)
+                : _week(context, routine);
+            final overhang = routine.entries.isEmpty ? 0.0 : TaskRow.overhang;
+            return _page(
+              playing.hasError
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 24,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: overhang),
+                          child: const ProblemNotice(
+                            'What is playing could not be read, so this routine '
+                            'cannot be played or paused. Close the app and open '
+                            'it again.',
+                          ),
+                        ),
+                        content,
+                      ],
+                    )
+                  : content,
+              title: routine.name,
+              status: plays ? 'Playing' : null,
+              subtitle: plays ? current!.duration(playing.data!.now) : null,
+              actions: [
+                // Left out until it is known which one it is.
+                if (plays)
+                  (label: 'Pause', icon: LucideIcons.pause, onPressed: pause)
+                else if (playing.hasData)
+                  (
+                    label: 'Play',
+                    icon: LucideIcons.play,
+                    onPressed: () => play(routine),
+                  ),
                 (
-                  label: 'Play',
-                  icon: LucideIcons.play,
-                  onPressed: () => play(routine),
+                  label: 'Rename',
+                  icon: LucideIcons.pencil,
+                  onPressed: () => _rename(routine.name),
                 ),
-              (
-                label: 'Rename',
-                icon: LucideIcons.pencil,
-                onPressed: () => _rename(routine.name),
-              ),
-            ],
-            overhang: routine.entries.isEmpty ? 0 : TaskRow.overhang,
-          );
-        },
+              ],
+              overhang: overhang,
+            );
+          },
+        ),
       ),
     ),
   );
@@ -164,7 +186,8 @@ class _RoutineScreenState extends State<RoutineScreen>
     title: title,
     status: status,
     subtitle: subtitle,
-    onBack: () => Navigator.pop(context),
+    // Unlike pop, it obeys the PopScope.
+    onBack: () => Navigator.maybePop(context),
     actions: actions,
     overhang: overhang,
     child: child,

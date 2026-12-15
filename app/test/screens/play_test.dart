@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:el_patron/components/problem_notice.dart';
 import 'package:el_patron/components/tag.dart';
@@ -24,6 +26,60 @@ const untilChanged = 'Until I change it';
 const untilDay = 'Until a day I choose';
 const chooseDay = 'Choose a day';
 
+/// Keeps writes waiting until [finish].
+class HeldRoutines extends RoutineRepository {
+  HeldRoutines(super.db, {super.now});
+
+  final _gate = Completer<void>();
+
+  void finish({bool failing = false}) =>
+      failing ? _gate.completeError(Exception('disk full')) : _gate.complete();
+
+  @override
+  Future<void> play(String routineId, {DateTime? until}) async {
+    await _gate.future;
+    await super.play(routineId, until: until);
+  }
+
+  @override
+  Future<void> pause() async {
+    await _gate.future;
+    await super.pause();
+  }
+
+  @override
+  Future<void> update(
+    String id,
+    Routine Function(Routine latest) change, {
+    Future<void> Function()? afterwards,
+  }) async {
+    await _gate.future;
+    await super.update(id, change, afterwards: afterwards);
+  }
+}
+
+/// Reads what plays normally until [fail].
+class UnreadableRoutines extends RoutineRepository {
+  UnreadableRoutines(super.db, {super.now});
+
+  final _open = <StreamController<List<Activation>>>[];
+
+  void fail() {
+    for (final stream in _open) {
+      stream.addError(Exception('unreadable'));
+    }
+  }
+
+  @override
+  Stream<List<Activation>> watchActivations() {
+    final stream = StreamController<List<Activation>>();
+    final source = super.watchActivations().listen(stream.add);
+    stream.onCancel = source.cancel;
+    _open.add(stream);
+    return stream.stream;
+  }
+}
+
 void main() {
   late AppDatabase db;
   late RoutineRepository routines;
@@ -44,6 +100,7 @@ void main() {
     String? playing,
     Size size = phone,
     double textScale = 1,
+    RoutineRepository Function()? repository,
   }) => testWidgets(name, (tester) async {
     setView(tester, size: size, textScale: textScale);
     final opened = now;
@@ -60,7 +117,7 @@ void main() {
         theme: patronTheme(Brightness.light),
         home: RoutinesScreen(
           tasks: TaskRepository(db),
-          routines: routines,
+          routines: repository?.call() ?? routines,
           now: () => now,
         ),
       ),
@@ -240,6 +297,86 @@ void main() {
     expect(find.text('Playing'), findsNothing);
     expect(find.text('Play'), findsOneWidget);
   });
+
+  group('the screen of a routine stays during', () {
+    Future<void> tapPause(WidgetTester tester) => tapText(tester, 'Pause');
+    Future<void> tapPlay(WidgetTester tester) async {
+      await tapText(tester, 'Play');
+      await play(tester);
+    }
+
+    Future<void> rename(WidgetTester tester) async {
+      await tapText(tester, 'Rename');
+      await type(tester, 'Name', 'Holidays');
+      await tapOn(tester, inDialog('Rename'));
+    }
+
+    Future<void> backButton(WidgetTester tester) => tapText(tester, 'Back');
+    Future<void> systemBack(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    for (final (how, back) in [
+      ('the Back button', backButton),
+      ('the system back', systemBack),
+    ]) {
+      for (final (what, start, playing, failing, after) in [
+        ('a pause', tapPause, 'trip', false, 'Play'),
+        ('a pause that fails', tapPause, 'trip', true, 'Pause'),
+        ('a play', tapPlay, 'week', false, 'Pause'),
+        ('a play that fails', tapPlay, 'week', true, 'Play'),
+        ('a rename', rename, 'trip', false, 'Holidays'),
+      ]) {
+        late HeldRoutines held;
+        testRoutines(
+          '$what, against $how',
+          playing: playing,
+          repository: () => held = HeldRoutines(db, now: () => now),
+          (tester) async {
+            await tapText(tester, 'Vacation');
+            await start(tester);
+            await back(tester);
+            expect(find.byType(RoutineScreen), findsOneWidget);
+
+            held.finish(failing: failing);
+            await tester.pumpAndSettle();
+            expect(find.byType(RoutineScreen), findsOneWidget);
+            expect(find.text(after), findsOneWidget);
+            expect(
+              find.text('Nothing is lost. Try again.'),
+              failing ? findsOneWidget : findsNothing,
+            );
+            await tester.pumpAndSettle(const Duration(seconds: 10));
+
+            await back(tester);
+            expect(find.byType(RoutineScreen), findsNothing);
+          },
+        );
+      }
+    }
+  });
+
+  late UnreadableRoutines unreadable;
+  testRoutines(
+    'the screen of a routine says that what plays could not be read',
+    playing: 'trip',
+    repository: () => unreadable = UnreadableRoutines(db, now: () => now),
+    (tester) async {
+      await tapText(tester, 'Vacation');
+      unreadable.fail();
+      await tester.pumpAndSettle();
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      expect(
+        find.textContaining('What is playing could not be read'),
+        findsOneWidget,
+      );
+      expect(find.text('Play'), findsNothing);
+      expect(find.text('Pause'), findsNothing);
+      // The routine itself can still be seen and changed.
+      expect(find.text('Add a task'), findsOneWidget);
+    },
+  );
 
   final longName = 'Extraordinarily${'long' * 12} name';
   for (final (size, textScale) in [
