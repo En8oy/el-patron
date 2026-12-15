@@ -128,8 +128,12 @@ class RoutineRepository {
   });
 
   /// Makes the routine the active one, through the day of [until] if given.
+  /// Throws [RoutineGone] when there is no such routine.
   Future<void> play(String routineId, {DateTime? until}) =>
-      _activate(routineId, until);
+      _db.transaction(() async {
+        if (await _find(routineId) == null) throw const RoutineGone();
+        await _activate(routineId, until);
+      });
 
   /// Leaves no routine active.
   Future<void> pause() => _activate(null, null);

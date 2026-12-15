@@ -1,0 +1,278 @@
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import '../components/screen_band.dart';
+import '../data/routine_repository.dart';
+import '../data/task_repository.dart';
+import '../theme.dart';
+import 'library_screen.dart';
+import 'routines_screen.dart';
+import 'today_screen.dart';
+
+enum _Section {
+  today('Today', LucideIcons.sun),
+  routines('Routines', LucideIcons.calendarDays),
+  library('Library', LucideIcons.libraryBig);
+
+  const _Section(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+}
+
+/// The sections of the app and the bar to move between them. Each one stays as
+/// it was left.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({
+    super.key,
+    required this.tasks,
+    required this.routines,
+    required this.now,
+  });
+
+  final TaskRepository tasks;
+  final RoutineRepository routines;
+  final DateTime Function() now;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _library = GlobalKey<LibraryScreenState>();
+  final _routines = GlobalKey<RoutinesScreenState>();
+  var _current = _Section.today;
+
+  Future<void> _goTo(_Section section) async {
+    if (section == _current) return;
+    final mayLeave = switch (_current) {
+      _Section.today => true,
+      _Section.routines => !_routines.currentState!.isBusy,
+      _Section.library => await _library.currentState!.closeForm(),
+    };
+    if (mayLeave && mounted) setState(() => _current = section);
+  }
+
+  void _back() {
+    // The form beside the library closes itself first.
+    if (_current == _Section.library && _library.currentState!.hasOpenForm) {
+      return;
+    }
+    _goTo(_Section.today);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.widthOf(context) >= wideWindow;
+    return PopScope(
+      canPop: _current == _Section.today,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        backgroundColor: ShadTheme.of(context).colorScheme.background,
+        bottomNavigationBar: wide ? null : _BottomBar(_current, _goTo),
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (wide) _SideBar(_current, _goTo),
+            // The key keeps the sections when the bar changes its place.
+            Expanded(
+              key: const ValueKey('sections'),
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft: wide,
+                // All the sections are built: they cannot share one.
+                child: PrimaryScrollController.none(
+                  child: IndexedStack(
+                    sizing: StackFit.expand,
+                    index: _current.index,
+                    children: [
+                      TodayScreen(
+                        tasks: widget.tasks,
+                        routines: widget.routines,
+                        now: widget.now,
+                        onChooseRoutine: () => _goTo(_Section.routines),
+                      ),
+                      RoutinesScreen(
+                        key: _routines,
+                        tasks: widget.tasks,
+                        routines: widget.routines,
+                        now: widget.now,
+                      ),
+                      LibraryScreen(
+                        key: _library,
+                        tasks: widget.tasks,
+                        routines: widget.routines,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar(this.current, this.onChosen);
+
+  final _Section current;
+  final ValueChanged<_Section> onChosen;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ShadTheme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.background,
+        border: Border(top: BorderSide(color: colors.border, width: 2)),
+      ),
+      child: SafeArea(
+        top: false,
+        // Three names side by side leave no room for more in a narrow window.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.4,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Row(
+              children: [
+                for (final section in _Section.values)
+                  Expanded(
+                    child: _BarItem(
+                      section,
+                      selected: section == current,
+                      onPressed: () => onChosen(section),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SideBar extends StatelessWidget {
+  const _SideBar(this.current, this.onChosen);
+
+  final _Section current;
+  final ValueChanged<_Section> onChosen;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 240,
+    decoration: BoxDecoration(
+      border: Border(
+        right: BorderSide(
+          color: ShadTheme.of(context).colorScheme.border,
+          width: 2,
+        ),
+      ),
+    ),
+    child: SafeArea(
+      right: false,
+      // More would break the names.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.8,
+        child: SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.fromLTRB(12, 24, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              for (final section in _Section.values)
+                _BarItem(
+                  section,
+                  selected: section == current,
+                  beside: true,
+                  onPressed: () => onChosen(section),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A section in the bar. The current one has a colored spot behind its icon and
+/// a heavier name.
+class _BarItem extends StatelessWidget {
+  _BarItem(
+    this.section, {
+    required this.selected,
+    this.beside = false,
+    required this.onPressed,
+  }) : super(key: ValueKey('go to ${section.label}'));
+
+  final _Section section;
+  final bool selected;
+
+  /// Puts the name beside the icon instead of below.
+  final bool beside;
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final colors = theme.colorScheme;
+    final children = [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+        decoration: ShapeDecoration(
+          shape: const StadiumBorder(),
+          color: selected ? colors.band : null,
+        ),
+        child: Icon(
+          section.icon,
+          size: 20,
+          applyTextScaling: true,
+          color: selected ? colors.bandForeground : colors.mutedForeground,
+        ),
+      ),
+      Flexible(
+        fit: beside ? FlexFit.tight : FlexFit.loose,
+        child: Text(
+          section.label,
+          textAlign: beside ? TextAlign.start : TextAlign.center,
+          style: (selected ? theme.textTheme.h4 : theme.textTheme.small)
+              .copyWith(
+                fontSize: theme.textTheme.small.fontSize,
+                color: selected ? colors.foreground : colors.mutedForeground,
+              ),
+        ),
+      ),
+    ];
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: ShadButton.ghost(
+            // Zero lets the item grow with its text.
+            height: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+            onPressed: onPressed,
+            child: Expanded(
+              child: beside
+                  ? Row(spacing: 12, children: children)
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: children,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -622,6 +622,16 @@ void main() {
       expect(await activeRoutine(), isNull);
     });
 
+    test('playing one that is unknown or deleted is refused', () async {
+      await routines.play('x');
+      await routines.delete('r');
+      for (final id in ['r', 'never saved']) {
+        await expectLater(routines.play(id), throwsA(isA<RoutineGone>()));
+      }
+      expect(await activeRoutine(), 'x');
+      expect(await routines.watchActivations().first, hasLength(1));
+    });
+
     test('the last one wins when two start at the same moment', () async {
       await routines.play('r');
       await routines.pause();

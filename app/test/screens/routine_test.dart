@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
-import 'package:el_patron/app.dart';
 import 'package:el_patron/components/problem_notice.dart';
 import 'package:el_patron/components/schedule_editor.dart';
 import 'package:el_patron/components/task_form.dart';
@@ -173,7 +172,7 @@ void main() {
     await tester.pumpWidget(
       ShadApp(
         theme: patronTheme(Brightness.light),
-        home: RoutinesScreen(tasks: tasks, routines: shown),
+        home: RoutinesScreen(tasks: tasks, routines: shown, now: DateTime.now),
       ),
     );
     await tester.pumpAndSettle();
@@ -1129,7 +1128,11 @@ void main() {
       await tester.pumpWidget(
         ShadApp(
           theme: patronTheme(Brightness.light),
-          home: RoutinesScreen(tasks: tasks, routines: routines),
+          home: RoutinesScreen(
+            tasks: tasks,
+            routines: routines,
+            now: DateTime.now,
+          ),
         ),
       );
       expect(find.text('Opening your routines'), findsOneWidget);
@@ -1140,34 +1143,6 @@ void main() {
       await tester.pump(Duration.zero);
     });
   });
-
-  for (final size in [phone, desktop]) {
-    testWidgets('the library and the routines lead to each other at '
-        '${size.width} px', (tester) async {
-      setView(tester, size: size);
-      await tester.pumpWidget(ElPatronApp(database: db));
-      await tester.pumpAndSettle();
-      expect(find.text('Library'), findsOneWidget);
-      await tapText(tester, 'Routines');
-      expect(find.byType(RoutinesScreen), findsOneWidget);
-      await tapText(tester, 'Back');
-      expect(find.text('Library'), findsOneWidget);
-
-      await behind(tester, () => tasks.save(gym));
-      await tapText(tester, 'Gym');
-      await type(tester, 'Name', 'Swimming');
-      if (size == desktop) {
-        // An old copy left open could undo a change made from a routine.
-        await tapText(tester, 'Routines');
-        await tapText(tester, 'Leave');
-        expect(find.byType(RoutinesScreen), findsOneWidget);
-        await tapText(tester, 'Back');
-        expect(find.byType(TaskForm), findsNothing);
-      }
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(Duration.zero);
-    });
-  }
 
   final longName = 'Extraordinarily${'long' * 12} name';
   for (final (size, textScale) in [

@@ -1,0 +1,71 @@
+name: App
+
+on:
+  push:
+    paths:
+      - app/**
+      - .github/workflows/app.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.3
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux
+            artifact: el-patron-ubuntu
+            bundle: build/linux/x64/release/bundle
+          - os: windows-latest
+            platform: windows
+            artifact: el-patron-windows
+            bundle: build/windows/x64/runner/Release
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev ninja-build clang cmake pkg-config
+
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - run: flutter pub get --enforce-lockfile
+
+      - name: Check that the generated code is current
+        if: runner.os == 'Linux'
+        run: dart run build_runner build && git diff --exit-code
+
+      - run: flutter analyze
+
+      - run: flutter test
+
+      - name: Test where the clock changes twice a year
+        if: runner.os == 'Linux'
+        run: flutter test
+        env:
+          TZ: America/New_York
+
+      - run: flutter build ${{ matrix.platform }} --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: app/${{ matrix.bundle }}
+          if-no-files-found: error

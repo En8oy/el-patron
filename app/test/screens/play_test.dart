@@ -1,0 +1,293 @@
+import 'package:drift/native.dart';
+import 'package:el_patron/components/problem_notice.dart';
+import 'package:el_patron/components/tag.dart';
+import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/routine_repository.dart';
+import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/activation.dart';
+import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/screens/routine_screen.dart';
+import 'package:el_patron/screens/routines_screen.dart';
+import 'package:el_patron/theme.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import '../components/harness.dart';
+
+const phone = Size(390, 844);
+const desktop = Size(1200, 800);
+const week = Routine(id: 'week', name: 'Work week', entries: []);
+const trip = Routine(id: 'trip', name: 'Vacation', entries: []);
+
+const untilChanged = 'Until I change it';
+const untilDay = 'Until a day I choose';
+const chooseDay = 'Choose a day';
+
+void main() {
+  late AppDatabase db;
+  late RoutineRepository routines;
+  late DateTime now;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    // Tuesday.
+    now = DateTime(2026, 12, 15, 11, 5);
+    routines = RoutineRepository(db, now: () => now);
+  });
+  tearDown(() => db.close());
+
+  void testRoutines(
+    String name,
+    Future<void> Function(WidgetTester tester) body, {
+    List<Routine> saved = const [week, trip],
+    String? playing,
+    Size size = phone,
+    double textScale = 1,
+  }) => testWidgets(name, (tester) async {
+    setView(tester, size: size, textScale: textScale);
+    final opened = now;
+    now = DateTime(2026, 12);
+    await tester.runAsync(() async {
+      for (final routine in saved) {
+        await routines.save(routine);
+      }
+      if (playing != null) await routines.play(playing);
+    });
+    now = opened;
+    await tester.pumpWidget(
+      ShadApp(
+        theme: patronTheme(Brightness.light),
+        home: RoutinesScreen(
+          tasks: TaskRepository(db),
+          routines: routines,
+          now: () => now,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await body(tester);
+    // Closing the streams of the database takes one more frame.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+
+  // The database answers in real time, which a widget test does not have.
+  Future<Activation?> active(WidgetTester tester) async => activeAt(
+    (await tester.runAsync(() => routines.watchActivations().first))!,
+    now,
+  );
+
+  Future<void> behind(
+    WidgetTester tester,
+    Future<void> Function() change,
+  ) async {
+    await tester.runAsync(change);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) =>
+      tapOn(tester, find.text(text));
+  Finder inDialog(String text) =>
+      find.descendant(of: find.byType(ShadDialog), matching: find.text(text));
+  Finder called(String name) =>
+      find.byWidgetPredicate((w) => w is Text && w.semanticsLabel == name);
+
+  Future<void> openPlay(WidgetTester tester, String name) =>
+      tapOn(tester, called('Play $name'));
+  Future<void> play(WidgetTester tester) => tapOn(tester, inDialog('Play'));
+
+  testRoutines('plays from the list until changed', (tester) async {
+    expect(find.byType(Tag), findsNothing);
+    await openPlay(tester, 'Work week');
+    expect(await active(tester), isNull);
+    await play(tester);
+
+    final activation = (await active(tester))!;
+    expect(activation.routineId, 'week');
+    expect(activation.until, isNull);
+    expect(find.byType(ShadDialog), findsNothing);
+  });
+
+  testRoutines(
+    'marks the one that plays, which can be paused',
+    playing: 'trip',
+    (tester) async {
+      expect(find.widgetWithText(Tag, 'Playing'), findsOneWidget);
+      expect(find.text('No tasks yet. Until you change it.'), findsOneWidget);
+      expect(called('Play Vacation'), findsNothing);
+      expect(called('Pause Work week'), findsNothing);
+
+      await tapOn(tester, called('Pause Vacation'));
+      expect((await active(tester))!.routineId, isNull);
+      expect(find.byType(Tag), findsNothing);
+      expect(called('Play Vacation'), findsOneWidget);
+    },
+  );
+
+  testRoutines('playing another one replaces it', playing: 'week', (
+    tester,
+  ) async {
+    await openPlay(tester, 'Vacation');
+    await play(tester);
+    expect((await active(tester))!.routineId, 'trip');
+    expect(called('Pause Vacation'), findsOneWidget);
+    expect(called('Play Work week'), findsOneWidget);
+  });
+
+  testRoutines('plays through a day, and says what returns', playing: 'week', (
+    tester,
+  ) async {
+    await openPlay(tester, 'Vacation');
+    expect(find.text('Last day'), findsNothing);
+    await tapText(tester, untilDay);
+
+    // A day is needed.
+    await play(tester);
+    expect(inDialog('Choose the last day'), findsOneWidget);
+    expect((await active(tester))!.routineId, 'week');
+
+    await tapText(tester, chooseDay);
+    expect(find.text('December 2026'), findsOneWidget);
+    await tapText(tester, '18');
+    expect(find.text('December 2026'), findsNothing);
+    expect(inDialog('Friday, December 18'), findsOneWidget);
+    expect(find.byType(ProblemNotice), findsNothing);
+    await play(tester);
+
+    final activation = (await active(tester))!;
+    expect(activation.routineId, 'trip');
+    expect(activation.until, DateTime(2026, 12, 18));
+    expect(
+      find.text(
+        'No tasks yet. Until Friday, December 18. Then Work week returns.',
+      ),
+      findsOneWidget,
+    );
+
+    now = DateTime(2026, 12, 19);
+    await tester.pump(const Duration(minutes: 1));
+    expect(called('Pause Work week'), findsOneWidget);
+  });
+
+  testRoutines('the last day can be today or in another month, never past', (
+    tester,
+  ) async {
+    await openPlay(tester, 'Vacation');
+    await tapText(tester, untilDay);
+    await tapText(tester, chooseDay);
+    await tester.tap(find.text('14'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('Monday, December 14'), findsNothing);
+    await tapText(tester, '15');
+    expect(inDialog('Tuesday, December 15'), findsOneWidget);
+
+    await tapText(tester, 'Tuesday, December 15');
+    await tapOn(tester, find.bySemanticsLabel('Next month'));
+    await tapOn(tester, find.bySemanticsLabel('Next month'));
+    expect(find.text('February 2027'), findsOneWidget);
+    await tapOn(tester, find.bySemanticsLabel('Previous month'));
+    await tapText(tester, '6');
+    expect(inDialog('Wednesday, January 6, 2027'), findsOneWidget);
+    await play(tester);
+    expect((await active(tester))!.until, DateTime(2027, 1, 6));
+  });
+
+  testRoutines('a day that ends while choosing is refused', (tester) async {
+    await openPlay(tester, 'Vacation');
+    await tapText(tester, untilDay);
+    await tapText(tester, chooseDay);
+    await tapText(tester, '15');
+    now = DateTime(2026, 12, 16, 0, 1);
+    await play(tester);
+    expect(inDialog('That day is over. Choose another'), findsOneWidget);
+    expect(await active(tester), isNull);
+  });
+
+  testRoutines('cancelling plays nothing', playing: 'week', (tester) async {
+    await openPlay(tester, 'Vacation');
+    await tapText(tester, 'Cancel');
+    expect((await active(tester))!.routineId, 'week');
+  });
+
+  testRoutines('playing one deleted meanwhile says so', playing: 'week', (
+    tester,
+  ) async {
+    await openPlay(tester, 'Vacation');
+    await behind(tester, () => routines.delete('trip'));
+    await play(tester);
+    expect(find.text('The routine was not played'), findsOneWidget);
+    expect(find.text('This routine no longer exists.'), findsOneWidget);
+    expect((await active(tester))!.routineId, 'week');
+    await tester.pumpAndSettle(const Duration(seconds: 10));
+  });
+
+  testRoutines('plays and pauses from its own screen', playing: 'week', (
+    tester,
+  ) async {
+    await tapText(tester, 'Vacation');
+    expect(find.byType(RoutineScreen), findsOneWidget);
+    expect(find.text('Pause'), findsNothing);
+    await tapText(tester, 'Play');
+    await play(tester);
+    expect((await active(tester))!.routineId, 'trip');
+    expect(find.text('Playing'), findsOneWidget);
+    expect(find.text('Until you change it.'), findsOneWidget);
+
+    await tapText(tester, 'Pause');
+    expect((await active(tester))!.routineId, isNull);
+    expect(find.text('Playing'), findsNothing);
+    expect(find.text('Play'), findsOneWidget);
+  });
+
+  final longName = 'Extraordinarily${'long' * 12} name';
+  for (final (size, textScale) in [
+    (const Size(320, 568), 2.0),
+    (const Size(844, 390), 1.0),
+    (const Size(900, 412), 2.0),
+    (desktop, 1.0),
+  ]) {
+    testRoutines(
+      'everything is reachable at ${size.width} px and $textScale text',
+      saved: [
+        week,
+        trip.copyWith(name: longName),
+      ],
+      playing: 'trip',
+      size: size,
+      textScale: textScale,
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await expectReachableControls(tester);
+        await tapOn(tester, called('Pause $longName'));
+        await openPlay(tester, longName);
+        await tapText(tester, untilDay);
+        await expectReachableControls(tester);
+        await tapText(tester, chooseDay);
+        await expectReachableControls(tester);
+        // May 2027 takes six weeks, the tallest a month gets.
+        for (var month = 0; month < 5; month++) {
+          await tapOn(tester, find.bySemanticsLabel('Next month'));
+        }
+        final last = find.text('31');
+        final button = tester.getRect(
+          find.ancestor(of: last, matching: find.byType(ShadButton)),
+        );
+        expect(button.size, const Size(44, 44));
+        expect(
+          (Offset.zero & size).expandToInclude(button),
+          Offset.zero & size,
+        );
+        await tapOn(tester, last);
+        expect(inDialog('Monday, May 31, 2027'), findsOneWidget);
+        await play(tester);
+        await expectReachableControls(tester);
+        await tapOn(tester, find.text(longName));
+        await expectReachableControls(tester);
+        await tapText(tester, 'Pause');
+        semantics.dispose();
+      },
+    );
+  }
+}

@@ -1,0 +1,371 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:el_patron/app.dart';
+import 'package:el_patron/components/plan_row.dart';
+import 'package:el_patron/components/task_form.dart';
+import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/routine_repository.dart';
+import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/task.dart';
+import 'package:el_patron/screens/library_screen.dart';
+import 'package:el_patron/screens/routine_screen.dart';
+import 'package:el_patron/screens/routines_screen.dart';
+import 'package:el_patron/screens/today_screen.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import 'components/harness.dart';
+
+const phone = Size(390, 844);
+const desktop = Size(1200, 800);
+const leaveQuestion = 'Leave without saving?';
+
+const gym = Task(
+  id: 'gym',
+  name: 'Gym',
+  type: TaskType.other,
+  closing: Closing.optionalNote,
+  usualSchedule: Schedule(
+    weekdays: {1, 2, 3, 4, 5},
+    frequency: ExactTimes([ClockTime(18, 0)]),
+  ),
+);
+const week = Routine(
+  id: 'week',
+  name: 'Work week',
+  entries: [RoutineEntry(id: 'e-gym', task: gym)],
+);
+
+void main() {
+  late AppDatabase db;
+  late TaskRepository tasks;
+  late RoutineRepository routines;
+  // Tuesday.
+  final now = DateTime(2026, 12, 15, 11, 5);
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    tasks = TaskRepository(db);
+    routines = RoutineRepository(db, now: () => now);
+  });
+  tearDown(() => db.close());
+
+  void testApp(
+    String name,
+    Future<void> Function(WidgetTester tester) body, {
+    bool withWeek = true,
+    List<Task> library = const [],
+    Size size = phone,
+    double textScale = 1,
+  }) => testWidgets(name, (tester) async {
+    setView(tester, size: size, textScale: textScale);
+    await tester.runAsync(() async {
+      if (withWeek) {
+        await tasks.save(gym);
+        await routines.save(week);
+      }
+      for (final task in library) {
+        await tasks.save(task);
+      }
+    });
+    await tester.pumpWidget(ElPatronApp(database: db, now: () => now));
+    await tester.pumpAndSettle();
+    await body(tester);
+    // Closing the streams of the database takes one more frame.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+
+  Future<void> tapText(WidgetTester tester, String text) =>
+      tapOn(tester, find.text(text));
+
+  /// The item of the navigation bar called [name].
+  Finder item(String name) => find.byKey(ValueKey('go to $name'));
+  Future<void> goTo(WidgetTester tester, String name) =>
+      tapOn(tester, item(name));
+  Future<void> back(WidgetTester tester) async {
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+  }
+
+  /// Which section is shown, and marked as the current one.
+  void expectSection(WidgetTester tester, Type screen, String name) {
+    expect(find.byType(screen), findsOneWidget);
+    for (final other in ['Today', 'Routines', 'Library']) {
+      expect(
+        tester.getSemantics(item(other)),
+        isSemantics(
+          label: other,
+          isButton: true,
+          isSelected: other == name,
+          hasTapAction: true,
+        ),
+      );
+    }
+  }
+
+  testApp(
+    'create a task from the bank, add it to a routine, play it, see it today',
+    withWeek: false,
+    (tester) async {
+      await goTo(tester, 'Library');
+      await tapText(tester, 'Open the task bank');
+      await tapText(tester, 'Read');
+      await type(tester, 'Name', 'Read a novel');
+      await tapText(tester, 'Save');
+
+      await goTo(tester, 'Routines');
+      await tapText(tester, 'Create a routine');
+      await type(tester, 'Name', 'Vacation');
+      await tapText(tester, 'Create');
+      await tapText(tester, 'Add a task');
+      await tapText(tester, 'Read a novel');
+      await tapText(tester, 'Save');
+      await tapText(tester, 'Play');
+      await tapOn(
+        tester,
+        find.descendant(
+          of: find.byType(ShadDialog),
+          matching: find.text('Play'),
+        ),
+      );
+      await tapText(tester, 'Back');
+
+      await goTo(tester, 'Today');
+      expect(find.text('Vacation is playing'), findsOneWidget);
+      expect(find.widgetWithText(PlanRow, 'Read a novel'), findsOneWidget);
+    },
+  );
+
+  for (final size in [phone, desktop]) {
+    testApp('moves between the sections at ${size.width} px', size: size, (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      expectSection(tester, TodayScreen, 'Today');
+      await tapText(tester, 'Choose a routine');
+      expectSection(tester, RoutinesScreen, 'Routines');
+      expect(find.text('Back'), findsNothing);
+      await goTo(tester, 'Library');
+      expectSection(tester, LibraryScreen, 'Library');
+      await goTo(tester, 'Today');
+      expectSection(tester, TodayScreen, 'Today');
+      semantics.dispose();
+    });
+  }
+
+  testApp('the bar is at the bottom on phones and at the side when wide', (
+    tester,
+  ) async {
+    Rect bar() => tester.getRect(item('Today'));
+    expect(bar().top, greaterThan(700));
+    tester.view.physicalSize = const Size(899, 800);
+    await tester.pumpAndSettle();
+    expect(bar().top, greaterThan(700));
+
+    await goTo(tester, 'Library');
+    tester.view.physicalSize = const Size(900, 800);
+    await tester.pumpAndSettle();
+    expect(bar().top, lessThan(100));
+    expect(bar().right, lessThan(240));
+    expect(tester.getRect(item('Library')).top, greaterThan(bar().bottom - 1));
+    // Still in the same place.
+    expect(find.byType(LibraryScreen), findsOneWidget);
+  });
+
+  testApp(
+    'switching keeps the place in each section',
+    library: [
+      for (var i = 10; i < 40; i++)
+        Task(
+          id: '$i',
+          name: 'Task $i',
+          type: TaskType.other,
+          closing: Closing.optionalNote,
+        ),
+    ],
+    (tester) async {
+      await goTo(tester, 'Library');
+      await tester.drag(find.text('Task 12'), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      final place = tester.getTopLeft(find.text('Task 20'));
+      await goTo(tester, 'Routines');
+      expect(find.text('Task 20'), findsNothing);
+      await goTo(tester, 'Library');
+      expect(tester.getTopLeft(find.text('Task 20')), place);
+    },
+  );
+
+  testApp('leaving an open form asks about its changes', size: desktop, (
+    tester,
+  ) async {
+    await goTo(tester, 'Library');
+    await tapText(tester, 'Gym');
+    await type(tester, 'Name', 'Swimming');
+    await goTo(tester, 'Routines');
+    expect(find.text(leaveQuestion), findsOneWidget);
+    await tapText(tester, 'Keep editing');
+    expect(textIn(tester, 'Name'), 'Swimming');
+    expect(find.byType(LibraryScreen), findsOneWidget);
+
+    await goTo(tester, 'Routines');
+    await tapText(tester, 'Leave');
+    expect(find.byType(RoutinesScreen), findsOneWidget);
+    // An old copy left open could undo a change made from a routine.
+    await goTo(tester, 'Library');
+    expect(find.byType(TaskForm), findsNothing);
+
+    // Without changes there is nothing to ask.
+    await tapText(tester, 'Gym');
+    await goTo(tester, 'Today');
+    expect(find.byType(TodayScreen), findsOneWidget);
+  });
+
+  testWidgets('nothing leaves during a write', (tester) async {
+    setView(tester, size: desktop);
+    final slow = SlowExecutor(NativeDatabase.memory());
+    await tester.runAsync(() async {
+      await db.close();
+      db = AppDatabase(slow);
+      await TaskRepository(db).save(gym);
+    });
+    await tester.pumpWidget(ElPatronApp(database: db, now: () => now));
+    await tester.pumpAndSettle();
+    await goTo(tester, 'Library');
+    await tapText(tester, 'Gym');
+    await type(tester, 'Name', 'Swimming');
+
+    slow.hold();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.tap(item('Today'));
+    await tester.pump();
+    await back(tester);
+    expect(find.byType(LibraryScreen), findsOneWidget);
+    expect(textIn(tester, 'Name'), 'Swimming');
+    expect(find.text(leaveQuestion), findsNothing);
+
+    slow.release();
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskForm), findsNothing);
+    await goTo(tester, 'Today');
+    expect(find.byType(TodayScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+
+  group('the back button', () {
+    /// Whether the app asked the system to close it.
+    Future<bool> closes(WidgetTester tester) async {
+      var closed = false;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'SystemNavigator.pop') closed = true;
+        return null;
+      });
+      await back(tester);
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+      return closed;
+    }
+
+    testApp('goes to Today first, and then closes the app', (tester) async {
+      await goTo(tester, 'Library');
+      await goTo(tester, 'Routines');
+      await tapText(tester, 'Work week');
+      expect(await closes(tester), isFalse);
+      expect(find.byType(RoutineScreen), findsNothing);
+      expect(find.byType(RoutinesScreen), findsOneWidget);
+      expect(await closes(tester), isFalse);
+      expect(find.byType(TodayScreen), findsOneWidget);
+      expect(await closes(tester), isTrue);
+    });
+
+    testApp('closes a form beside the library before that', size: desktop, (
+      tester,
+    ) async {
+      await goTo(tester, 'Library');
+      await tapText(tester, 'Gym');
+      await type(tester, 'Name', 'Swimming');
+      await back(tester);
+      expect(find.text(leaveQuestion), findsOneWidget);
+      await tapText(tester, 'Leave');
+      expect(find.byType(TaskForm), findsNothing);
+      expect(find.byType(LibraryScreen), findsOneWidget);
+      await back(tester);
+      expect(find.byType(TodayScreen), findsOneWidget);
+    });
+  });
+
+  testWidgets('says so when the database cannot be opened', (tester) async {
+    setView(tester);
+    await tester.runAsync(db.close);
+    // Never closed: it never opened.
+    final broken = AppDatabase(LazyDatabase(() => throw Exception('no disk')));
+    await tester.pumpWidget(ElPatronApp(database: broken, now: () => now));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Your tasks could not be opened'),
+      findsOneWidget,
+    );
+    await goTo(tester, 'Routines');
+    expect(
+      find.textContaining('Your routines could not be opened'),
+      findsOneWidget,
+    );
+    await goTo(tester, 'Library');
+    expect(
+      find.textContaining('Your library could not be opened'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+
+  for (final (size, textScale) in [
+    (const Size(320, 568), 2.0),
+    (const Size(900, 412), 2.0),
+    (desktop, 1.0),
+  ]) {
+    final longName = 'Extraordinarily${'long' * 12} name';
+    testApp(
+      'every section is reachable at ${size.width} px and $textScale text',
+      library: [gym.copyWith(name: longName)],
+      size: size,
+      textScale: textScale,
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        for (final name in ['Routines', 'Library', 'Today']) {
+          await goTo(tester, name);
+          await expectReachableControls(tester);
+        }
+        await goTo(tester, 'Library');
+        await tapText(tester, longName);
+        await expectReachableControls(tester);
+        await tapText(tester, 'Cancel');
+        semantics.dispose();
+      },
+    );
+  }
+}
+
+/// Keeps writes waiting between [hold] and [release].
+class SlowExecutor extends LazyDatabase {
+  SlowExecutor(QueryExecutor inner) : super(() => inner);
+
+  Completer<void>? _gate;
+
+  void hold() => _gate = Completer();
+  void release() => _gate!.complete();
+
+  @override
+  Future<bool> ensureOpen(QueryExecutorUser user) async {
+    await _gate?.future;
+    return super.ensureOpen(user);
+  }
+}

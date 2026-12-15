@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../domain/id.dart';
 import '../domain/schedule.dart';
@@ -72,7 +73,17 @@ class Activations extends SyncedTable {
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
-    : super(executor ?? driftDatabase(name: 'el_patron'));
+    : super(
+        executor ??
+            driftDatabase(
+              name: 'el_patron',
+              native: const DriftNativeOptions(
+                // Private to the app. By default it would be in Documents,
+                // where people see, sync or delete it.
+                databaseDirectory: getApplicationSupportDirectory,
+              ),
+            ),
+      );
 
   @override
   int get schemaVersion => 1;

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -14,10 +16,12 @@ import '../data/task_repository.dart';
 import '../domain/routine.dart';
 import '../domain/task.dart';
 import 'bank_screen.dart';
-import 'routines_screen.dart';
 import 'task_screen.dart';
 
 const _listWidth = 360.0;
+
+/// The least that the form beside the list needs, which the list makes room for.
+const _formWidth = 340.0;
 
 /// The task open beside the list, or null for a new one. The key gives each
 /// opening a form of its own, which survives a change of layout.
@@ -31,10 +35,10 @@ class LibraryScreen extends StatefulWidget {
   final RoutineRepository routines;
 
   @override
-  State<LibraryScreen> createState() => _LibraryScreenState();
+  State<LibraryScreen> createState() => LibraryScreenState();
 }
 
-class _LibraryScreenState extends State<LibraryScreen> {
+class LibraryScreenState extends State<LibraryScreen> {
   late final _tasks = widget.tasks.watchAll();
   late final _routines = widget.routines.watchAll();
 
@@ -72,27 +76,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  late final BandAction _toRoutines = (
-    label: 'Routines',
-    icon: LucideIcons.calendarDays,
-    onPressed: _openRoutines,
-  );
+  /// Whether a task is open here, and not in a page of its own.
+  bool get hasOpenForm => _open != null;
 
-  Future<void> _openRoutines() async {
+  /// Closes the open form, asking about its changes. Returns false while it has
+  /// to stay. An old copy left open could undo a change made from a routine.
+  Future<bool> closeForm() async {
     final editor = _open?.editor.currentState;
-    if (editor != null) {
-      // A routine can change the task, and saving a form opened before that
-      // would undo it.
-      if (!await editor.confirmLeave() || !mounted) return;
-      setState(() => _open = null);
-    }
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            RoutinesScreen(tasks: widget.tasks, routines: widget.routines),
-      ),
-    );
+    if (editor == null) return true;
+    if (!await editor.confirmLeave() || !mounted) return false;
+    setState(() => _open = null);
+    return true;
   }
 
   @override
@@ -135,8 +129,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   );
 
   /// The band with a single thing under it.
-  Widget _page(Widget child) =>
-      BandPage(title: 'Library', actions: [_toRoutines], child: child);
+  Widget _page(Widget child) => BandPage(title: 'Library', child: child);
 
   Widget _library(
     BuildContext context,
@@ -202,7 +195,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     actions: [
       (label: 'New task', icon: LucideIcons.plus, onPressed: () => _edit(null)),
       (label: 'Task bank', icon: LucideIcons.libraryBig, onPressed: _openBank),
-      _toRoutines,
     ],
   );
 
@@ -232,16 +224,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
               // The list and the form bring their own side padding.
               maxWidth: maxContentWidth + 48,
               padding: EdgeInsets.zero,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(width: _listWidth, child: list),
-                  Expanded(
-                    child: open == null
-                        ? const _NothingOpen()
-                        : _editor(open, wide),
-                  ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, constraints) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: math.min(
+                        _listWidth,
+                        constraints.maxWidth - _formWidth,
+                      ),
+                      child: list,
+                    ),
+                    Expanded(
+                      child: open == null
+                          ? const _NothingOpen()
+                          : _editor(open, wide),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

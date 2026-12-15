@@ -13,6 +13,9 @@ const _days = [
   (short: 'Su', name: 'Sunday'),
 ];
 
+/// The name of a day, 1 (Monday) to 7 (Sunday).
+String weekdayName(int weekday) => _days[weekday - 1].name;
+
 const _gap = 5.0;
 const _minWidth = 44.0;
 const _minHeight = 46.0;

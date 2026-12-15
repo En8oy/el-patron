@@ -11,6 +11,7 @@ class EmptyState extends StatelessWidget {
     required this.title,
     required this.message,
     required this.action,
+    this.actionIcon = LucideIcons.plus,
     required this.onAction,
     this.more,
   });
@@ -20,6 +21,7 @@ class EmptyState extends StatelessWidget {
 
   /// The label of the button that creates the first thing.
   final String action;
+  final IconData actionIcon;
   final VoidCallback onAction;
 
   /// Another button, beside the first.
@@ -39,7 +41,7 @@ class EmptyState extends StatelessWidget {
         children: [
           GrowingButton(
             label: action,
-            icon: LucideIcons.plus,
+            icon: actionIcon,
             variant: ShadButtonVariant.primary,
             large: true,
             onPressed: onAction,

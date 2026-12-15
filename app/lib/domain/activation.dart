@@ -17,7 +17,7 @@ class Activation {
   final DateTime? until;
 
   /// The first moment it is no longer active, if it ever ends.
-  DateTime? get _endsAt {
+  DateTime? get endsAt {
     final last = until;
     // Not a 24 hour step: a day can last 23 or 25 hours.
     return last == null ? null : DateTime(last.year, last.month, last.day + 1);
@@ -35,7 +35,7 @@ class Activation {
   int get hashCode => Object.hash(id, routineId, startedAt, until);
 
   bool _isActiveAt(DateTime now) {
-    final end = _endsAt;
+    final end = endsAt;
     return !startedAt.isAfter(now) && (end == null || now.isBefore(end));
   }
 }

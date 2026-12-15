@@ -66,7 +66,12 @@ Future<T?> showAppDialog<T>(
           descriptionStyle: theme.textTheme.p,
           descriptionTextAlign: TextAlign.start,
           gap: 12,
-          title: Text(title),
+          title: Text(
+            title,
+            // Already large: growing more would break its words.
+            textScaler: MediaQuery.textScalerOf(context)
+                .clamp(maxScaleFactor: 1.4),
+          ),
           description: message == null ? null : Text(message),
           // Not the dialog's actions, which do not wrap.
           child: Padding(

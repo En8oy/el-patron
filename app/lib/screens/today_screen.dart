@@ -1,0 +1,263 @@
+import 'package:collection/collection.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import '../components/empty_state.dart';
+import '../components/entry_problem.dart';
+import '../components/growing_button.dart';
+import '../components/heading.dart';
+import '../components/plan_row.dart';
+import '../components/playing_builder.dart';
+import '../components/playing_text.dart';
+import '../components/problem_notice.dart';
+import '../components/schedule_text.dart';
+import '../components/screen_band.dart';
+import '../components/task_row.dart' show GoalText;
+import '../components/weekday_picker.dart' show weekdayName;
+import '../data/routine_repository.dart';
+import '../data/task_repository.dart';
+import '../domain/day.dart';
+import '../domain/playing.dart';
+import '../domain/routine.dart';
+import '../domain/schedule.dart';
+import 'routine_screen.dart';
+
+/// The plan of today: what the routine that plays asks for, and what is next.
+class TodayScreen extends StatelessWidget {
+  const TodayScreen({
+    super.key,
+    required this.tasks,
+    required this.routines,
+    required this.now,
+    required this.onChooseRoutine,
+  });
+
+  final TaskRepository tasks;
+  final RoutineRepository routines;
+  final DateTime Function() now;
+
+  /// Goes to where routines are played.
+  final VoidCallback onChooseRoutine;
+
+  void _openRoutine(BuildContext context, Routine routine) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => RoutineScreen(
+        tasks: tasks,
+        routines: routines,
+        routineId: routine.id,
+        now: now,
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: ShadTheme.of(context).colorScheme.background,
+    body: PlayingBuilder(
+      routines: routines,
+      now: now,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const BandPage(
+            title: 'Today',
+            child: ProblemNotice(
+              'Your tasks could not be opened. Close the app and open it '
+              'again.',
+            ),
+          );
+        }
+        final data = snapshot.data;
+        if (data == null) {
+          return BandPage(
+            title: 'Today',
+            child: Text(
+              'Opening your day',
+              style: ShadTheme.of(context).textTheme.p,
+            ),
+          );
+        }
+        final playing = data.playing;
+        return playing == null
+            ? _nothingPlays(data.now)
+            : _day(context, playing, data.now);
+      },
+    ),
+  );
+
+  Widget _nothingPlays(DateTime now) => BandPage(
+    title: 'Today',
+    status: 'No routine is playing',
+    subtitle: dayText(now, now: now),
+    child: EmptyState(
+      title: 'The boss is quiet',
+      message:
+          'He does not like it. Play a routine, and its tasks of the day show '
+          'up here.',
+      action: 'Choose a routine',
+      actionIcon: LucideIcons.play,
+      onAction: onChooseRoutine,
+    ),
+  );
+
+  Widget _day(BuildContext context, Playing playing, DateTime now) {
+    final routine = playing.routine;
+    final wide = MediaQuery.widthOf(context) >= wideWindow;
+    final text = ShadTheme.of(context).textTheme.p;
+
+    final day = dayOf(routine, now);
+    final all = [
+      for (final task in day) ...[task, ...task.inside],
+    ];
+    final nextAt = all.map((t) => t.nextAlert(now)).nonNulls.minOrNull;
+    final next = [
+      if (nextAt != null)
+        for (final task in all)
+          if (task.nextAlert(now) == nextAt) task,
+    ];
+    // A block only says that its tasks begin.
+    final first =
+        next.firstWhereOrNull((t) => t.blockEnd == null) ?? next.firstOrNull;
+
+    final plan = [
+      if (day.isEmpty)
+        Text(
+          '${routine.name} has no alerts on ${weekdayName(now.weekday)}s.',
+          style: text,
+        ),
+      for (final task in day) _task(routine, task, next, now),
+    ];
+    final silent = routine.entries.where((e) => !routine.canAlert(e)).length;
+    final problem = silent == 0
+        ? null
+        : ProblemNotice(
+            silent == 1
+                ? '1 task will not alert. Open the routine to fix its schedule.'
+                : '$silent tasks will not alert. Open the routine to fix '
+                      'their schedules.',
+          );
+    final open = GrowingButton(
+      label: 'Open ${routine.name}',
+      icon: LucideIcons.calendarDays,
+      onPressed: () => _openRoutine(context, routine),
+    );
+
+    return BandPage(
+      title: switch (first) {
+        _ when day.isEmpty => 'Nothing today',
+        null => 'Nothing left today',
+        final first => '${first.entry.task.name} at ${_clock(nextAt!)}',
+      },
+      status: playing.status(now),
+      subtitle: [?playing.afterwards, dayText(now, now: now)].join('\n'),
+      actions: [
+        (
+          label: 'Switch',
+          icon: LucideIcons.arrowLeftRight,
+          onPressed: onChooseRoutine,
+        ),
+      ],
+      overhang: PlanBlock.overhang,
+      child: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 24,
+              children: [
+                Expanded(flex: 3, child: _Column(children: plan)),
+                Expanded(
+                  flex: 2,
+                  child: _Column(
+                    spacing: 12,
+                    children: [
+                      Heading(routine.name, small: true),
+                      Text(playing.duration(now), style: text),
+                      ?problem,
+                      open,
+                    ],
+                  ),
+                ),
+              ],
+            )
+          : _Column(
+              children: [
+                if (problem != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 12,
+                      children: [problem, open],
+                    ),
+                  ),
+                ...plan,
+                if (day.isEmpty && problem == null)
+                  Padding(padding: const EdgeInsets.only(top: 12), child: open),
+              ],
+            ),
+    );
+  }
+
+  Widget _task(
+    Routine routine,
+    DayTask task,
+    List<DayTask> next,
+    DateTime now,
+  ) {
+    final entry = task.entry;
+    final schedule = routine.scheduleOf(entry)!;
+    final state = switch (task) {
+      _ when next.contains(task) => PlanState.next,
+      _ when task.isOver(now) => PlanState.passed,
+      _ => PlanState.later,
+    };
+    if (task.blockEnd != null) {
+      return PlanBlock(
+        key: ValueKey(entry.id),
+        name: entry.task.name,
+        hours: schedule.frequency.text,
+        state: state,
+        children: [
+          for (final inside in task.inside) _task(routine, inside, next, now),
+        ],
+      );
+    }
+    return PlanRow(
+      key: ValueKey(entry.id),
+      time: _clock(task.alertToShow(now)),
+      name: entry.task.name,
+      detail: [
+        ?entry.task.goal?.text,
+        if (task.alerts.length > 1) schedule.frequency.text,
+      ].join(', ').capitalized,
+      state: state,
+    );
+  }
+}
+
+String _clock(DateTime moment) => '${ClockTime(moment.hour, moment.minute)}';
+
+/// A column whose rows, but not its blocks, line up with the band's text.
+class _Column extends StatelessWidget {
+  const _Column({this.spacing = 8, required this.children});
+
+  final double spacing;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: spacing,
+    children: [
+      for (final child in children)
+        child is PlanBlock
+            ? child
+            : Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: PlanBlock.overhang,
+                ),
+                child: child,
+              ),
+    ],
+  );
+}

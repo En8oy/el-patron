@@ -6,14 +6,19 @@ import '../components/column_wrap.dart';
 import '../components/confirm_dialog.dart';
 import '../components/empty_state.dart';
 import '../components/name_dialog.dart';
+import '../components/playing_builder.dart';
+import '../components/playing_text.dart';
 import '../components/problem_notice.dart';
+import '../components/growing_button.dart';
 import '../components/screen_band.dart';
 import '../components/single_write.dart';
+import '../components/tag.dart';
 import '../components/task_row.dart';
 import '../data/routine_repository.dart';
 import '../data/task_repository.dart';
 import '../domain/id.dart';
 import '../domain/routine.dart';
+import 'play_actions.dart';
 import 'routine_screen.dart';
 
 /// Every weekly plan of the person, to create, open, copy and delete them.
@@ -22,17 +27,24 @@ class RoutinesScreen extends StatefulWidget {
     super.key,
     required this.tasks,
     required this.routines,
+    required this.now,
   });
 
   final TaskRepository tasks;
   final RoutineRepository routines;
+  final DateTime Function() now;
 
   @override
-  State<RoutinesScreen> createState() => _RoutinesScreenState();
+  State<RoutinesScreen> createState() => RoutinesScreenState();
 }
 
-class _RoutinesScreenState extends State<RoutinesScreen> with SingleWrite {
-  late final _routines = widget.routines.watchAll();
+class RoutinesScreenState extends State<RoutinesScreen>
+    with SingleWrite, PlayActions {
+  @override
+  RoutineRepository get routines => widget.routines;
+
+  @override
+  DateTime Function() get now => widget.now;
 
   void _open(String id) {
     if (isBusy || !mounted) return;
@@ -43,6 +55,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> with SingleWrite {
           tasks: widget.tasks,
           routines: widget.routines,
           routineId: id,
+          now: widget.now,
         ),
       ),
     );
@@ -92,10 +105,11 @@ class _RoutinesScreenState extends State<RoutinesScreen> with SingleWrite {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: ShadTheme.of(context).colorScheme.background,
-    body: StreamBuilder(
-      stream: _routines,
+    body: PlayingBuilder(
+      routines: widget.routines,
+      now: widget.now,
       builder: (context, snapshot) {
-        final routines = snapshot.data;
+        final data = snapshot.data;
         if (snapshot.hasError) {
           return _page(
             const ProblemNotice(
@@ -104,7 +118,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> with SingleWrite {
             ),
           );
         }
-        if (routines == null) {
+        if (data == null) {
           return _page(
             Text(
               'Opening your routines',
@@ -112,6 +126,7 @@ class _RoutinesScreenState extends State<RoutinesScreen> with SingleWrite {
             ),
           );
         }
+        final (:now, :routines, :playing) = data;
         if (routines.isEmpty) {
           return _page(
             EmptyState(
@@ -126,12 +141,17 @@ class _RoutinesScreenState extends State<RoutinesScreen> with SingleWrite {
         }
         return _page(
           ColumnWrap(
-            runGap: 8,
+            runGap: 16,
             children: [
               for (final routine in routines)
                 _RoutineRow(
                   key: ValueKey(routine.id),
                   routine: routine,
+                  playing: routine.id == playing?.routine.id
+                      ? playing!.duration(now)
+                      : null,
+                  onPlay: () => play(routine),
+                  onPause: pause,
                   onOpen: () => _open(routine.id),
                   onDuplicate: () => _duplicate(routine),
                   onDelete: () => _delete(routine),
@@ -153,7 +173,6 @@ class _RoutinesScreenState extends State<RoutinesScreen> with SingleWrite {
     double overhang = 0,
   }) => BandPage(
     title: 'Routines',
-    onBack: Navigator.canPop(context) ? () => Navigator.pop(context) : null,
     actions: actions,
     overhang: overhang,
     child: child,
@@ -164,79 +183,100 @@ class _RoutineRow extends StatelessWidget {
   const _RoutineRow({
     super.key,
     required this.routine,
+    required this.playing,
+    required this.onPlay,
+    required this.onPause,
     required this.onOpen,
     required this.onDuplicate,
     required this.onDelete,
   });
 
   final Routine routine;
+
+  /// How long it plays, or null when it does not.
+  final String? playing;
+
+  final VoidCallback onPlay;
+  final VoidCallback onPause;
   final VoidCallback onOpen;
   final VoidCallback onDuplicate;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final row = TaskRow(
-      name: routine.name,
-      detail: switch (routine.entries.length) {
-        0 => 'No tasks yet',
-        1 => '1 task',
-        final count => '$count tasks',
-      },
-      onPressed: onOpen,
-    );
-    final actions = Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: [
-        _action(
-          context,
-          LucideIcons.copy,
-          'Duplicate ${routine.name}',
-          onDuplicate,
-        ),
-        _action(
-          context,
-          LucideIcons.trash2,
-          'Delete ${routine.name}',
-          onDelete,
-        ),
-      ],
-    );
-    final scaler = MediaQuery.textScalerOf(context);
-    if (MediaQuery.widthOf(context) < scaler.scale(300)) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final theme = ShadTheme.of(context);
+    final playing = this.playing;
+    const inset = EdgeInsets.symmetric(horizontal: TaskRow.overhang);
+    return Container(
+      padding: EdgeInsets.only(top: playing == null ? 0 : 12, bottom: 8),
+      decoration: BoxDecoration(
+        color: playing == null ? null : theme.colorScheme.card,
+        borderRadius: theme.radius,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          row,
+          if (playing != null)
+            const Padding(
+              padding: inset,
+              child: Tag('Playing', icon: LucideIcons.volume2),
+            ),
+          SizedBox(
+            width: double.infinity,
+            child: TaskRow(
+              name: routine.name,
+              detail: [
+                switch (routine.entries.length) {
+                  0 => 'No tasks yet',
+                  1 => '1 task',
+                  final count => '$count tasks',
+                },
+                ?playing,
+              ].join('. '),
+              onPressed: onOpen,
+            ),
+          ),
           Padding(
-            // The buttons are wider than their icons, which line up with the
-            // name.
-            padding: const EdgeInsetsDirectional.only(start: 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: actions,
+            padding: inset,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                playing == null
+                    ? GrowingButton(
+                        label: 'Play',
+                        spokenLabel: 'Play ${routine.name}',
+                        icon: LucideIcons.play,
+                        onPressed: onPlay,
+                      )
+                    : GrowingButton(
+                        label: 'Pause',
+                        spokenLabel: 'Pause ${routine.name}',
+                        icon: LucideIcons.pause,
+                        onPressed: onPause,
+                      ),
+                _action(
+                  LucideIcons.copy,
+                  'Duplicate ${routine.name}',
+                  onDuplicate,
+                ),
+                _action(LucideIcons.trash2, 'Delete ${routine.name}', onDelete),
+              ],
             ),
           ),
         ],
-      );
-    }
-    return Row(
-      spacing: 8,
-      children: [
-        Expanded(child: row),
-        actions,
-      ],
+      ),
     );
   }
 
-  Widget _action(
-    BuildContext context,
-    IconData icon,
-    String label,
-    VoidCallback onPressed,
-  ) => ShadIconButton.ghost(
-    icon: Icon(icon, size: 20, applyTextScaling: true, semanticLabel: label),
-    onPressed: onPressed,
-  );
+  Widget _action(IconData icon, String label, VoidCallback onPressed) =>
+      ShadIconButton.ghost(
+        icon: Icon(
+          icon,
+          size: 20,
+          applyTextScaling: true,
+          semanticLabel: label,
+        ),
+        onPressed: onPressed,
+      );
 }

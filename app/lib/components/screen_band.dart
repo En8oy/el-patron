@@ -19,6 +19,7 @@ class ScreenBand extends StatelessWidget {
   const ScreenBand({
     super.key,
     required this.title,
+    this.status,
     this.subtitle,
     this.actions = const [],
     this.onBack,
@@ -26,6 +27,11 @@ class ScreenBand extends StatelessWidget {
   });
 
   final String title;
+
+  /// The state of things now, in bold above the [subtitle]. With it, the
+  /// [actions] sit beside these two instead of beside the title.
+  final String? status;
+
   final String? subtitle;
   final List<BandAction> actions;
 
@@ -38,6 +44,41 @@ class ScreenBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final ink = theme.colorScheme.bandForeground;
+    final heading = Semantics(
+      header: true,
+      child: Text(
+        title,
+        style: theme.textTheme.h1.copyWith(color: ink),
+        // Already large: growing more would break its words.
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
+      ),
+    );
+    final lead = theme.textTheme.lead.copyWith(color: ink);
+    final about = status == null && subtitle == null
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (status != null)
+                Text(
+                  status!,
+                  style: theme.textTheme.h4.copyWith(
+                    color: ink,
+                    fontSize: lead.fontSize,
+                  ),
+                ),
+              if (subtitle != null) Text(subtitle!, style: lead),
+            ],
+          );
+    final buttons = [
+      for (final action in actions)
+        GrowingButton(
+          label: action.label,
+          icon: action.icon,
+          color: ink,
+          onPressed: action.onPressed,
+        ),
+    ];
     return ColoredBox(
       color: theme.colorScheme.band,
       child: SafeArea(
@@ -56,43 +97,13 @@ class ScreenBand extends StatelessWidget {
                   color: ink,
                   onPressed: onBack!,
                 ),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 24,
-                runSpacing: 14,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: theme.textTheme.h1.copyWith(color: ink),
-                      // Already large: growing more would break its words.
-                      textScaler: MediaQuery.textScalerOf(context)
-                          .clamp(maxScaleFactor: 1.4),
-                    ),
-                  ),
-                  if (actions.isNotEmpty)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final action in actions)
-                          GrowingButton(
-                            label: action.label,
-                            icon: action.icon,
-                            color: ink,
-                            onPressed: action.onPressed,
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-              if (subtitle != null)
-                Text(
-                  subtitle!,
-                  style: theme.textTheme.lead.copyWith(color: ink),
-                ),
+              if (status == null) ...[
+                _beside(heading, buttons),
+                ?about,
+              ] else ...[
+                heading,
+                _beside(about!, buttons),
+              ],
             ],
           ),
         ),
@@ -101,6 +112,19 @@ class ScreenBand extends StatelessWidget {
   }
 }
 
+/// The [buttons] at the end of the line of [child], or below it when they do
+/// not fit.
+Widget _beside(Widget child, List<Widget> buttons) => Wrap(
+  alignment: WrapAlignment.spaceBetween,
+  crossAxisAlignment: WrapCrossAlignment.center,
+  spacing: 24,
+  runSpacing: 14,
+  children: [
+    child,
+    if (buttons.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: buttons),
+  ],
+);
+
 typedef BandAction = ({String label, IconData icon, VoidCallback onPressed});
 
 /// The body of a page: the band, and the [child] scrolling with it.
@@ -108,6 +132,7 @@ class BandPage extends StatelessWidget {
   const BandPage({
     super.key,
     required this.title,
+    this.status,
     this.subtitle,
     this.actions = const [],
     this.onBack,
@@ -116,6 +141,10 @@ class BandPage extends StatelessWidget {
   });
 
   final String title;
+
+  /// See [ScreenBand.status].
+  final String? status;
+
   final String? subtitle;
   final List<BandAction> actions;
   final VoidCallback? onBack;
@@ -132,6 +161,7 @@ class BandPage extends StatelessWidget {
       children: [
         ScreenBand(
           title: title,
+          status: status,
           subtitle: subtitle,
           actions: actions,
           onBack: onBack,

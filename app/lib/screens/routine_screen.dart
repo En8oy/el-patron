@@ -8,6 +8,8 @@ import '../components/empty_state.dart';
 import '../components/entry_problem.dart';
 import '../components/growing_button.dart';
 import '../components/name_dialog.dart';
+import '../components/playing_builder.dart';
+import '../components/playing_text.dart';
 import '../components/problem_notice.dart';
 import '../components/schedule_text.dart';
 import '../components/screen_band.dart';
@@ -19,6 +21,7 @@ import '../domain/routine.dart';
 import '../domain/schedule.dart';
 import '../domain/task.dart';
 import 'entry_screen.dart';
+import 'play_actions.dart';
 import 'task_picker_screen.dart';
 
 /// The week of one routine: its entries, grouped under their block.
@@ -28,17 +31,26 @@ class RoutineScreen extends StatefulWidget {
     required this.tasks,
     required this.routines,
     required this.routineId,
+    required this.now,
   });
 
   final TaskRepository tasks;
   final RoutineRepository routines;
   final String routineId;
+  final DateTime Function() now;
 
   @override
   State<RoutineScreen> createState() => _RoutineScreenState();
 }
 
-class _RoutineScreenState extends State<RoutineScreen> with SingleWrite {
+class _RoutineScreenState extends State<RoutineScreen>
+    with SingleWrite, PlayActions {
+  @override
+  RoutineRepository get routines => widget.routines;
+
+  @override
+  DateTime Function() get now => widget.now;
+
   late final _routine = widget.routines.watch(widget.routineId);
 
   Future<void> _add() async {
@@ -81,56 +93,77 @@ class _RoutineScreenState extends State<RoutineScreen> with SingleWrite {
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: ShadTheme.of(context).colorScheme.background,
-    body: StreamBuilder(
-      stream: _routine,
-      builder: (context, snapshot) {
-        final routine = snapshot.data;
-        if (snapshot.hasError) {
+    body: PlayingBuilder(
+      routines: widget.routines,
+      now: widget.now,
+      builder: (context, playing) => StreamBuilder(
+        stream: _routine,
+        builder: (context, snapshot) {
+          final routine = snapshot.data;
+          if (snapshot.hasError) {
+            return _page(
+              const ProblemNotice(
+                'This routine could not be opened. Close the app and open it '
+                'again.',
+              ),
+            );
+          }
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return _message('Opening the routine');
+          }
+          if (routine == null) {
+            return _message('This routine was deleted.');
+          }
+          final current = playing.data?.playing;
+          final plays = current?.routine.id == routine.id;
           return _page(
-            const ProblemNotice(
-              'This routine could not be opened. Close the app and open it '
-              'again.',
-            ),
+            routine.entries.isEmpty
+                ? EmptyState(
+                    title: 'Nothing planned yet',
+                    message:
+                        'Add the tasks of your week. A time block, such as Work '
+                        'from 08:00 to 16:00, can have other tasks inside.',
+                    action: 'Add a task',
+                    onAction: _add,
+                  )
+                : _week(context, routine),
+            title: routine.name,
+            status: plays ? 'Playing' : null,
+            subtitle: plays ? current!.duration(playing.data!.now) : null,
+            actions: [
+              // Left out until it is known which one it is.
+              if (plays)
+                (label: 'Pause', icon: LucideIcons.pause, onPressed: pause)
+              else if (playing.hasData)
+                (
+                  label: 'Play',
+                  icon: LucideIcons.play,
+                  onPressed: () => play(routine),
+                ),
+              (
+                label: 'Rename',
+                icon: LucideIcons.pencil,
+                onPressed: () => _rename(routine.name),
+              ),
+            ],
+            overhang: routine.entries.isEmpty ? 0 : TaskRow.overhang,
           );
-        }
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return _message('Opening the routine');
-        }
-        if (routine == null) {
-          return _message('This routine was deleted.');
-        }
-        return _page(
-          routine.entries.isEmpty
-              ? EmptyState(
-                  title: 'Nothing planned yet',
-                  message:
-                      'Add the tasks of your week. A time block, such as Work '
-                      'from 08:00 to 16:00, can have other tasks inside.',
-                  action: 'Add a task',
-                  onAction: _add,
-                )
-              : _week(context, routine),
-          title: routine.name,
-          actions: [
-            (
-              label: 'Rename',
-              icon: LucideIcons.pencil,
-              onPressed: () => _rename(routine.name),
-            ),
-          ],
-          overhang: routine.entries.isEmpty ? 0 : TaskRow.overhang,
-        );
-      },
+        },
+      ),
     ),
   );
 
   Widget _page(
     Widget child, {
     String title = 'Routine',
+    String? status,
+    String? subtitle,
     List<BandAction> actions = const [],
     double overhang = 0,
   }) => BandPage(
     title: title,
+    status: status,
+    subtitle: subtitle,
     onBack: () => Navigator.pop(context),
     actions: actions,
     overhang: overhang,

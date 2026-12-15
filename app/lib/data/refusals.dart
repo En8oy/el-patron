@@ -1,4 +1,4 @@
-/// The routine to change or copy was deleted.
+/// The routine to change, copy or play does not exist.
 class RoutineGone implements Exception {
   const RoutineGone();
 }

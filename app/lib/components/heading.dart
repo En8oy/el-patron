@@ -3,10 +3,13 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 /// The title of a part of a page. A [small] one is a level below.
 class Heading extends StatelessWidget {
-  const Heading(this.text, {super.key, this.small = false});
+  const Heading(this.text, {super.key, this.small = false, this.color});
 
   final String text;
   final bool small;
+
+  /// Instead of the theme's.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +19,7 @@ class Heading extends StatelessWidget {
       header: true,
       child: Text(
         text,
-        style: style.copyWith(color: theme.colorScheme.foreground),
+        style: style.copyWith(color: color ?? theme.colorScheme.foreground),
       ),
     );
   }

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
-import 'package:el_patron/app.dart';
 import 'package:el_patron/components/task_form.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/routine_repository.dart';
@@ -81,7 +80,12 @@ void main() {
   });
   tearDown(() => db.close());
 
-  /// Opens the app, and closes it at the end of [body].
+  Widget libraryOf(TaskRepository tasks) => ShadApp(
+    theme: patronTheme(Brightness.light),
+    home: LibraryScreen(tasks: tasks, routines: routines),
+  );
+
+  /// Opens the library, and closes it at the end of [body].
   void testApp(
     String name,
     Future<void> Function(WidgetTester tester) body, {
@@ -106,14 +110,7 @@ void main() {
         );
       }
     });
-    await tester.pumpWidget(
-      repository == null
-          ? ElPatronApp(database: db)
-          : ShadApp(
-              theme: patronTheme(Brightness.light),
-              home: LibraryScreen(tasks: repository(), routines: routines),
-            ),
-    );
+    await tester.pumpWidget(libraryOf(repository?.call() ?? tasks));
     await tester.pumpAndSettle();
     await body(tester);
     // Closing the streams of the database takes one more frame.
@@ -242,7 +239,7 @@ void main() {
     tester,
   ) async {
     setView(tester);
-    await tester.pumpWidget(ElPatronApp(database: db));
+    await tester.pumpWidget(libraryOf(tasks));
     expect(find.text('Opening your library'), findsOneWidget);
     expect(find.text('Create a task'), findsNothing);
     await tester.pumpAndSettle();

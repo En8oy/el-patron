@@ -7,6 +7,7 @@ class GrowingButton extends StatelessWidget {
   const GrowingButton({
     super.key,
     required this.label,
+    this.spokenLabel,
     this.icon,
     this.variant = ShadButtonVariant.outline,
     this.color,
@@ -16,6 +17,10 @@ class GrowingButton extends StatelessWidget {
   });
 
   final String label;
+
+  /// What screen readers say instead, when the [label] alone does not tell this
+  /// button from others.
+  final String? spokenLabel;
   final IconData? icon;
   final ShadButtonVariant variant;
 
@@ -54,7 +59,7 @@ class GrowingButton extends StatelessWidget {
             ? null
             : Icon(icon, size: 16, applyTextScaling: true),
         onPressed: onPressed,
-        child: Flexible(child: Text(label)),
+        child: Flexible(child: Text(label, semanticsLabel: spokenLabel)),
       ),
     );
     if (fills) return button;
