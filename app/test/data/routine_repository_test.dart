@@ -300,6 +300,11 @@ void main() {
   group('removing a block', () {
     setUp(() => routines.save(weekdayPlan));
 
+    Future<int> pushUpsOnTuesday() async => planFor(
+      (await read('r'))!,
+      DateTime(2026, 12, 15),
+    ).where((p) => p.entry.id == 'e-pushups').length;
+
     test('keeps the days and hours of the tasks inside', () async {
       await routines.removeEntry('e-work');
       expect(await read('r'), withoutWork);
@@ -324,6 +329,45 @@ void main() {
       await tasks.delete('work');
       expect(await read('r'), withoutWork);
     });
+
+    test(
+      'saving the same draft without it twice changes nothing more',
+      () async {
+        final draft = Routine(
+          id: 'r',
+          name: 'Weekdays',
+          entries: weekdayPlan.entries.sublist(1),
+        );
+        await routines.save(draft);
+        final entries = await db.select(db.routineEntries).get();
+        final schedules = await db.select(db.schedules).get();
+
+        await routines.save(draft);
+        expect(await pushUpsOnTuesday(), 9);
+        expect(await read('r'), withoutWork);
+        expect(await db.select(db.routineEntries).get(), entries);
+        expect(
+          [for (final s in await db.select(db.schedules).get()) s.updatedAt],
+          [for (final s in schedules) s.updatedAt],
+        );
+      },
+    );
+
+    test(
+      'saving the draft again after its task was deleted does too',
+      () async {
+        final draft = Routine(
+          id: 'r',
+          name: 'Weekdays',
+          entries: weekdayPlan.entries.sublist(1),
+        );
+        await routines.save(draft);
+        await tasks.delete('work');
+        await routines.save(draft);
+        expect(await pushUpsOnTuesday(), 9);
+        expect(await read('r'), withoutWork);
+      },
+    );
 
     test(
       'saving an old copy after its task was deleted does the same',

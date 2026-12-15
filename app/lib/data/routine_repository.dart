@@ -29,7 +29,6 @@ class RoutineRepository {
   /// the entries it no longer has. Tasks are only referenced: they must be
   /// saved already, and entries of a deleted task are left out.
   Future<void> save(Routine routine) => _db.transaction(() async {
-    final stored = await _find(routine.id);
     final tasks = await _liveTasks({
       for (final e in routine.entries) e.task.id,
     });
@@ -39,7 +38,12 @@ class RoutineRepository {
     ];
     final entries = _releaseFromMissingBlocks(
       kept,
-      known: [...?stored?.entries, ...routine.entries],
+      known: [
+        ...await _storedEntries(routine.id, {
+          for (final e in kept) ?e.blockEntryId,
+        }),
+        ...routine.entries,
+      ],
     );
 
     await _db.put(
@@ -203,6 +207,28 @@ class RoutineRepository {
 
   Future<Routine?> _find(String id) async =>
       _toRoutines(await _select(id: id).get()).singleOrNull;
+
+  /// The entries of the routine with these [ids], deleted or not. A removed
+  /// block is still needed when a routine that points to it is saved again.
+  Future<List<RoutineEntry>> _storedEntries(
+    String routineId,
+    Set<String> ids,
+  ) async {
+    final entries = _db.routineEntries;
+    final tasks = _db.tasks;
+    final query = _db.select(entries).join([
+      leftOuterJoin(tasks, tasks.id.equalsExp(entries.taskId)),
+      leftOuterJoin(
+        _ownSchedules,
+        _ownSchedules.id.equalsExp(entries.ownScheduleId),
+      ),
+      leftOuterJoin(
+        _usualSchedules,
+        _usualSchedules.id.equalsExp(tasks.usualScheduleId),
+      ),
+    ])..where(entries.routineId.equals(routineId) & entries.id.isIn(ids));
+    return [for (final row in await query.get()) ?_toEntry(row)];
+  }
 
   /// The stored tasks with these [ids], without the deleted ones. Throws when
   /// one was never saved.
