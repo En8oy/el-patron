@@ -7,6 +7,7 @@ import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/domain/task_bank.dart';
 import 'package:el_patron/screens/library_screen.dart';
@@ -269,6 +270,67 @@ void main() {
     expect((await stored(tester)).single.name, 'Gym');
     await tester.pumpAndSettle(const Duration(seconds: 10));
   });
+
+  const workday = Schedule(
+    weekdays: {1, 2, 3, 4, 5},
+    frequency: Block(Window(ClockTime(8, 0), ClockTime(16, 0))),
+  );
+  const work = Task(
+    id: 'work',
+    name: 'Work',
+    type: TaskType.other,
+    closing: Closing.optionalNote,
+    usualSchedule: workday,
+  );
+  const inside = 'Work has tasks inside in Work week';
+  for (final size in [phone, desktop]) {
+    for (final removing in [false, true]) {
+      testApp(
+        'a block with tasks inside stays one at ${size.width} px, removing: '
+        '$removing',
+        library: [gym, work],
+        size: size,
+        (tester) async {
+          await tester.runAsync(
+            () => routines.save(
+              const Routine(
+                id: 'week',
+                name: 'Work week',
+                entries: [
+                  RoutineEntry(id: 'e-work', task: work),
+                  RoutineEntry(
+                    id: 'e-gym',
+                    task: gym,
+                    blockEntryId: 'e-work',
+                    ownSchedule: Schedule(weekdays: {}, frequency: Every(60)),
+                  ),
+                ],
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tapText(tester, 'Work');
+          await type(tester, 'Name', 'Job');
+          removing
+              ? await tapText(tester, 'Remove the usual schedule')
+              : await chooseFrequency(tester, 'Every');
+          await tapText(tester, 'Save');
+          expect(find.textContaining(inside).hitTestable(), findsOneWidget);
+          expect(textIn(tester, 'Name'), 'Job');
+          expect(await stored(tester), [gym, work]);
+
+          // Taking them out is enough.
+          await tester.runAsync(() => routines.removeEntry('e-gym'));
+          await tester.pumpAndSettle();
+          await tapText(tester, 'Save');
+          expect(find.byType(TaskForm), findsNothing);
+          final job = (await stored(tester)).last;
+          expect(job.name, 'Job');
+          expect(job.usualSchedule?.frequency, isNot(workday.frequency));
+        },
+      );
+    }
+  }
 
   group('while a write is running', () {
     const question = 'Leave without saving?';

@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../domain/schedule.dart';
 import '../domain/task.dart';
 import 'database.dart';
+import 'refusals.dart';
 import 'routine_repository.dart';
 
 /// The library of tasks.
@@ -33,9 +34,14 @@ class TaskRepository {
     );
   }
 
-  /// Inserts or updates [task] and its usual schedule.
+  /// Inserts or updates [task] and its usual schedule. Throws [BlockInUse] when
+  /// that changes the schedule to one that is no block, while entries that
+  /// inherit it have tasks inside.
   Future<void> save(Task task) => _db.transaction(() async {
     final stored = await _rowOf(task.id);
+    if (stored != null && task.usualSchedule?.frequency is! Block) {
+      await _checkBlockNotInUse(stored, task.usualSchedule);
+    }
     final scheduleId = await _db.putSchedule(
       stored?.usualScheduleId,
       task.usualSchedule,
@@ -56,7 +62,7 @@ class TaskRepository {
   });
 
   /// Changes when the task usually happens, and nothing else about it. Does
-  /// nothing when the task is gone.
+  /// nothing when the task is gone. Throws [BlockInUse] like [save].
   Future<void> saveUsualSchedule(String taskId, Schedule schedule) =>
       _db.transaction(() async {
         final stored = await _rowOf(taskId);
@@ -82,6 +88,17 @@ class TaskRepository {
     await _db.softDelete(_db.tasks, [taskId]);
     await _db.softDelete(_db.schedules, [?stored.usualScheduleId]);
   });
+
+  Future<void> _checkBlockNotInUse(TaskRow stored, Schedule? next) async {
+    final current =
+        await (_db.select(_db.schedules)
+              ..where((s) => s.id.equalsNullable(stored.usualScheduleId)))
+            .getSingleOrNull();
+    if (current?.toDomain() == next) return;
+    final routines = await RoutineRepository(_db)
+        .routinesNeedingBlock(stored.id);
+    if (routines.isNotEmpty) throw BlockInUse(stored.name, routines);
+  }
 
   Future<TaskRow?> _rowOf(String id) =>
       (_db.select(_db.tasks)..where((t) => t.id.equals(id))).getSingleOrNull();

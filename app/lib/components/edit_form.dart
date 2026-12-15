@@ -23,6 +23,7 @@ class EditForm extends StatefulWidget {
   const EditForm({
     super.key,
     this.header,
+    this.notice,
     required this.hasChanges,
     required this.lossMessage,
     this.busy = false,
@@ -33,6 +34,9 @@ class EditForm extends StatefulWidget {
 
   /// Sits above the fields and scrolls with them.
   final Widget? header;
+
+  /// Something wrong outside the fields. Shown above them.
+  final String? notice;
 
   final bool hasChanges;
 
@@ -55,6 +59,8 @@ class EditForm extends StatefulWidget {
 }
 
 class EditFormState extends State<EditForm> {
+  final _fields = GlobalKey();
+
   /// Whether the form may go away: there is nothing to lose, or the person
   /// agrees to lose it. Never while it is [EditForm.busy].
   Future<bool> confirmLeave() async {
@@ -75,7 +81,8 @@ class EditFormState extends State<EditForm> {
     onCancel == null ? Navigator.pop(context) : onCancel();
   }
 
-  /// Scrolls to the first [ProblemNotice], once the next frame shows it.
+  /// Scrolls to the first [ProblemNotice] of the fields, once the next frame
+  /// shows it.
   void showFirstProblem() {
     WidgetsBinding.instance.addPostFrameCallback((_) => _showFirstProblem());
     WidgetsBinding.instance.ensureVisualUpdate();
@@ -93,7 +100,7 @@ class EditFormState extends State<EditForm> {
       }
     }
 
-    context.visitChildElements(visit);
+    _fields.currentContext!.visitChildElements(visit);
     if (notice == null) return;
     Scrollable.ensureVisible(
       notice!,
@@ -136,8 +143,16 @@ class EditFormState extends State<EditForm> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ?widget.header,
+                    if (widget.notice != null)
+                      PageColumn(
+                        maxWidth: width,
+                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                        child: NarrowFields(
+                          child: ProblemNotice(widget.notice!),
+                        ),
+                      ),
                     PageColumn(
-                      key: const ValueKey('fields'),
+                      key: _fields,
                       maxWidth: width,
                       padding: const EdgeInsets.all(24),
                       child: widget.child,

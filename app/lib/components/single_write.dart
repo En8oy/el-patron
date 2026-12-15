@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../data/refusals.dart';
+import 'entry_problem.dart';
+
 /// For pages that save or delete: one write at a time, and the page stays
 /// until it ends.
 mixin SingleWrite<T extends StatefulWidget> on State<T> {
@@ -16,14 +19,21 @@ mixin SingleWrite<T extends StatefulWidget> on State<T> {
     setState(() => _busy = true);
     try {
       return await action();
-    } on Exception {
+    } on Exception catch (exception) {
       if (!mounted) return null;
       ShadToaster.of(context).show(
         ShadToast.destructive(
           // Away from the Save button.
           alignment: Alignment.topCenter,
           title: Text(failure),
-          description: const Text('Nothing is lost. Try again.'),
+          description: Text(switch (exception) {
+            RoutineGone() => 'This routine no longer exists.',
+            BlockInUse(:final taskName, :final routines) => blockInUseText(
+              taskName,
+              routines,
+            ),
+            _ => 'Nothing is lost. Try again.',
+          }),
         ),
       );
       return null;

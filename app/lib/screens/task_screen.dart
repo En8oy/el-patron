@@ -4,9 +4,11 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/confirm_dialog.dart';
 import '../components/edit_form.dart';
+import '../components/entry_problem.dart';
 import '../components/screen_band.dart';
 import '../components/single_write.dart';
 import '../components/task_form.dart';
+import '../data/refusals.dart';
 import '../data/task_repository.dart';
 import '../domain/task.dart';
 
@@ -76,6 +78,9 @@ class TaskEditor extends StatefulWidget {
 class TaskEditorState extends State<TaskEditor> with SingleWrite {
   final _form = GlobalKey<TaskFormState>();
 
+  /// See [TaskForm.blockProblem].
+  String? _blockProblem;
+
   /// See [EditFormState.confirmLeave].
   Future<bool> confirmLeave() async =>
       await _form.currentState?.confirmLeave() ?? true;
@@ -87,7 +92,17 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
   }
 
   Future<void> _save(Task task) => write('The task was not saved', () async {
-    await widget.tasks.save(task);
+    setState(() => _blockProblem = null);
+    try {
+      await widget.tasks.save(task);
+    } on BlockInUse catch (refusal) {
+      if (!mounted) return;
+      setState(
+        () =>
+            _blockProblem = blockInUseText(refusal.taskName, refusal.routines),
+      );
+      return;
+    }
     _close(task);
   });
 
@@ -121,6 +136,7 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
     initial: widget.task,
     header: widget.header,
     busy: isBusy,
+    blockProblem: _blockProblem,
     onSave: _save,
     onCancel: widget.onClose,
     onDelete: widget.inLibrary ? () => _delete(widget.task!) : null,

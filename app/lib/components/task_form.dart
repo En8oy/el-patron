@@ -27,6 +27,7 @@ class TaskForm extends StatefulWidget {
     this.onCancel,
     this.onDelete,
     this.busy = false,
+    this.blockProblem,
     this.header,
   });
 
@@ -42,6 +43,10 @@ class TaskForm extends StatefulWidget {
   /// Whether the task is being saved or deleted. The form cannot be left
   /// until that ends.
   final bool busy;
+
+  /// Why the usual schedule has to stay a time block, after a save that was
+  /// refused. Shown while it is none.
+  final String? blockProblem;
 
   /// Sits above the fields and scrolls with them.
   final Widget? header;
@@ -87,6 +92,14 @@ class TaskFormState extends State<TaskForm> {
     super.initState();
     _closingChosen = _closing != defaultClosing(_type);
     _opened = _content;
+  }
+
+  @override
+  void didUpdateWidget(TaskForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.blockProblem != null && oldWidget.blockProblem == null) {
+      _form.currentState!.showFirstProblem();
+    }
   }
 
   @override
@@ -273,6 +286,11 @@ class TaskFormState extends State<TaskForm> {
             value: _schedule,
             onChanged: (schedule) => setState(() => _schedule = schedule),
           ),
+          const SizedBox(height: 14),
+        ],
+        if (widget.blockProblem != null &&
+            !(_hasSchedule && _schedule.frequency is Block)) ...[
+          ProblemNotice(widget.blockProblem!),
           const SizedBox(height: 14),
         ],
         GrowingButton(

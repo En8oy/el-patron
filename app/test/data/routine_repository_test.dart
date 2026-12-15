@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/refusals.dart';
 import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/activation.dart';
@@ -249,13 +250,17 @@ void main() {
       expect(await read('r'), withoutWork.copyWith(name: 'Renamed'));
     });
 
-    test('what the change writes is undone when the save fails', () async {
+    test('a failure afterwards undoes everything', () async {
       await routines.save(weekdayPlan);
       await expectLater(
-        routines.update('r', (latest) async {
-          await tasks.saveUsualSchedule('english', mornings);
-          throw Exception('disk full');
-        }),
+        routines.update(
+          'r',
+          renamed,
+          afterwards: () async {
+            await tasks.saveUsualSchedule('english', mornings);
+            throw Exception('disk full');
+          },
+        ),
         throwsException,
       );
       expect(await read('r'), weekdayPlan);
@@ -264,8 +269,82 @@ void main() {
     test('a routine that is gone stays gone', () async {
       await routines.save(weekdayPlan);
       await routines.delete('r');
-      await routines.update('r', renamed);
+      await expectLater(
+        routines.update('r', renamed),
+        throwsA(isA<RoutineGone>()),
+      );
       expect(await read('r'), isNull);
+    });
+  });
+
+  group('a block with tasks inside', () {
+    const longer = Schedule(
+      weekdays: workdays,
+      frequency: Block(Window(ClockTime(8, 0), ClockTime(18, 0))),
+    );
+    final refused = throwsA(
+      isA<BlockInUse>().having((e) => e.routines, 'routines', ['Weekdays']),
+    );
+
+    test('keeps its task a block', () async {
+      await routines.save(weekdayPlan);
+      expect(await routines.routinesNeedingBlock('work'), ['Weekdays']);
+      expect(await routines.routinesNeedingBlock('pushups'), isEmpty);
+      await expectLater(tasks.saveUsualSchedule('work', evenings), refused);
+      await expectLater(
+        tasks.save(work.copyWith(name: 'Job', usualSchedule: evenings)),
+        refused,
+      );
+      await expectLater(
+        tasks.save(work.copyWith(clearUsualSchedule: true)),
+        refused,
+      );
+      expect(await read('r'), weekdayPlan);
+
+      final job = work.copyWith(name: 'Job', usualSchedule: longer);
+      await tasks.save(job);
+      expect((await read('r'))!.entries.first.task, job);
+    });
+
+    test('does not when the block is its own, not the usual one', () async {
+      await routines.save(
+        weekdayPlan.copyWith(
+          entries: [
+            RoutineEntry(
+              id: 'e-work',
+              task: work,
+              ownSchedule: work.usualSchedule,
+            ),
+            ...weekdayPlan.entries.skip(1),
+          ],
+        ),
+      );
+      expect(await routines.routinesNeedingBlock('work'), isEmpty);
+      await tasks.saveUsualSchedule('work', evenings);
+    });
+
+    test('stops counting once the tasks or the routine are gone', () async {
+      await routines.save(weekdayPlan);
+      await routines.duplicate('r', name: 'Copy');
+      expect(await routines.routinesNeedingBlock('work'), ['Copy', 'Weekdays']);
+      final copy = (await routines.watchAll().first).first;
+      await routines.delete(copy.id);
+      expect(await routines.routinesNeedingBlock('work'), ['Weekdays']);
+      for (final id in ['e-pushups', 'e-stretch', 'e-english']) {
+        await routines.removeEntry(id);
+      }
+      await tasks.saveUsualSchedule('work', evenings);
+    });
+
+    test('a task already broken can change in other ways', () async {
+      await routines.save(weekdayPlan);
+      final row = await (db.select(
+        db.tasks,
+      )..where((t) => t.id.equals('work'))).getSingle();
+      await db.putSchedule(row.usualScheduleId, evenings);
+      final job = work.copyWith(name: 'Job', usualSchedule: evenings);
+      await tasks.save(job);
+      expect((await read('r'))!.entries.first.task, job);
     });
   });
 
@@ -322,7 +401,7 @@ void main() {
     test('a routine that does not exist is an error', () async {
       await expectLater(
         routines.duplicate('missing', name: 'Copy'),
-        throwsArgumentError,
+        throwsA(isA<RoutineGone>()),
       );
     });
   });

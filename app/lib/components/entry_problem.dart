@@ -1,6 +1,12 @@
 import '../domain/routine.dart';
 import '../domain/schedule.dart';
 import 'schedule_editor.dart';
+import 'schedule_text.dart';
+
+/// Why the task cannot stop being a time block, see `BlockInUse`.
+String blockInUseText(String taskName, List<String> routines) =>
+    '$taskName has tasks inside in ${listed(routines)}. Its usual schedule must '
+    'stay a time block until they are taken out.';
 
 /// What to tell the person about entries that do not work. The plan of a day
 /// leaves out those with a schedule problem without a word.

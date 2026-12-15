@@ -77,7 +77,8 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
   /// The new block, if any. Null while it is as stored.
   ({String? id})? _moved;
 
-  /// Shown while the page closes, when the entry may be gone already.
+  /// The last that was read. Shown while the page closes, when the entry may be
+  /// gone already, and after a read error.
   _Stored? _last;
 
   /// The entry with the person's changes. Any schedule that is not the usual
@@ -131,37 +132,57 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
         blockEntryId: draft.blockEntryId,
         ownSchedule: everywhere ? null : draft.ownSchedule,
       );
-      await widget.routines.update(widget.routineId, (latest) async {
-        if (everywhere) {
-          await widget.tasks.saveUsualSchedule(
-            draft.task.id,
-            draft.ownSchedule!,
-          );
-        }
-        return latest.copyWith(
+      await widget.routines.update(
+        widget.routineId,
+        (latest) => latest.copyWith(
           entries: [
             for (final other in latest.entries) other.id == _id ? entry : other,
             if (stored.entry == null) entry,
           ],
-        );
-      });
+        ),
+        // After the entry is in its place, which counts for the check that
+        // blocks with tasks inside stay blocks.
+        afterwards: everywhere
+            ? () => widget.tasks.saveUsualSchedule(
+                draft.task.id,
+                draft.ownSchedule!,
+              )
+            : null,
+      );
       closePage();
     });
   }
 
-  Future<_Scope?> _askScope(Routine routine, RoutineEntry draft) {
-    // A usual schedule needs days and hours of its own.
-    final standsAlone = validate(draft.baseSchedule!).isEmpty;
+  Future<_Scope?> _askScope(Routine routine, RoutineEntry draft) async {
+    final name = draft.task.name;
+    final String? onlyHere;
+    if (validate(draft.baseSchedule!).isNotEmpty) {
+      // A usual schedule needs days and hours of its own.
+      onlyHere =
+          'The schedule takes its days or hours from '
+          '${routine.blockOf(draft)!.task.name}, so it only works in this '
+          'routine.';
+    } else if (!draft.isBlock) {
+      final needing = await widget.routines.routinesNeedingBlock(
+        draft.task.id,
+        draft: routine,
+      );
+      onlyHere = needing.isEmpty
+          ? null
+          : '${blockInUseText(name, needing)} This one can only apply in this '
+                'routine.';
+    } else {
+      onlyHere = null;
+    }
+    if (!mounted) return null;
     const cancel = 'Keep editing';
     return showAppDialog<_Scope>(
       context,
       title: 'Where does it apply?',
-      message: standsAlone
-          ? 'The schedule can change only here, or be the new usual schedule of '
-                '${draft.task.name} in every routine that inherits it.'
-          : 'The schedule takes its days or hours from '
-                '${routine.blockOf(draft)!.task.name}, so it only works in '
-                'this routine.',
+      message:
+          onlyHere ??
+          'The schedule can change only here, or be the new usual schedule of '
+              '$name in every routine that inherits it.',
       cancel: cancel,
       builder: (context) => Wrap(
         spacing: 8,
@@ -172,7 +193,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
             variant: ShadButtonVariant.primary,
             onPressed: () => Navigator.pop(context, _Scope.thisRoutine),
           ),
-          if (standsAlone)
+          if (onlyHere == null)
             GrowingButton(
               label: 'Everywhere it is inherited',
               onPressed: () => Navigator.pop(context, _Scope.everywhere),
@@ -214,6 +235,15 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
         builder: (context, library) {
           final waiting = ConnectionState.waiting;
           if (routine.hasError || library.hasError) {
+            // An open entry stays, with what was changed in it.
+            if (_last case final last?) {
+              return _editor(
+                context,
+                last,
+                notice:
+                    'This task could not be read. Your changes are still here.',
+              );
+            }
             return _page(
               const ProblemNotice(
                 'This task could not be opened. Close the app and open it '
@@ -265,7 +295,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
   Widget _message(String text) =>
       _page(Text(text, style: ShadTheme.of(context).textTheme.p));
 
-  Widget _editor(BuildContext context, _Stored stored) {
+  Widget _editor(BuildContext context, _Stored stored, {String? notice}) {
     final draft = _draft(stored);
     final entries = stored.routine.entries;
     // The routine as it would be after saving here.
@@ -288,6 +318,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
           title: '${stored.task.name} in ${stored.routine.name}',
           maxWidth: editFormWidth(MediaQuery.widthOf(context)),
         ),
+        notice: notice,
         hasChanges: stored.entry == null
             ? !draft.inherits || draft.blockEntryId != null
             : draft != stored.entry,

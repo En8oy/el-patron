@@ -80,6 +80,7 @@ const everywhere = 'Everywhere it is inherited';
 const backToUsual = 'Go back to the usual schedule';
 const borrow = "Use Work's days and hours";
 const remove = 'Take out of the routine';
+const routineGone = 'This routine no longer exists.';
 const leaveQuestion = 'Leave without saving?';
 
 /// Takes 60 ms to write, and then fails if [fails].
@@ -97,17 +98,40 @@ class SlowRoutines extends RoutineRepository {
   @override
   Future<void> update(
     String id,
-    FutureOr<Routine> Function(Routine latest) change,
-  ) async {
+    Routine Function(Routine latest) change, {
+    Future<void> Function()? afterwards,
+  }) async {
     saves++;
     await _wait();
-    await super.update(id, change);
+    await super.update(id, change, afterwards: afterwards);
   }
 
   @override
   Future<void> removeEntry(String entryId) async {
     await _wait();
     await super.removeEntry(entryId);
+  }
+}
+
+/// Reads normally until [fail].
+class BrokenRoutines extends RoutineRepository {
+  BrokenRoutines(super.db);
+
+  final _open = <StreamController<Routine?>>[];
+
+  void fail() {
+    for (final stream in _open) {
+      stream.addError(Exception('unreadable'));
+    }
+  }
+
+  @override
+  Stream<Routine?> watch(String id) {
+    final stream = StreamController<Routine?>();
+    final source = super.watch(id).listen(stream.add);
+    stream.onCancel = source.cancel;
+    _open.add(stream);
+    return stream.stream;
   }
 }
 
@@ -614,7 +638,13 @@ void main() {
       'warns when the library takes a block away',
       entries: fullWeek,
       (tester) async {
-        await behind(tester, () => tasks.saveUsualSchedule('work', evenings));
+        // Past the check that refuses this, as data from elsewhere could be.
+        await behind(tester, () async {
+          final row = await (db.select(
+            db.tasks,
+          )..where((t) => t.id.equals('work'))).getSingle();
+          await db.putSchedule(row.usualScheduleId, evenings);
+        });
         expect(
           find.textContaining('It will not alert. Work is not a time block'),
           findsOneWidget,
@@ -786,6 +816,140 @@ void main() {
   );
 
   testRoutine(
+    'saving keeps what changed while it asked where to apply',
+    entries: [workEntry, pushUpsEntry, gymEntry],
+    (tester) async {
+      await tapText(tester, 'Gym');
+      await tapText(tester, 'Tu');
+      await tapText(tester, 'Save');
+      await behind(tester, () => routines.removeEntry('e-work'));
+      await behind(
+        tester,
+        () => routines.update('week', (r) => r.copyWith(name: 'Renamed')),
+      );
+      await tapText(tester, onlyHere);
+      final routine = (await storedRoutines(tester)).single;
+      expect(routine.name, 'Renamed');
+      expect([for (final e in routine.entries) e.task], [pushUps, gym]);
+      expect(routine.entries.last.ownSchedule!.weekdays, {1, 2, 3, 5});
+    },
+  );
+
+  testRoutine(
+    'saving into a routine deleted meanwhile says so',
+    entries: [gymEntry],
+    (tester) async {
+      await tapText(tester, 'Gym');
+      await tapText(tester, 'Tu');
+      await tapText(tester, 'Save');
+      await behind(tester, () => routines.delete('week'));
+      await tapText(tester, onlyHere);
+      expect(find.text('The schedule was not saved'), findsOneWidget);
+      expect(find.text(routineGone), findsOneWidget);
+      expect(find.byType(EntryScreen), findsOneWidget);
+      expect(await storedRoutines(tester), isEmpty);
+      await tester.pumpAndSettle(const Duration(seconds: 10));
+    },
+  );
+
+  group('a read error', () {
+    late BrokenRoutines broken;
+    testRoutine(
+      'keeps an open entry and its changes',
+      entries: [gymEntry],
+      repository: () => broken = BrokenRoutines(db),
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Tu');
+        broken.fail();
+        await tester.pumpAndSettle();
+        expect(find.textContaining('could not be read'), findsOneWidget);
+        final editor = tester.widget<ScheduleEditor>(
+          find.byType(ScheduleEditor),
+        );
+        expect(editor.value!.weekdays, {1, 2, 3, 5});
+
+        await tapText(tester, 'Cancel');
+        expect(find.text(leaveQuestion), findsOneWidget);
+        await tapText(tester, 'Keep editing');
+        await tapText(tester, 'Tu');
+        await tapText(tester, 'Cancel');
+        expect(find.byType(EntryScreen), findsNothing);
+      },
+    );
+  });
+
+  group('everywhere, when tasks are inside the same task elsewhere', () {
+    final secondWork = RoutineEntry(id: 'e-work-2', task: work);
+
+    Future<void> changeSecondWork(WidgetTester tester) async {
+      await tapOn(tester, find.text('Work').last);
+      await chooseFrequency(tester, 'Every');
+    }
+
+    testRoutine(
+      'is not offered, and the routines are named',
+      entries: [workEntry, pushUpsEntry, secondWork],
+      (tester) async {
+        await behind(
+          tester,
+          () => routines.duplicate('week', name: 'Vacation'),
+        );
+        await changeSecondWork(tester);
+        await tapText(tester, 'Save');
+        expect(find.text(everywhere), findsNothing);
+        expect(
+          find.textContaining(
+            'Work has tasks inside in Vacation and Work week',
+          ),
+          findsOneWidget,
+        );
+        await tapText(tester, onlyHere);
+        expect((await storedTask(tester, 'work')).usualSchedule, atWork);
+        expect(find.byType(ProblemNotice), findsNothing);
+        expect(
+          (await stored(tester)).last.ownSchedule!.frequency,
+          isA<Every>(),
+        );
+      },
+    );
+
+    testRoutine(
+      'is not offered when this entry goes inside the other one',
+      entries: [workEntry, secondWork],
+      (tester) async {
+        await changeSecondWork(tester);
+        await tapOn(tester, choice('Work, 08:00 to 16:00'));
+        await tapText(tester, 'Save');
+        expect(find.text(everywhere), findsNothing);
+        expect(find.textContaining('inside in Work week'), findsOneWidget);
+      },
+    );
+
+    testRoutine(
+      'is refused when they were placed while it asked',
+      entries: [workEntry, secondWork],
+      (tester) async {
+        await changeSecondWork(tester);
+        await tapText(tester, 'Save');
+        await behind(
+          tester,
+          () => routines.update(
+            'week',
+            (r) => r.copyWith(entries: [...r.entries, pushUpsEntry]),
+          ),
+        );
+        await tapText(tester, everywhere);
+        expect(find.text('The schedule was not saved'), findsOneWidget);
+        expect(find.textContaining('inside in Work week'), findsOneWidget);
+        expect(find.byType(EntryScreen), findsOneWidget);
+        expect(await stored(tester), [workEntry, secondWork, pushUpsEntry]);
+        await tester.pumpAndSettle(const Duration(seconds: 10));
+      },
+    );
+  });
+
+  testRoutine(
     'an open entry follows the usual schedule until it is changed',
     entries: [gymEntry],
     (tester) async {
@@ -927,6 +1091,21 @@ void main() {
         await tapText(tester, remove);
         await tapText(tester, 'Take out');
         expect(await stored(tester), fullWeek);
+      },
+    );
+
+    testRoutine(
+      'duplicating one deleted meanwhile says so',
+      entries: [gymEntry],
+      (tester) async {
+        await tapText(tester, 'Back');
+        await tapOn(tester, find.bySemanticsLabel('Duplicate Work week'));
+        await behind(tester, () => routines.delete('week'));
+        await tapText(tester, 'Duplicate');
+        expect(find.text('The routine was not duplicated'), findsOneWidget);
+        expect(find.text(routineGone), findsOneWidget);
+        expect(find.byType(RoutineScreen), findsNothing);
+        await tester.pumpAndSettle(const Duration(seconds: 10));
       },
     );
 

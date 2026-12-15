@@ -66,6 +66,12 @@ class Routine {
       if (entry.blockEntryId == block.id) entry,
   ];
 
+  /// Whether the usual schedule of the task has to stay a block here: an entry
+  /// that inherits it has others inside.
+  bool needsBlock(String taskId) => entries.any(
+    (e) => e.task.id == taskId && e.inherits && entriesIn(e).isNotEmpty,
+  );
+
   /// The schedule [entry] follows in this routine: its own, else the task's
   /// usual one, with the days and window of its block filled in. A block is
   /// never inside another block, so only one level is resolved. Null when

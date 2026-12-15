@@ -10,7 +10,7 @@ extension FrequencyText on Frequency {
   /// are missing are left out.
   String get text => switch (this) {
     ExactTimes(times: []) => 'no times yet',
-    ExactTimes() => 'at ${_list(timesFor(this))}',
+    ExactTimes() => 'at ${listed(timesFor(this))}',
     Every(:final minutes, :final window) => [
       _interval(minutes),
       ?window?.text,
@@ -60,10 +60,10 @@ String? _days(Set<int> weekdays) {
   final last = dayNames[days.last - 1];
   final together = days.last - days.first == days.length - 1;
   if (together && days.length > 2) return '$first to $last';
-  return _list([for (final day in days) dayNames[day - 1]]);
+  return listed([for (final day in days) dayNames[day - 1]]);
 }
 
 /// "a", "a and b" or "a, b and c".
-String _list(List<Object> items) => items.length == 1
+String listed(List<Object> items) => items.length == 1
     ? '${items.single}'
     : '${items.take(items.length - 1).join(', ')} and ${items.last}';

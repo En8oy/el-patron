@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
@@ -8,6 +6,7 @@ import '../domain/id.dart';
 import '../domain/routine.dart';
 import '../domain/task.dart';
 import 'database.dart';
+import 'refusals.dart';
 
 /// The weekly plans, and which one is active.
 class RoutineRepository {
@@ -60,24 +59,41 @@ class RoutineRepository {
   });
 
   /// Saves what [change] makes of the routine as it is stored now, so that it
-  /// never undoes a change made elsewhere. What [change] itself writes to the
-  /// database is kept or lost together with it. Does nothing when the routine
-  /// is gone.
+  /// never undoes a change made elsewhere. What [afterwards] writes to the
+  /// database is kept or lost together with it. Throws [RoutineGone] when the
+  /// routine was deleted.
   Future<void> update(
     String id,
-    FutureOr<Routine> Function(Routine latest) change,
-  ) => _db.transaction(() async {
+    Routine Function(Routine latest) change, {
+    Future<void> Function()? afterwards,
+  }) => _db.transaction(() async {
     final latest = await _find(id);
-    if (latest != null) await save(await change(latest));
+    if (latest == null) throw const RoutineGone();
+    await save(change(latest));
+    await afterwards?.call();
   });
 
+  /// The names of the routines where the usual schedule of the task has to
+  /// stay a block, see [Routine.needsBlock]. A [draft] counts instead of the
+  /// stored routine with its id.
+  Future<List<String>> routinesNeedingBlock(
+    String taskId, {
+    Routine? draft,
+  }) async => [
+    for (final stored in _toRoutines(await _select().get()))
+      if (stored.id == draft?.id ? draft! : stored case final routine
+          when routine.needsBlock(taskId))
+        routine.name,
+  ];
+
   /// Copies the routine under a new [name] and returns the id of the copy. Both
-  /// share the same tasks, but not their entries.
+  /// share the same tasks, but not their entries. Throws [RoutineGone] when the
+  /// routine was deleted.
   Future<String> duplicate(String id, {required String name}) =>
       _db.transaction(() async {
         final original = await _find(id);
         if (original == null) {
-          throw ArgumentError.value(id, 'id', 'No such routine');
+          throw const RoutineGone();
         }
         final newIds = {for (final e in original.entries) e.id: newId()};
         final copy = Routine(
