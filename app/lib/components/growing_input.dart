@@ -10,12 +10,21 @@ class GrowingInput extends StatelessWidget {
     required this.name,
     required this.controller,
     this.focusNode,
+    this.autofocus = false,
+    this.onSubmitted,
     required this.onChanged,
   });
 
   final String name;
   final TextEditingController controller;
   final FocusNode? focusNode;
+
+  /// Whether the field takes the focus when it appears.
+  final bool autofocus;
+
+  /// Called on Enter, or Done on a phone's keyboard, which leave the field.
+  final VoidCallback? onSubmitted;
+
   final ValueChanged<String> onChanged;
 
   @override
@@ -25,6 +34,8 @@ class GrowingInput extends StatelessWidget {
       child: ShadInput(
         controller: controller,
         focusNode: focusNode,
+        autofocus: autofocus,
+        onSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
         maxLines: null,
         // Not multiline: Enter finishes instead of adding a line.
         keyboardType: TextInputType.text,

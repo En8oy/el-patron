@@ -31,6 +31,7 @@ class _NameFields extends StatefulWidget {
 
 class _NameFieldsState extends State<_NameFields> {
   late final _name = TextEditingController(text: widget.initial);
+  final _focus = FocusNode();
   bool _showProblem = false;
 
   String get _trimmed => _name.text.trim();
@@ -38,12 +39,15 @@ class _NameFieldsState extends State<_NameFields> {
   @override
   void dispose() {
     _name.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  void _submit() => _trimmed.isEmpty
-      ? setState(() => _showProblem = true)
-      : Navigator.pop(context, _trimmed);
+  void _submit() {
+    if (_trimmed.isNotEmpty) return Navigator.pop(context, _trimmed);
+    setState(() => _showProblem = true);
+    _focus.requestFocus();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -64,6 +68,9 @@ class _NameFieldsState extends State<_NameFields> {
         GrowingInput(
           name: 'Name',
           controller: _name,
+          focusNode: _focus,
+          autofocus: true,
+          onSubmitted: _submit,
           onChanged: (_) => setState(() {}),
         ),
         if (_showProblem && _trimmed.isEmpty)

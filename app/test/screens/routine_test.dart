@@ -1187,6 +1187,56 @@ void main() {
     );
 
     testRoutine(
+      'a name can be typed and sent without the mouse',
+      entries: null,
+      (tester) async {
+        await tapText(tester, 'Create a routine');
+        expect(hasFocus(tester, 'Name'), isTrue);
+
+        // The same rules as the button, and typing goes on.
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byType(ProblemNotice), findsOneWidget);
+        expect(await storedRoutines(tester), isEmpty);
+        expect(hasFocus(tester, 'Name'), isTrue);
+
+        tester.testTextInput.enterText('  Vacation ');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byType(RoutineScreen), findsOneWidget);
+        expect((await storedRoutines(tester)).single.name, 'Vacation');
+
+        await tapText(tester, 'Rename');
+        expect(hasFocus(tester, 'Name'), isTrue);
+        tester.testTextInput.enterText('Trip');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byType(ShadDialog), findsNothing);
+        expect((await storedRoutines(tester)).single.name, 'Trip');
+      },
+    );
+
+    testRoutine(
+      'asking for a name stays reachable above a keyboard',
+      entries: null,
+      size: const Size(320, 568),
+      textScale: 2,
+      (tester) async {
+        await tapText(tester, 'Create a routine');
+        tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+        await tester.pumpAndSettle();
+        expect(find.byType(ShadDialog), findsOneWidget);
+        await type(tester, 'Name', 'Vacation');
+        final create = find.text('Create');
+        await tester.ensureVisible(create);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(create).bottom, lessThanOrEqualTo(568 - 250));
+        await tapText(tester, 'Create');
+        expect((await storedRoutines(tester)).single.name, 'Vacation');
+      },
+    );
+
+    testRoutine(
       'duplicating one deleted meanwhile says so',
       entries: [gymEntry],
       (tester) async {
