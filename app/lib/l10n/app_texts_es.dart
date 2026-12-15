@@ -61,6 +61,9 @@ class AppTextsEs extends AppTexts {
   String get back => 'Atrás';
 
   @override
+  String get close => 'Cerrar';
+
+  @override
   String get cancel => 'Cancelar';
 
   @override

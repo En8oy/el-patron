@@ -15,6 +15,7 @@
   "listWithAnd": "{items} y {last}",
   "listWithAndBeforeI": "{items} e {last}",
   "back": "Atrás",
+  "close": "Cerrar",
   "cancel": "Cancelar",
   "save": "Guardar",
   "play": "Activar",

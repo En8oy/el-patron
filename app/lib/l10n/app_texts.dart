@@ -184,6 +184,12 @@ abstract class AppTexts {
   /// **'Back'**
   String get back;
 
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
   /// No description provided for @cancel.
   ///
   /// In en, this message translates to:

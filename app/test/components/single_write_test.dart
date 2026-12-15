@@ -1,5 +1,6 @@
 import 'package:el_patron/components/single_write.dart';
 import 'package:el_patron/data/refusals.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
@@ -10,6 +11,7 @@ import 'harness.dart';
 const phone = Size(390, 844);
 const narrow = Size(320, 568);
 const title = 'The task was not saved';
+const blockInUse = BlockInUse('Trabajo', ['Semana', 'Vacaciones', 'Inglés']);
 
 /// Writes when its button is tapped, and fails with [failure].
 class Writer extends StatefulWidget {
@@ -58,9 +60,17 @@ void main() {
     await tapOn(tester, find.text('Write'));
   }
 
-  /// Lets the toast close by itself.
-  Future<void> close(WidgetTester tester) =>
-      tester.pumpAndSettle(const Duration(seconds: 10));
+  final closeButton = find.descendant(
+    of: toast,
+    matching: find.byType(ShadIconButton),
+  );
+  Future<void> close(WidgetTester tester) => tapOn(tester, closeButton);
+
+  /// Lets [seconds] pass, and what moves after that stop.
+  Future<void> wait(WidgetTester tester, double seconds) async {
+    await tester.pump(Duration(milliseconds: (seconds * 1000).round()));
+    await tester.pumpAndSettle();
+  }
 
   for (final (what, failure, english, spanish) in [
     (
@@ -77,7 +87,7 @@ void main() {
     ),
     (
       'a block in use',
-      const BlockInUse('Trabajo', ['Semana', 'Vacaciones', 'Inglés']),
+      blockInUse,
       'Trabajo has tasks inside in Semana, Vacaciones and Inglés. Its usual '
           'schedule must stay a time block until they are taken out.',
       'Trabajo tiene tareas dentro en Semana, Vacaciones e Inglés. Su horario '
@@ -113,13 +123,7 @@ void main() {
             lessThanOrEqualTo(box.bottom),
           );
 
-          final closeButton = find.descendant(
-            of: toast,
-            matching: find.byType(ShadIconButton),
-          );
-          expect(closeButton.hitTestable(), findsOneWidget);
-          await tester.tap(closeButton);
-          await tester.pumpAndSettle();
+          await close(tester);
           expect(toast, findsNothing);
         });
       }
@@ -143,6 +147,99 @@ void main() {
     tester.view.viewInsets = const FakeViewPadding(bottom: 250);
     await tester.pump();
     expect(tester.getRect(toast).bottom, lessThanOrEqualTo(568 - 250));
+    await close(tester);
+  });
+
+  for (final (language, name) in [('en', 'Close'), ('es', 'Cerrar')]) {
+    testWidgets('it can be closed without a mouse in $language', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await fail(tester, const RoutineGone(), language: language);
+      final hiders = find.ancestor(
+        of: closeButton,
+        matching: find.byType(Visibility),
+      );
+      expect(tester.widgetList<Visibility>(hiders).map((v) => v.visible), [
+        for (final _ in hiders.evaluate()) true,
+      ]);
+      expect(tester.getSize(closeButton), const Size(44, 44));
+      expect(find.bySemanticsLabel(name), findsOneWidget);
+      await expectReachableControls(tester);
+      await tester.tap(find.bySemanticsLabel(name));
+      await tester.pumpAndSettle();
+      expect(toast, findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('it stays long enough to be read in $language', (tester) async {
+      await fail(tester, Exception('disk full'), language: language);
+      await wait(tester, 4);
+      expect(toast, findsOneWidget);
+      await wait(tester, 1);
+      expect(toast, findsNothing);
+
+      await fail(tester, blockInUse, language: language);
+      await wait(tester, 20);
+      expect(toast, findsOneWidget);
+      await wait(tester, 10);
+      expect(toast, findsNothing);
+    });
+  }
+
+  testWidgets('it stays while it is touched, anywhere', (tester) async {
+    await fail(tester, const RoutineGone());
+    final touch = await tester.startGesture(
+      tester.getRect(toast).bottomRight - const Offset(8, 8),
+    );
+    await wait(tester, 30);
+    expect(toast, findsOneWidget);
+    await touch.up();
+    await wait(tester, 4);
+    expect(toast, findsOneWidget);
+    await wait(tester, 1);
+    expect(toast, findsNothing);
+  });
+
+  testWidgets('it stays while it is scrolled with a wheel', (tester) async {
+    await fail(tester, blockInUse, size: narrow, textScale: 2);
+    final mouse = TestPointer(1, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(toast));
+    for (var i = 0; i < 5; i++) {
+      await wait(tester, 15);
+      await tester.sendEventToBinding(mouse.scroll(const Offset(0, 20)));
+    }
+    await wait(tester, 15);
+    expect(toast, findsOneWidget);
+    await wait(tester, 15);
+    expect(toast, findsNothing);
+  });
+
+  testWidgets('a second failure has its own time', (tester) async {
+    await fail(tester, const RoutineGone());
+    await wait(tester, 3);
+    await tapOn(tester, find.text('Write'));
+    await wait(tester, 4);
+    expect(toast, findsOneWidget);
+    await wait(tester, 1);
+    expect(toast, findsNothing);
+  });
+
+  testWidgets('a touch that outlives it does not close the next one', (
+    tester,
+  ) async {
+    await fail(tester, const RoutineGone());
+    final touch = await tester.startGesture(
+      tester.getRect(toast).bottomRight - const Offset(8, 8),
+    );
+    await tester.tap(closeButton, pointer: 5);
+    await tester.pumpAndSettle();
+    expect(toast, findsNothing);
+    await touch.up();
+    await wait(tester, 3);
+    await tapOn(tester, find.text('Write'));
+    await wait(tester, 4);
+    expect(toast, findsOneWidget);
     await close(tester);
   });
 }

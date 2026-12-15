@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
@@ -7,12 +8,19 @@ import '../data/refusals.dart';
 import '../l10n/texts.dart';
 import 'entry_problem.dart';
 
-/// The space around the text of a toast, the same as the theme's. The close
-/// button sits in it, at the end.
+/// The space around the text of a toast, the same as the theme's. The cross of
+/// the close button sits in it, at the end.
 const _toastPadding = EdgeInsetsDirectional.fromSTEB(24, 24, 32, 24);
 
 /// What a toast leaves free above and below, beyond the safe area.
 const _toastMargin = 16.0;
+
+/// How long a person has to read [message]: 5 seconds when it is short, and a
+/// second for each word when it is longer.
+Duration _timeToRead(String message) {
+  final words = message.split(RegExp(r'\s+')).length;
+  return Duration(seconds: words <= 15 ? 5 : words);
+}
 
 /// For pages that save or delete: one write at a time, and the page stays
 /// until it ends.
@@ -32,20 +40,37 @@ mixin SingleWrite<T extends StatefulWidget> on State<T> {
     } on Exception catch (exception) {
       if (!mounted) return null;
       final texts = context.texts;
-      ShadToaster.of(context).show(
+      final toaster = ShadToaster.of(context);
+      toaster.show(
         ShadToast.destructive(
+          // A new one starts its own time, also over another.
+          key: UniqueKey(),
           // Away from the Save button.
           alignment: Alignment.topCenter,
-          padding: _toastPadding,
-          description: _ToastText(failure, switch (exception) {
-            RoutineGone() => texts.routineGone,
-            BlockInUse(:final taskName, :final routines) => blockInUseText(
-              taskName,
-              routines,
-              texts,
-            ),
-            _ => texts.nothingIsLost,
-          }),
+          // The text closes it, see _ToastText. The toaster would do it even
+          // while the person is reading.
+          duration: const Duration(days: 1),
+          padding: EdgeInsets.zero,
+          showCloseIconOnlyWhenHovered: false,
+          closeIconPosition: ShadPosition.directional(
+            top: 0,
+            end: 0,
+            textDirection: Directionality.of(context),
+          ),
+          closeIcon: _CloseButton(onPressed: toaster.hide),
+          description: _ToastText(
+            title: failure,
+            message: switch (exception) {
+              RoutineGone() => texts.routineGone,
+              BlockInUse(:final taskName, :final routines) => blockInUseText(
+                taskName,
+                routines,
+                texts,
+              ),
+              _ => texts.nothingIsLost,
+            },
+            onRead: toaster.hide,
+          ),
         ),
       );
       return null;
@@ -66,13 +91,74 @@ mixin SingleWrite<T extends StatefulWidget> on State<T> {
   }
 }
 
+class _CloseButton extends StatelessWidget {
+  const _CloseButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = ShadTheme.of(context).colorScheme.destructiveForeground;
+    return ShadIconButton.ghost(
+      icon: Icon(LucideIcons.x, size: 16, semanticLabel: context.texts.close),
+      foregroundColor: ink,
+      hoverForegroundColor: ink,
+      // The toast keeps its color under the cross.
+      hoverBackgroundColor: ink.withValues(alpha: 0),
+      onPressed: onPressed,
+    );
+  }
+}
+
 /// The [title] and [message] of a toast. They scroll when the window is too low
-/// for them, as with large text.
-class _ToastText extends StatelessWidget {
-  const _ToastText(this.title, this.message);
+/// for them, as with large text. Calls [onRead] after the time to read them,
+/// which starts again when the person touches or scrolls the toast.
+class _ToastText extends StatefulWidget {
+  const _ToastText({
+    required this.title,
+    required this.message,
+    required this.onRead,
+  });
 
   final String title;
   final String message;
+  final VoidCallback onRead;
+
+  @override
+  State<_ToastText> createState() => _ToastTextState();
+}
+
+class _ToastTextState extends State<_ToastText> {
+  Timer? _timer;
+  int _touches = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _restart();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// Gives the whole time again, once nothing touches the toast. A touch can
+  /// outlive it.
+  void _restart() {
+    _timer?.cancel();
+    if (!mounted || _touches > 0) return;
+    _timer = Timer(
+      _timeToRead('${widget.title} ${widget.message}'),
+      widget.onRead,
+    );
+  }
+
+  void _touch(int change) {
+    _touches += change;
+    _restart();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,19 +172,35 @@ class _ToastText extends StatelessWidget {
         below -
         2 * _toastMargin -
         _toastPadding.vertical;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: math.max(0, room)),
-      child: SingleChildScrollView(
-        primary: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: ShadTheme.of(context).destructiveToastTheme.titleStyle,
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => _touch(1),
+      onPointerUp: (_) => _touch(-1),
+      onPointerCancel: (_) => _touch(-1),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (_) {
+          _restart();
+          return false;
+        },
+        child: Container(
+          width: double.infinity,
+          padding: _toastPadding,
+          constraints: BoxConstraints(
+            maxHeight: math.max(0, room) + _toastPadding.vertical,
+          ),
+          child: SingleChildScrollView(
+            primary: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.title,
+                  style: ShadTheme.of(context).destructiveToastTheme.titleStyle,
+                ),
+                Text(widget.message),
+              ],
             ),
-            Text(message),
-          ],
+          ),
         ),
       ),
     );

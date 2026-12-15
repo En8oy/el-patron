@@ -61,6 +61,9 @@ class AppTextsEn extends AppTexts {
   String get back => 'Back';
 
   @override
+  String get close => 'Close';
+
+  @override
   String get cancel => 'Cancel';
 
   @override
