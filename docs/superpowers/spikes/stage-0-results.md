@@ -31,4 +31,17 @@ Every case is `pass`, `fail` or `not tested`. Cases are listed in the
 
 ### Android (Xiaomi 15T, Android 16, HyperOS 3)
 
-The release `.apk` builds. No case has been tested on the phone yet.
+| Case | Result |
+|---|---|
+| Locked, screen already on | pass: the phone log shows the alert over the lock screen |
+| Locked, screen off, 1 min | not tested: the screen came on 5 s before the alert |
+| Locked, 8 hours | not tested |
+| In use, over our own app | pass |
+| In use, with full-screen video | not tested |
+| App removed from recents | not tested: removed once, but with no alert pending |
+| Reboot before the time, then unlock | not tested |
+| Do Not Disturb | not tested |
+| Overlay permission denied | not tested |
+
+Sound is not confirmed. HyperOS kills the app's process when it is swiped away
+from recents (`SwipeUpClean`), and autostart was still off during these tests.
