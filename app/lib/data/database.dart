@@ -64,6 +64,8 @@ class RoutineEntries extends SyncedTable {
 @DataClassName('ActivationRow')
 class Activations extends SyncedTable {
   TextColumn get routineId => text().nullable()();
+
+  /// In UTC. Rows of the first versions have a zone offset instead.
   DateTimeColumn get startedAt => dateTime()();
   TextColumn get until => text().map(const DayConverter()).nullable()();
 }

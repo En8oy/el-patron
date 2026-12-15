@@ -184,12 +184,12 @@ class RoutineRepository {
             Activation(
               id: activation.id,
               routineId: row.readTableOrNull(_db.routines)?.id,
-              startedAt: activation.startedAt,
+              startedAt: activation.startedAt.toLocal(),
               until: activation.until,
             ),
       ];
-      // Not List.sort, which is not stable. Not in SQL either: the stored text
-      // has a zone offset and does not sort by moment.
+      // Not List.sort, which is not stable. Not in SQL either: older rows were
+      // stored with a zone offset, and their text does not sort by moment.
       mergeSort(history, compare: (a, b) => a.startedAt.compareTo(b.startedAt));
       return history;
     });
@@ -200,7 +200,7 @@ class RoutineRepository {
     newId(),
     ActivationsCompanion(
       routineId: Value(routineId),
-      startedAt: Value(_now()),
+      startedAt: Value(_now().toUtc()),
       until: Value(until),
     ),
   );

@@ -2084,6 +2084,8 @@ class ActivationRow extends DataClass implements Insertable<ActivationRow> {
   /// Set when the row is deleted. Rows are never removed.
   final DateTime? deletedAt;
   final String? routineId;
+
+  /// In UTC. Rows of the first versions have a zone offset instead.
   final DateTime startedAt;
   final DateTime? until;
   const ActivationRow({

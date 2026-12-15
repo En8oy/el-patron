@@ -622,6 +622,44 @@ void main() {
       expect(await activeRoutine(), isNull);
     });
 
+    test('the start is stored in UTC and read in local time', () async {
+      await routines.play('r');
+      final raw = await db
+          .customSelect('SELECT started_at FROM activations')
+          .getSingle();
+      final text = raw.read<String>('started_at');
+      expect(text, endsWith('Z'));
+      expect(DateTime.parse(text), now.toUtc());
+
+      final activation = (await routines.watchActivations().first).single;
+      expect(activation.startedAt, now);
+      expect(activation.startedAt.isUtc, isFalse);
+    });
+
+    test('a start stored with an offset still reads and sorts', () async {
+      // Their text sorts the other way round than their moments.
+      now = DateTime.utc(2026, 12, 15, 9).toLocal();
+      await routines.play('x');
+      now = DateTime.utc(2026, 12, 15, 11).toLocal();
+      await routines.play('r');
+      final rows = await db.select(db.activations).get();
+      final earlier = rows.firstWhere((a) => a.routineId == 'x').id;
+      await db.customStatement(
+        'UPDATE activations SET started_at = ? WHERE id = ?',
+        ['2026-12-15T15:30:00.000 +05:00', earlier],
+      );
+
+      final history = await routines.watchActivations().first;
+      expect(
+        [for (final a in history) (a.routineId, a.startedAt)],
+        [
+          ('x', DateTime.utc(2026, 12, 15, 10, 30).toLocal()),
+          ('r', DateTime.utc(2026, 12, 15, 11).toLocal()),
+        ],
+      );
+      expect(await activeRoutine(), 'r');
+    });
+
     test('playing one that is unknown or deleted is refused', () async {
       await routines.play('x');
       await routines.delete('r');
