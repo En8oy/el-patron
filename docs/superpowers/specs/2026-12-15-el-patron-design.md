@@ -202,7 +202,9 @@ Every synced row has a UUID, an update time and a deletion mark from stage 1, so
 
 ### 5.3 Sync
 
-- Stage 1 has no account. From stage 2, an account is needed only to sync, and local data is uploaded on sign-up. Sign-in uses email and password, or Google. Identifiers are UUIDs from stage 1. [Proposal]
+- An account is required to use the app. [User] It arrives in stage 2; stage 1 builds have no sign-in, and their data is uploaded on the first one. Identifiers are UUIDs from stage 1. [Proposal]
+- Sign-in uses email and password, or Google, with password recovery by email. Only the first sign-in on a device needs internet. An expired session asks to sign in again, but never stops alerts or hides local data. [Proposal]
+- Signing out deletes that device's data, after warning about changes not yet synced. [Proposal]
 - Alerts are calculated from local data, so they fire offline.
 - Synced: account, tasks, schedules, routines, entries, activations, occurrences, sessions, notes, app classification, limits and usage intervals.
 - An occurrence identifier derives from its entry, date and time, so every device refers to the same one.
