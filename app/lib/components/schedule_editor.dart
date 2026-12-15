@@ -3,6 +3,8 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../domain/schedule.dart';
 import 'frequency_picker.dart';
+import 'growing_button.dart';
+import 'number_field.dart';
 import 'weekday_picker.dart';
 
 /// What to tell the person about each problem, and how to fix it.
@@ -35,7 +37,7 @@ const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /// Every change is reported, also one that leaves the schedule invalid: the
 /// parent decides whether to save. Inside a [block], days and hours left to it
 /// are shown as the block's and stay empty in the reported schedule.
-class ScheduleEditor extends StatelessWidget {
+class ScheduleEditor extends StatefulWidget {
   const ScheduleEditor({
     super.key,
     this.value,
@@ -47,11 +49,22 @@ class ScheduleEditor extends StatelessWidget {
   final Schedule? block;
   final ValueChanged<Schedule> onChanged;
 
+  @override
+  State<ScheduleEditor> createState() => _ScheduleEditorState();
+}
+
+class _ScheduleEditorState extends State<ScheduleEditor> {
+  /// Whether the hours were the block's when the person began to edit them.
+  bool _beganInherited = false;
+
   Schedule get _schedule =>
-      value ?? (block == null ? _defaultSchedule : _defaultInsideBlock);
+      widget.value ??
+      (widget.block == null ? _defaultSchedule : _defaultInsideBlock);
+
+  bool get _inheritsHours => _schedule.frequency.windowOrNull == null;
 
   /// Reports the schedule with only the given parts changed.
-  void _change({Set<int>? weekdays, Frequency? frequency}) => onChanged(
+  void _change({Set<int>? weekdays, Frequency? frequency}) => widget.onChanged(
     Schedule(
       weekdays: weekdays ?? _schedule.weekdays,
       frequency: frequency ?? _schedule.frequency,
@@ -59,7 +72,7 @@ class ScheduleEditor extends StatelessWidget {
     ),
   );
 
-  void _changeReminder(int? minutes) => onChanged(
+  void _changeReminder(int? minutes) => widget.onChanged(
     Schedule(
       weekdays: _schedule.weekdays,
       frequency: _schedule.frequency,
@@ -67,11 +80,12 @@ class ScheduleEditor extends StatelessWidget {
     ),
   );
 
-  /// The picker shows the block's hours, so hours it returns untouched are
-  /// still the block's.
+  /// The picker shows the block's hours, so hours it returns untouched, or
+  /// puts back after being erased, are still the block's.
   void _changeFrequency(Frequency next) {
-    final inherited = _schedule.frequency.windowOrNull == null;
-    final untouched = next.windowOrNull == block?.frequency.windowOrNull;
+    final inherited = _inheritsHours || _beganInherited;
+    final blockHours = widget.block?.frequency.windowOrNull;
+    final untouched = next.windowOrNull == blockHours;
     _change(frequency: inherited && untouched ? next.withWindow(null) : next);
   }
 
@@ -79,7 +93,7 @@ class ScheduleEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final schedule = _schedule;
-    final block = this.block;
+    final block = widget.block;
     final resolved = schedule.within(block);
     // The resolved schedule also shows problems the block's hours cause.
     final problem = validate(resolved).firstOrNull;
@@ -91,10 +105,16 @@ class ScheduleEditor extends StatelessWidget {
       children: [
         _Section(
           children: [
-            FrequencyPicker(
-              value: resolved.frequency,
-              insideBlock: block != null,
-              onChanged: _changeFrequency,
+            Focus(
+              canRequestFocus: false,
+              skipTraversal: true,
+              onFocusChange: (focused) =>
+                  _beganInherited = focused && _inheritsHours,
+              child: FrequencyPicker(
+                value: resolved.frequency,
+                insideBlock: block != null,
+                onChanged: _changeFrequency,
+              ),
             ),
             if (block != null) ?_blockHours(block),
           ],

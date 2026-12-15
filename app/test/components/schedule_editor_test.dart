@@ -177,6 +177,16 @@ void main() {
     expect(host.value, filledIn);
   });
 
+  testWidgets('erasing the reminder digit by digit clears it', (tester) async {
+    final host = await pump(tester, filledIn);
+    await backspace(tester, 'Reminder, minutes before', times: 2);
+    expect(host.value!.reminderMinutes, isNull);
+    await leaveField(tester);
+    expect(textIn(tester, 'Reminder, minutes before'), '');
+    expect(host.value!.reminderMinutes, isNull);
+    expect(host.value!.frequency, filledIn.frequency);
+  });
+
   group('inside a block', () {
     const inherited = Schedule(
       weekdays: {},
@@ -233,6 +243,29 @@ void main() {
       await tapOn(tester, find.text("Use the block's hours"));
       expect(host.value, inherited);
       expect(textIn(tester, 'From, hour'), '08');
+    });
+
+    testWidgets('erasing an hour of the block leaves it to the block', (
+      tester,
+    ) async {
+      final host = await pump(tester, inherited, block: work);
+      await backspace(tester, 'From, hour', times: 2);
+      expect(host.value, inherited);
+      await leaveField(tester);
+      expect(host.value, inherited);
+      expect(textIn(tester, 'From, hour'), '08');
+    });
+
+    testWidgets('erasing an own hour equal to the block one keeps it own', (
+      tester,
+    ) async {
+      const own = Schedule(
+        weekdays: {},
+        frequency: Every(60, window: workHours),
+      );
+      final host = await pump(tester, own, block: work);
+      await backspace(tester, 'From, hour', times: 2);
+      expect(host.value, own);
     });
 
     testWidgets('own hours equal to the block ones stay own', (tester) async {

@@ -1,4 +1,5 @@
 import 'package:el_patron/components/frequency_picker.dart';
+import 'package:el_patron/components/number_field.dart';
 import 'package:el_patron/components/time_field.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:flutter/widgets.dart';
@@ -121,7 +122,66 @@ void main() {
     );
   });
 
-  testWidgets('a text that is no positive number is not reported', (
+  for (final (label, frequency, changed) in [
+    (
+      'Minutes between alerts',
+      const Every(60, window: window),
+      const Every(7, window: window),
+    ),
+    (
+      'Alerts a day',
+      const TimesPerDay(12, window: window),
+      const TimesPerDay(7, window: window),
+    ),
+  ]) {
+    testWidgets('erasing "$label" digit by digit goes back to its value', (
+      tester,
+    ) async {
+      final host = await pump(tester, frequency);
+      final original = textIn(tester, label);
+      await backspace(tester, label, times: 2);
+      expect(textIn(tester, label), '');
+      expect(host.value, frequency, reason: 'Save can be pressed right now');
+      await leaveField(tester);
+      expect(textIn(tester, label), original);
+      expect(host.value, frequency);
+    });
+
+    testWidgets('erasing "$label" without a frame in between also does', (
+      tester,
+    ) async {
+      final host = await pump(tester, frequency);
+      await backspace(tester, label, times: 2, settle: false);
+      expect(host.value, frequency);
+    });
+
+    testWidgets('a zero after erasing "$label" keeps its value', (
+      tester,
+    ) async {
+      final host = await pump(tester, frequency);
+      await backspace(tester, label, times: 1);
+      tester.testTextInput.enterText('0');
+      await tester.pumpAndSettle();
+      expect(host.value, frequency);
+    });
+
+    testWidgets('a new number after erasing "$label" is reported', (
+      tester,
+    ) async {
+      final host = await pump(tester, frequency);
+      await backspace(tester, label, times: 2);
+      tester.testTextInput.enterText('7');
+      await tester.pumpAndSettle();
+      expect(host.value, changed);
+      expect(hasFocus(tester, label), isTrue);
+      expect(
+        tester.widget<EditableText>(field(label)).controller.selection,
+        const TextSelection.collapsed(offset: 1),
+      );
+    });
+  }
+
+  testWidgets('a text that is no positive number keeps the value', (
     tester,
   ) async {
     final host = await pump(tester, const TimesPerDay(4, window: window));

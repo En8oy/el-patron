@@ -1,8 +1,9 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../domain/schedule.dart';
+import 'growing_button.dart';
+import 'number_field.dart';
 import 'time_field.dart';
 
 enum FrequencyType {
@@ -261,132 +262,6 @@ class _ExactTimesList extends StatelessWidget {
           onPressed: () => onChanged(ExactTimes([...times, _nextTime])),
         ),
       ],
-    );
-  }
-}
-
-/// An outline button as wide as its label, which wraps at large text sizes
-/// instead of being cut off.
-class GrowingButton extends StatelessWidget {
-  const GrowingButton({
-    super.key,
-    required this.label,
-    this.icon,
-    required this.onPressed,
-  });
-
-  final String label;
-  final IconData? icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
-      child: ShadButton.outline(
-        // Zero drops the fixed height of the theme.
-        height: 0,
-        leading: icon == null
-            ? null
-            : Icon(icon, size: 16, applyTextScaling: true),
-        onPressed: onPressed,
-        child: Flexible(child: Text(label)),
-      ),
-    ),
-  );
-}
-
-/// A labelled whole number greater than zero.
-///
-/// Any other text is not reported, and [value] comes back when the person
-/// leaves the field. With [onCleared], an empty field means no number.
-class NumberField extends StatefulWidget {
-  const NumberField({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.onCleared,
-  });
-
-  final String label;
-  final int? value;
-  final ValueChanged<int> onChanged;
-  final VoidCallback? onCleared;
-
-  @override
-  State<NumberField> createState() => _NumberFieldState();
-}
-
-class _NumberFieldState extends State<NumberField> {
-  late final _text = TextEditingController(text: _valueText);
-
-  String get _valueText => widget.value?.toString() ?? '';
-
-  @override
-  void didUpdateWidget(NumberField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.value != oldWidget.value &&
-        widget.value != int.tryParse(_text.text)) {
-      _text.text = _valueText;
-    }
-  }
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _onTyped(String text) {
-    final number = int.tryParse(text);
-    if (text.isEmpty && widget.value != null) {
-      widget.onCleared?.call();
-    } else if (number != null && number > 0 && number != widget.value) {
-      widget.onChanged(number);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
-    return MergeSemantics(
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: [
-          Text(
-            widget.label,
-            style: theme.textTheme.small.copyWith(
-              color: theme.colorScheme.foreground,
-            ),
-          ),
-          SizedBox(
-            // Four digits at the current text size, plus padding and borders.
-            width: MediaQuery.textScalerOf(context).scale(64) + 32,
-            child: Focus(
-              canRequestFocus: false,
-              skipTraversal: true,
-              onFocusChange: (focused) {
-                if (!focused) _text.text = _valueText;
-              },
-              child: ShadInput(
-                controller: _text,
-                style: theme.textTheme.large,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(4),
-                ],
-                onChanged: _onTyped,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

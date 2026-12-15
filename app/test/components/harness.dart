@@ -1,5 +1,6 @@
 import 'package:el_patron/components/frequency_picker.dart';
 import 'package:el_patron/theme.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -71,6 +72,35 @@ Future<void> type(WidgetTester tester, String name, String text) async {
   await tester.enterText(field(name), text);
   await tester.pumpAndSettle();
 }
+
+/// Presses the backspace key [times] times at the end of the field called
+/// [name], without leaving it. With [settle] false, no frame is drawn between
+/// the presses, as when a key repeats quickly.
+Future<void> backspace(
+  WidgetTester tester,
+  String name, {
+  required int times,
+  bool settle = true,
+}) async {
+  if (!hasFocus(tester, name)) {
+    await tester.ensureVisible(field(name));
+    await tester.showKeyboard(field(name));
+    await tester.pumpAndSettle();
+  }
+  final text = tester.widget<EditableText>(field(name)).controller;
+  text.selection = TextSelection.collapsed(offset: text.text.length);
+  for (var i = 0; i < times; i++) {
+    final before = textIn(tester, name);
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    expect(textIn(tester, name), before.substring(0, before.length - 1));
+    if (settle) await tester.pumpAndSettle();
+  }
+  await tester.pumpAndSettle();
+  expect(hasFocus(tester, name), isTrue);
+}
+
+bool hasFocus(WidgetTester tester, String name) =>
+    tester.widget<EditableText>(field(name)).focusNode.hasFocus;
 
 /// Moves the focus away from every field.
 Future<void> leaveField(WidgetTester tester) async {

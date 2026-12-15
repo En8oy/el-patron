@@ -5,8 +5,9 @@ import '../domain/schedule.dart';
 
 /// A labelled time of day in 24-hour form.
 ///
-/// The parent owns [value]. This only holds the text being typed, and goes
-/// back to [value] when the person leaves a part empty.
+/// Every complete time is reported as it is typed. When the hour or the minute
+/// becomes empty, the number it had when it gained the focus is reported
+/// again, and shows once the person leaves that part.
 class TimeField extends StatefulWidget {
   const TimeField({
     super.key,
@@ -24,113 +25,180 @@ class TimeField extends StatefulWidget {
 }
 
 class _TimeFieldState extends State<TimeField> {
-  final _hourFocus = FocusNode(canRequestFocus: false, skipTraversal: true);
-  late ShadTimePickerController _typed = _controllerFor(widget.value);
+  /// What the parent has. It is ahead of [TimeField.value] between a report
+  /// and the next frame.
+  late ClockTime? _held = widget.value;
 
-  ShadTimePickerController _controllerFor(ClockTime? time) =>
-      ShadTimePickerController(
-        hour: time?.hour,
-        minute: time?.minute,
-        second: 0,
-      )..addListener(_onTyped);
+  // The typed parts, which are no time yet while one is missing.
+  late int? _hour = _held?.hour;
+  late int? _minute = _held?.minute;
 
-  /// The typed time, or null while a part is missing or impossible.
-  ClockTime? get _typedTime {
-    final hour = _typed.hour;
-    final minute = _typed.minute;
-    if (hour == null || hour > 23 || minute == null || minute > 59) return null;
-    return ClockTime(hour, minute);
-  }
-
-  void _onTyped() {
-    final time = _typedTime;
-    if (time != null && time != widget.value) widget.onChanged(time);
-    _leaveFullHour();
-  }
-
-  /// Moves on to the minutes once the hour has its two digits.
-  void _leaveFullHour() {
-    if (!_hourFocus.hasFocus) return;
-    final hour = FocusManager.instance.primaryFocus!;
-    final text = hour.context?.findAncestorStateOfType<EditableTextState>();
-    if (text?.textEditingValue.text.length == 2) hour.nextFocus();
-  }
-
-  /// The picker reads its controller only once, so a new text needs a new
-  /// controller. It is also the key of the pickers.
-  void _showValue() {
-    _typed.dispose();
-    _typed = _controllerFor(widget.value);
-  }
+  /// Changes when the parts must show another value than the typed one.
+  int _generation = 0;
 
   @override
   void didUpdateWidget(TimeField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_typedTime != widget.value) _showValue();
+    if (widget.value == _held) return;
+    _held = widget.value;
+    _hour = _held?.hour;
+    _minute = _held?.minute;
+    _generation++;
   }
 
-  @override
-  void dispose() {
-    _typed.dispose();
-    _hourFocus.dispose();
-    super.dispose();
+  void _report() {
+    final hour = _hour ?? _held?.hour;
+    final minute = _minute ?? _held?.minute;
+    if (hour == null || minute == null) return;
+    final time = ClockTime(hour, minute);
+    if (time == _held) return;
+    _held = time;
+    widget.onChanged(time);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final ink = theme.colorScheme.foreground;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        Text(widget.label, style: theme.textTheme.small.copyWith(color: ink)),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 5,
+          children: [
+            _TimePart(
+              key: ValueKey(('hour', _generation)),
+              label: '${widget.label}, hour',
+              isHour: true,
+              held: () => _held?.hour,
+              onTyped: (hour) {
+                _hour = hour;
+                _report();
+              },
+            ),
+            ExcludeSemantics(
+              child: Text(
+                ':',
+                style: theme.textTheme.large.copyWith(color: ink),
+              ),
+            ),
+            _TimePart(
+              key: ValueKey(('minute', _generation)),
+              label: '${widget.label}, minute',
+              isHour: false,
+              held: () => _held?.minute,
+              onTyped: (minute) {
+                _minute = minute;
+                _report();
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The hour or the minute. Each has its own picker, because a single picker
+/// cannot name its two fields for a screen reader.
+class _TimePart extends StatefulWidget {
+  const _TimePart({
+    super.key,
+    required this.label,
+    required this.isHour,
+    required this.held,
+    required this.onTyped,
+  });
+
+  final String label;
+  final bool isHour;
+
+  /// The parent's number for this part right now, if it has a time.
+  final ValueGetter<int?> held;
+
+  /// Gets the typed number, or the remembered one while the text is empty.
+  final ValueChanged<int?> onTyped;
+
+  @override
+  State<_TimePart> createState() => _TimePartState();
+}
+
+class _TimePartState extends State<_TimePart> {
+  /// The text while this part has the focus. The picker keeps it to itself and
+  /// does not tell when it becomes empty.
+  TextEditingController? _text;
+  String _lastText = '';
+
+  int? _remembered;
+
+  /// Changes to make the picker show the parent's number again.
+  int _generation = 0;
+
+  void _onFocusChange(bool focused) {
+    _text?.removeListener(_onTextChange);
+    _text = null;
+    if (focused) {
+      _remembered = widget.held();
+      _text = FocusManager.instance.primaryFocus?.context
+          ?.findAncestorStateOfType<EditableTextState>()
+          ?.widget
+          .controller;
+      _lastText = _text?.text ?? '';
+      _text?.addListener(_onTextChange);
+    } else if (widget.held() != null) {
+      setState(() => _generation++);
+    }
+  }
+
+  void _onTextChange() {
+    final text = _text!.text;
+    if (text == _lastText) return;
+    _lastText = text;
+    widget.onTyped(int.tryParse(text) ?? _remembered);
+    if (text.length < 2) return;
+    // A first time has nothing to remember until it is complete.
+    _remembered ??= widget.held();
+    if (widget.isHour) FocusManager.instance.primaryFocus?.nextFocus();
+  }
+
+  @override
+  void dispose() {
+    _text?.removeListener(_onTextChange);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final number = widget.held();
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
-      onFocusChange: (focused) {
-        if (!focused && widget.value != null) setState(_showValue);
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        spacing: 8,
-        children: [
-          Text(widget.label, style: theme.textTheme.small.copyWith(color: ink)),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 5,
-            children: [
-              Focus(
-                focusNode: _hourFocus,
-                child: _part('hour', showHours: true),
-              ),
-              ExcludeSemantics(
-                child: Text(
-                  ':',
-                  style: theme.textTheme.large.copyWith(color: ink),
-                ),
-              ),
-              _part('minute', showHours: false),
-            ],
+      onFocusChange: _onFocusChange,
+      child: MergeSemantics(
+        child: Semantics(
+          label: widget.label,
+          child: ShadTimePicker(
+            key: ValueKey(_generation),
+            initialValue: number == null
+                ? null
+                : ShadTimeOfDay(
+                    hour: widget.isHour ? number : 0,
+                    minute: widget.isHour ? 0 : number,
+                    second: 0,
+                  ),
+            showHours: widget.isHour,
+            showMinutes: !widget.isHour,
+            showSeconds: false,
+            hourLabel: const SizedBox.shrink(),
+            minuteLabel: const SizedBox.shrink(),
+            gap: 0,
+            // Two digits at the current text size, plus padding and borders.
+            fieldWidth: MediaQuery.textScalerOf(context).scale(24) + 32,
           ),
-        ],
-      ),
-    );
-  }
-
-  /// One picker per part: a single picker cannot name its two fields for a
-  /// screen reader.
-  Widget _part(String name, {required bool showHours}) {
-    return MergeSemantics(
-      child: Semantics(
-        label: '${widget.label}, $name',
-        child: ShadTimePicker(
-          key: ValueKey((_typed, name)),
-          controller: _typed,
-          showHours: showHours,
-          showMinutes: !showHours,
-          showSeconds: false,
-          hourLabel: const SizedBox.shrink(),
-          minuteLabel: const SizedBox.shrink(),
-          gap: 0,
-          // Two digits at the current text size, plus padding and borders.
-          fieldWidth: MediaQuery.textScalerOf(context).scale(24) + 32,
         ),
       ),
     );
