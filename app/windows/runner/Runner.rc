@@ -89,8 +89,10 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
+            // The folder of the database is named after CompanyName and
+            // ProductName. Changing either makes the app open empty.
             VALUE "CompanyName", "dev.elpatron" "\0"
-            VALUE "FileDescription", "el_patron" "\0"
+            VALUE "FileDescription", L"El Patr\x00F3n\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "el_patron" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 dev.elpatron. All rights reserved." "\0"
