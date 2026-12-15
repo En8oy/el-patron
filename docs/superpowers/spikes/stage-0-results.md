@@ -15,4 +15,14 @@ Every case is `pass`, `fail` or `not tested`. Cases are listed in the
 
 ## Results
 
-No device has been tested yet.
+### Hyprland (two 1920x1080 monitors)
+
+| Case | Result |
+|---|---|
+| Normal use | pass: a screenshot shows both monitors fully covered, including the bar |
+| Full-screen video | not tested |
+| Switching workspace | not tested |
+| `kill` on an alert process | not tested |
+| Unplugging a monitor | not tested |
+| Locking and unlocking | not tested |
+| YES, PATRÓN on one monitor | not tested |
