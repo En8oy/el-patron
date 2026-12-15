@@ -5,24 +5,42 @@ import 'package:material_ui/material_ui.dart';
 import 'alert_args.dart';
 import 'alert_screen.dart';
 import 'alert_supervisor.dart';
+import 'missing_permissions.dart';
 import 'platform_api.dart';
 
 void main(List<String> args) {
   final alert = AlertArgs.parse(args);
-  runApp(
-    MaterialApp(
-      title: 'El Patrón',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(),
-      home: alert == null
-          ? const ControlPanel()
-          : AlertScreen(
-              message: alert.message,
-              onAction: (action) => exit(action.code),
-            ),
+  _run(
+    alert == null
+        ? const ControlPanel()
+        : AlertScreen(
+            message: alert.message,
+            onAction: (action) => exit(action.code),
+          ),
+  );
+}
+
+/// Where Android's AlertActivity starts.
+@pragma('vm:entry-point')
+Future<void> alertMain() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final platform = PlatformApi();
+  _run(
+    AlertScreen(
+      message: await platform.launchMessage(),
+      onAction: (_) => platform.finishAlert(),
     ),
   );
 }
+
+void _run(Widget home) => runApp(
+  MaterialApp(
+    title: 'El Patrón',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData.dark(),
+    home: home,
+  ),
+);
 
 class _SystemAlertProcess implements AlertProcess {
   _SystemAlertProcess(this._process);
@@ -61,9 +79,26 @@ class _ControlPanelState extends State<ControlPanel> {
   final _seconds = TextEditingController(text: '10');
   String _status = 'No alert yet';
   bool _busy = false;
+  List<String>? _missing;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Permissions change in system settings, so check again on return.
+    _lifecycle = AppLifecycleListener(onResume: _checkPermissions);
+    _checkPermissions();
+  }
+
+  Future<void> _checkPermissions() async {
+    if (!Platform.isAndroid) return;
+    final missing = await _platform.missingPermissions();
+    if (mounted) setState(() => _missing = missing);
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _message.dispose();
     _seconds.dispose();
     super.dispose();
@@ -119,6 +154,20 @@ class _ControlPanelState extends State<ControlPanel> {
           ),
           const SizedBox(height: 24),
           Text(_status),
+          if (_missing case final missing?) ...[
+            const SizedBox(height: 24),
+            MissingPermissions(
+              missing: missing,
+              onOpen: _platform.openPermission,
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'On Xiaomi, also open the app info page in system settings and '
+              'allow: autostart, no battery restrictions, show on lock '
+              'screen, and open new windows while running in the background. '
+              'The app cannot check these.',
+            ),
+          ],
         ],
       ),
     );

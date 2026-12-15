@@ -23,4 +23,6 @@ class PlatformApi {
 
   Future<String> launchMessage() async =>
       (await _channel.invokeMethod<String>('launchMessage'))!;
+
+  Future<void> finishAlert() => _channel.invokeMethod('finishAlert');
 }

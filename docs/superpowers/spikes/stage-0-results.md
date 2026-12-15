@@ -26,3 +26,7 @@ Every case is `pass`, `fail` or `not tested`. Cases are listed in the
 | Unplugging a monitor | not tested |
 | Locking and unlocking | not tested |
 | YES, PATRÓN on one monitor | not tested |
+
+### Android (Xiaomi 15T Pro)
+
+The release `.apk` builds. No case has been tested on the phone yet.
