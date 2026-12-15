@@ -118,6 +118,11 @@ ShadThemeData patronTheme(Brightness brightness) {
     FontWeight.w400,
     1.4,
   ).copyWith(color: colors.mutedForeground);
+  final option = _body(
+    17,
+    FontWeight.w600,
+    1.35,
+  ).copyWith(color: colors.popoverForeground);
 
   return ShadThemeData(
     brightness: brightness,
@@ -155,14 +160,41 @@ ShadThemeData patronTheme(Brightness brightness) {
       ),
     ),
     outlineButtonTheme: ShadButtonTheme(
+      foregroundColor: colors.foreground,
+      hoverForegroundColor: colors.foreground,
       decoration: ShadDecoration(border: border),
     ),
+    ghostButtonTheme: ShadButtonTheme(
+      foregroundColor: colors.foreground,
+      hoverForegroundColor: colors.foreground,
+    ),
     inputTheme: ShadInputTheme(
-      style: _body(17, FontWeight.w400, 1.35),
+      style: _body(
+        17,
+        FontWeight.w400,
+        1.35,
+      ).copyWith(color: colors.foreground),
       placeholderStyle: muted,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       constraints: const BoxConstraints(minHeight: _minTarget - 2 * 10),
       decoration: ShadDecoration(border: border),
+    ),
+    selectTheme: ShadSelectTheme(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: ShadDecoration(border: border),
+    ),
+    optionTheme: ShadOptionTheme(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      textStyle: option,
+      selectedTextStyle: option,
+      // The accent color is the popover color in dark mode.
+      hoveredBackgroundColor: colors.selection,
+    ),
+    timePickerTheme: ShadTimePickerTheme(
+      style: _body(17, FontWeight.w600, 1.35),
+      placeholderStyle: muted.copyWith(fontSize: 17, height: 1.35),
+      fieldPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      fieldDecoration: ShadDecoration(border: border),
     ),
   );
 }

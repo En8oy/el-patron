@@ -127,6 +127,52 @@ void main() {
     });
   });
 
+  group('control text', () {
+    for (final mode in modes) {
+      testWidgets(
+        'labels are 15 at weight 600 and text is ink in ${mode.name}',
+        (tester) async {
+          await tester.pumpWidget(
+            ShadApp(
+              theme: patronTheme(mode),
+              home: Center(
+                child: Column(
+                  children: [
+                    ShadButton(onPressed: () {}, child: const Text('Start')),
+                    ShadButton.outline(
+                      onPressed: () {},
+                      child: const Text('Cancel'),
+                    ),
+                    ShadButton.ghost(
+                      onPressed: () {},
+                      child: const Text('Skip'),
+                    ),
+                    const ShadInput(initialValue: '10'),
+                  ],
+                ),
+              ),
+            ),
+          );
+          final colors = patronTheme(mode).colorScheme;
+          for (final (label, color) in [
+            ('Start', colors.primaryForeground),
+            ('Cancel', colors.foreground),
+            ('Skip', colors.foreground),
+          ]) {
+            final style = DefaultTextStyle.of(tester.element(find.text(label)))
+                .style;
+            expect(style.fontSize, 15, reason: label);
+            expect(style.fontWeight, FontWeight.w600, reason: label);
+            expect(style.color, color, reason: label);
+          }
+          // Typed text must not look like a placeholder.
+          final input = tester.widget<EditableText>(find.byType(EditableText));
+          expect(input.style.color, colors.foreground);
+        },
+      );
+    }
+  });
+
   group('touch targets', () {
     for (final mode in modes) {
       testWidgets('buttons and inputs are at least 44 high in ${mode.name}', (
