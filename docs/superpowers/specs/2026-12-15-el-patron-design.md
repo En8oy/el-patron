@@ -1,6 +1,6 @@
 # El Patrón: design
 
-Status: approved by the user on 2026-12-15, then renamed and translated at the user's request. The task and routine model (4.1) and local data (5.1) were added later and await approval.
+Status: approved by the user on 2026-12-15, then renamed and translated at the user's request. The task and routine model (4.1), shared components (5.1) and local data (5.2) were added later and await approval.
 
 Markers: **[User]** = requested or decided by the user. **[Proposal]** = our call, open to correction.
 
@@ -51,7 +51,7 @@ A routine app that behaves like an invasive boss. When an activity is due, it co
 
 A schedule can add a reminder some minutes before, as a normal notification. Times are local to each device. [Proposal]
 
-**Inheriting a schedule.** Adding a task to a routine asks whether to inherit its usual schedule or set a new one. [User] An inherited schedule follows later changes to the usual one. Editing it from a routine asks whether to change only that routine, which then gets its own schedule, or the usual schedule everywhere. [Proposal]
+**Inheriting a schedule.** Adding a task to a routine opens its usual schedule already filled in, to keep it or change it. [User] An inherited schedule follows later changes to the usual one. Editing it from a routine asks whether to change only that routine, which then gets its own schedule, or the usual schedule everywhere. [Proposal]
 
 **Time blocks.** A task such as Work, 8:00 to 16:00, can be a block that contains other entries, such as 10 push-ups every hour. [User] Entries inside use the block's days and hours unless they set their own. A block starts with a normal notification and has no session, so it never holds back the alerts inside it. [Proposal]
 
@@ -167,7 +167,24 @@ Native modules expose the same interface to Dart; the rest of the app does not k
 
 If a permission or the extension is missing, the app says so and uses the best option available: a maximum-priority notification, or a report without that device. The device is flagged "non-invasive alerts" until fixed. [Proposal]
 
-### 5.1 Local data
+### 5.1 Shared components
+
+Each concept has one component and one set of rules, used everywhere it appears. Screens differ only in the data they pass in and what they do with the result. [User] The components are [Proposal]:
+
+| Component | Edits | Used to |
+|---|---|---|
+| `TaskForm` | Name, type, goal, messages, sound, steps and closing type; contains `ScheduleEditor` | Create a task, edit one, and review one from the bank before adding it |
+| `ScheduleEditor` | Days, frequency and reminder; contains the three below | Set a usual schedule, inherit one, or give a routine entry its own |
+| `WeekdayPicker` | Days of the week | Inside `ScheduleEditor` |
+| `FrequencyPicker` | Exact times, every so often, or times per day | Inside `ScheduleEditor` |
+| `TimeField` | One time of day | Every time in the app |
+
+- Creating opens a component empty; editing, inheriting and adding from the bank open the same one already filled in. [User]
+- When a task is added to a routine, `ScheduleEditor` opens with its usual schedule. Saving it unchanged keeps it inherited; changing it asks whether the change is only for this routine or everywhere. [Proposal]
+- A bank task has the same structure as a library task, so adding it is a copy, not a conversion. [Proposal]
+- Validation and the calculation of alert times live in shared Dart code outside the interface. The preview in `ScheduleEditor` and the real alerts use the same calculation, so they cannot disagree. [Proposal]
+
+### 5.2 Local data
 
 Each device keeps a complete SQLite database through Drift, a Dart library with checked queries and migrations. The app always reads and writes there, online or not; Supabase only receives and delivers changes. [User: an offline database; Proposal: SQLite with Drift]
 
@@ -183,7 +200,7 @@ Each device keeps a complete SQLite database through Drift, a Dart library with 
 
 Every synced row has a UUID, an update time and a deletion mark from stage 1, so stage 2 does not have to rebuild the tables. The exact columns are left to the builder. [Proposal]
 
-### 5.2 Sync
+### 5.3 Sync
 
 - Stage 1 has no account. From stage 2, an account is needed only to sync, and local data is uploaded on sign-up. Sign-in uses email and password, or Google. Identifiers are UUIDs from stage 1. [Proposal]
 - Alerts are calculated from local data, so they fire offline.
@@ -192,7 +209,7 @@ Every synced row has a UUID, an update time and a deletion mark from stage 1, so
 - Conflicts: for tasks, schedules, routines, entries and activations the last change wins; for occurrences a completed state beats any other, and `emergency` and `skipped` beat pending and missed. Sessions are never overwritten.
 - PCs receive changes through Realtime. Android receives them through FCM when the app is closed.
 
-### 5.3 Security
+### 5.4 Security
 
 - Row Level Security on every table: each person sees only their own data.
 - Calendar tokens are stored encrypted on the server and never sent to devices. Only calendar permissions are requested.
@@ -230,6 +247,7 @@ Backend: Supabase (accepted by the user) instead of a custom server, to avoid fo
 
 ## 9. Testing
 
+- Components: each shared component opens empty and filled in, and returns the same data it was given when nothing changes.
 - Unit: occurrence calculation for every frequency, inherited schedules, switching routines, states, conflicts, usage windows and scolding text, including clock and time zone changes.
 - Integration: RLS policies with two users, and sync between two devices, online and offline.
 - Manual per version: alerts on each system with several monitors, full-screen video, a locked device and a reboot.
