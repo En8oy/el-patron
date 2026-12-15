@@ -1,0 +1,187 @@
+import 'dart:math' as math;
+
+import 'package:el_patron/theme.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+double luminance(Color c) {
+  double channel(double v) =>
+      v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+  return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
+}
+
+double contrast(Color a, Color b) {
+  final la = luminance(a);
+  final lb = luminance(b);
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
+
+const modes = [Brightness.light, Brightness.dark];
+
+void main() {
+  group('text contrast', () {
+    for (final mode in modes) {
+      test('every text and ground pair reaches 4.5:1 in ${mode.name}', () {
+        final c = patronTheme(mode).colorScheme;
+        final pairs = <String, (Color, Color)>{
+          'foreground on background': (c.foreground, c.background),
+          'muted text on background': (c.mutedForeground, c.background),
+          'text on block card': (c.cardForeground, c.card),
+          'muted text on block card': (c.mutedForeground, c.card),
+          'text on popover': (c.popoverForeground, c.popover),
+          'text on primary': (c.primaryForeground, c.primary),
+          'primary text on background': (c.primary, c.background),
+          'primary text on block card': (c.primary, c.card),
+          'text on secondary': (c.secondaryForeground, c.secondary),
+          'text on muted': (c.mutedForeground, c.muted),
+          'text on accent': (c.accentForeground, c.accent),
+          'text on destructive': (c.destructiveForeground, c.destructive),
+          'destructive text on background': (c.destructive, c.background),
+          'destructive text on block card': (c.destructive, c.card),
+          'text on header band': (c.bandForeground, c.band),
+        };
+        for (final entry in pairs.entries) {
+          final (text, ground) = entry.value;
+          expect(
+            contrast(text, ground),
+            greaterThanOrEqualTo(4.5),
+            reason: entry.key,
+          );
+        }
+      });
+
+      test('the destructive color differs from primary in ${mode.name}', () {
+        final c = patronTheme(mode).colorScheme;
+        expect(c.destructive, isNot(c.primary));
+        expect(contrast(c.destructive, c.primary), greaterThan(1.3));
+      });
+
+      test('borders stand out from the ground in ${mode.name}', () {
+        final c = patronTheme(mode).colorScheme;
+        expect(contrast(c.border, c.background), greaterThanOrEqualTo(3));
+        expect(contrast(c.input, c.background), greaterThanOrEqualTo(3));
+      });
+    }
+  });
+
+  group('fonts', () {
+    testWidgets('both families are declared and their files bundled', (
+      tester,
+    ) async {
+      final manifest = await rootBundle.loadString('FontManifest.json');
+      expect(manifest, contains('"family":"Chango"'));
+      expect(manifest, contains('"family":"Archivo"'));
+      for (final asset in [
+        'assets/fonts/Chango-Regular.ttf',
+        'assets/fonts/Archivo-Variable.ttf',
+        'assets/fonts/OFL-chango.txt',
+        'assets/fonts/OFL-archivo.txt',
+      ]) {
+        expect((await rootBundle.load(asset)).lengthInBytes, greaterThan(0));
+      }
+    });
+
+    testWidgets('titles use Chango and the rest uses Archivo', (tester) async {
+      final text = patronTheme(Brightness.light).textTheme;
+      expect(text.h1.fontFamily, 'Chango');
+      expect(text.h2.fontFamily, 'Chango');
+      expect(text.p.fontFamily, 'Archivo');
+      expect(text.small.fontFamily, 'Archivo');
+      expect(text.muted.fontFamily, 'Archivo');
+    });
+
+    test('weights 400 to 700 of Archivo render differently', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      // flutter test does not load the app fonts by itself.
+      final loader = FontLoader('Archivo')
+        ..addFont(rootBundle.load('assets/fonts/Archivo-Variable.ttf'));
+      await loader.load();
+
+      final text = patronTheme(Brightness.light).textTheme;
+      final widths = [
+        for (final style in [text.p, text.large, text.h4])
+          (TextPainter(
+                text: TextSpan(
+                  text: 'Push-ups at noon, every hour',
+                  style: style,
+                ),
+                textDirection: TextDirection.ltr,
+              )..layout()).width /
+              style.fontSize!,
+      ];
+      // Weights 400, 600 and 700, as width per em: each is wider than the last.
+      expect(widths[0], lessThan(widths[1]));
+      expect(widths[1], lessThan(widths[2]));
+    });
+
+    test('the licenses are listed on the license page', () async {
+      registerFontLicenses();
+      final packages = <String>{};
+      await for (final entry in LicenseRegistry.licenses) {
+        packages.addAll(entry.packages);
+      }
+      expect(packages, containsAll(['Chango', 'Archivo']));
+    });
+  });
+
+  group('touch targets', () {
+    for (final mode in modes) {
+      testWidgets('buttons and inputs are at least 44 high in ${mode.name}', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          ShadApp(
+            theme: patronTheme(mode),
+            home: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ShadButton(key: const Key('primary'), child: Text('Start')),
+                  ShadButton.outline(
+                    key: const Key('outline'),
+                    child: Text('Cancel'),
+                  ),
+                  ShadButton.destructive(
+                    key: const Key('destructive'),
+                    child: Text('Delete'),
+                  ),
+                  ShadButton(
+                    key: const Key('small'),
+                    size: ShadButtonSize.sm,
+                    child: Text('Edit'),
+                  ),
+                  ShadIconButton(
+                    key: const Key('icon'),
+                    icon: Icon(LucideIcons.plus),
+                  ),
+                  const SizedBox(
+                    width: 240,
+                    child: ShadInput(key: Key('input'), initialValue: '10'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        for (final key in [
+          'primary',
+          'outline',
+          'destructive',
+          'small',
+          'icon',
+          'input',
+        ]) {
+          final size = tester.getSize(find.byKey(Key(key)));
+          expect(size.height, greaterThanOrEqualTo(44), reason: key);
+        }
+        expect(
+          tester.getSize(find.byKey(const Key('icon'))).width,
+          greaterThanOrEqualTo(44),
+        );
+      });
+    }
+  });
+}
