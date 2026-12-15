@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../domain/language.dart';
 import 'app_texts.dart';
 
 export 'app_texts.dart';
@@ -7,6 +8,12 @@ export 'app_texts.dart';
 extension TextsOfContext on BuildContext {
   /// The texts in the language of the app.
   AppTexts get texts => AppTexts.of(this);
+
+  /// The language on screen, which is not always the one chosen: with none
+  /// chosen, the app follows the system.
+  AppLanguage get language => AppLanguage.values.singleWhere(
+    (language) => language.code == texts.localeName,
+  );
 }
 
 /// What starts with the sound of the Spanish i, before which "y" becomes "e".

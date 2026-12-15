@@ -31,10 +31,13 @@ class BankScreen extends StatelessWidget {
   final TaskRepository tasks;
 
   Future<void> _open(BuildContext context, Task task) async {
+    // Made once: the page builds again when the language changes, and the
+    // copy must stay as it was.
+    final copy = copyFromBank(task);
     final saved = await Navigator.push(
       context,
       MaterialPageRoute<Task>(
-        builder: (_) => TaskScreen(tasks: tasks, task: copyFromBank(task)),
+        builder: (_) => TaskScreen(tasks: tasks, task: copy),
       ),
     );
     if (saved != null && context.mounted) Navigator.pop(context, saved);
@@ -62,7 +65,9 @@ class BankList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ColumnWrap(
     children: [
-      for (final MapEntry(key: subject, value: tasks) in taskBank.entries)
+      for (final MapEntry(key: subject, value: tasks) in taskBank(
+        context.language,
+      ).entries)
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

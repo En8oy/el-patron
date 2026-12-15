@@ -5,6 +5,7 @@ import 'package:el_patron/components/task_form.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
@@ -217,7 +218,10 @@ void main() {
       await tapText(tester, 'Cancel');
 
       await tapText(tester, 'Task bank');
-      await tapText(tester, taskBank[BankSubject.exercise]!.first.name);
+      await tapText(
+        tester,
+        taskBank(AppLanguage.english)[BankSubject.exercise]!.first.name,
+      );
       await tapText(tester, 'Remove the usual schedule');
       expect(find.text(keeps), findsNothing);
     },
@@ -243,7 +247,7 @@ void main() {
     'adding from the bank opens TaskForm filled in, and saves only on '
     'Save',
     (tester) async {
-      final legDay = taskBank[BankSubject.exercise]!.first;
+      final legDay = taskBank(AppLanguage.english)[BankSubject.exercise]!.first;
       await tapText(tester, 'Open the task bank');
       await tapText(tester, legDay.name);
       expect(textIn(tester, 'Name'), legDay.name);
@@ -666,7 +670,10 @@ void main() {
         );
         await tapText(tester, 'Task bank');
         await expectReachableControls(tester);
-        await tapText(tester, taskBank.values.last.last.name);
+        await tapText(
+          tester,
+          taskBank(AppLanguage.english).values.last.last.name,
+        );
         await expectReachableControls(tester);
         await tapText(tester, 'Cancel');
         semantics.dispose();

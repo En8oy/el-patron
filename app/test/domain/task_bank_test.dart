@@ -1,16 +1,18 @@
+import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/domain/task_bank.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final all = [for (final tasks in taskBank.values) ...tasks];
+  final english = taskBank(AppLanguage.english);
+  final all = [for (final tasks in english.values) ...tasks];
 
   Task named(String name) => all.singleWhere((task) => task.name == name);
 
   test('every subject has at least 3 tasks', () {
-    expect(taskBank.keys, BankSubject.values);
-    for (final MapEntry(:key, :value) in taskBank.entries) {
+    expect(english.keys, BankSubject.values);
+    for (final MapEntry(:key, :value) in english.entries) {
       expect(value.length, greaterThanOrEqualTo(3), reason: key.name);
     }
   });
@@ -32,6 +34,45 @@ void main() {
       }
       expect(task.messages, isNotEmpty, reason: task.name);
       expect(task.goal?.value ?? 1, greaterThan(0), reason: task.name);
+    }
+  });
+
+  test('both languages have the same tasks', () {
+    final spanish = taskBank(AppLanguage.spanish);
+    expect(spanish.keys, english.keys);
+    for (final subject in english.keys) {
+      final inEnglish = english[subject]!;
+      final inSpanish = spanish[subject]!;
+      expect(inSpanish, hasLength(inEnglish.length), reason: subject.name);
+      for (final (i, task) in inEnglish.indexed) {
+        final other = inSpanish[i];
+        expect(other.id, task.id);
+        expect(other.type, task.type, reason: task.id);
+        expect(other.closing, task.closing, reason: task.id);
+        expect(other.goal, task.goal, reason: task.id);
+        expect(other.usualSchedule, task.usualSchedule, reason: task.id);
+        expect(
+          other.messages,
+          hasLength(task.messages.length),
+          reason: task.id,
+        );
+        expect(other.steps, hasLength(task.steps.length), reason: task.id);
+      }
+    }
+  });
+
+  test('every task has a name and messages in every language', () {
+    for (final language in AppLanguage.values) {
+      for (final tasks in taskBank(language).values) {
+        for (final task in tasks) {
+          final reason = '${task.id} in ${language.name}';
+          expect(task.name.trim(), isNotEmpty, reason: reason);
+          expect(task.messages, isNotEmpty, reason: reason);
+          for (final text in [...task.messages, ...task.steps]) {
+            expect(text.trim(), isNotEmpty, reason: reason);
+          }
+        }
+      }
     }
   });
 

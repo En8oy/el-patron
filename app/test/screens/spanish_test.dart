@@ -5,6 +5,7 @@ import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/settings_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
@@ -401,9 +402,10 @@ void main() {
       'Ejercicio',
       'Idiomas',
       'Estudio',
-      'Trabajo',
       'Hábitos saludables',
     ]);
+    // The subject and the task of the bank have the same name.
+    expect(find.text('Trabajo'), findsNWidgets(2));
     await back(tester);
     await tapText(tester, 'Crear una tarea');
     expectTexts([
@@ -413,6 +415,38 @@ void main() {
     await type(tester, 'Nombre', 'Correr');
     await tapText(tester, 'Guardar');
     expectTexts(['Correr', 'Nueva tarea', 'Banco de tareas']);
+  });
+
+  Future<void> changeLanguage(WidgetTester tester, AppLanguage language) =>
+      behind(tester, () => SettingsRepository(db).setLanguage(language));
+
+  testInApp('a copy keeps the language it was made in', (tester) async {
+    await goTo(tester, 'library');
+    await tapText(tester, 'Abrir el banco de tareas');
+    expectTexts(['Día de pierna', '10 lagartijas', 'Practicar idiomas']);
+    await tapText(tester, '10 lagartijas');
+    await tapText(tester, 'Guardar');
+    expectTexts(['10 lagartijas']);
+
+    await changeLanguage(tester, AppLanguage.english);
+    expectTexts(['10 lagartijas']);
+    await tapCalled(tester, 'Task bank');
+    expectTexts(['Leg day', '10 push-ups']);
+    expect(find.text('10 lagartijas'), findsNothing);
+  });
+
+  testInApp('a task from the bank stays as it was if the language changes', (
+    tester,
+  ) async {
+    await goTo(tester, 'library');
+    await tapText(tester, 'Abrir el banco de tareas');
+    await tapText(tester, 'Día de pierna');
+    await type(tester, 'Nombre', 'Mi día de pierna');
+    await changeLanguage(tester, AppLanguage.english);
+    expect(textIn(tester, 'Name'), 'Mi día de pierna');
+
+    await tapText(tester, 'Save');
+    expectTexts(['Mi día de pierna']);
   });
 
   testInApp(
