@@ -52,5 +52,9 @@ from recents (`SwipeUpClean`), and autostart was still off during these tests.
 | Case | Result |
 |---|---|
 | Foreground app on Hyprland | pass: the panel and `hyprctl` both report `google-chrome` |
-| Foreground app on Windows | not tested: the code compiles, but has not run |
+| Foreground app on Windows | not tested on a PC: it compiles and its unit test passes on GitHub Actions |
 | Android builds without Rust | pass |
+
+### Windows
+
+GitHub Actions builds it. No case has been tested on a PC yet.
