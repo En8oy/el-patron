@@ -1,0 +1,201 @@
+# El Patrón: design
+
+Status: approved by the user on 2026-12-15. Renamed and translated afterwards at the user's request.
+
+Markers: **[User]** = requested or decided by the user. **[Proposal]** = our call, open to correction.
+
+## 1. Intent
+
+A routine app that behaves like an invasive boss. When an activity is due, it covers the PC and phone screens. It records the time spent and what was learned. If the person does not comply, it tells them which apps took their time.
+
+**Why [User]:** to focus and to record time spent on routines (study, exercise or others), not for the exercise itself. Usage tracking exists so people can see what distracts them, not to spy on them.
+
+**Who for [User]:** the author first, then other people with their own accounts.
+
+## 2. Goals
+
+- Personalized full-screen alerts on Windows, Linux (Hyprland and Ubuntu) and Android. [User]
+- One account syncs phone and PC. [User]
+- Sessions with recorded time and a closing note. [User: the notes; Proposal: the flow]
+- A report of apps used on PC and phone, with suggested limits. [User]
+- Connect several Google and Outlook accounts, import several calendars, and create routines that also appear in them. [User]
+- A single repository with installation instructions and compiled downloads. [User]
+
+## 3. Out of scope
+
+- Reading, storing or requesting access to email. [User]
+- Closing or blocking apps. [User]
+- Verifying completion with a camera or sensors. [Proposal]
+- iOS and macOS in the first version; the design must not rule them out. [User]
+- Identifying websites inside a browser: only the browser is reported. [Proposal]
+
+**It fails if:** an alert can be missed without noticing; the app prevents using the device in an emergency; it punishes background music; or it stores private content.
+
+## 4. Behavior
+
+### 4.1 Routines
+
+A routine has a name, personalized messages, a type (study, exercise, other), a goal (minutes or repetitions), weekdays, a time, and a closing type (required note, optional note, quantity). The time is local to each device. [Proposal]
+
+Defaults: study requires a note; exercise asks to confirm the quantity, with an optional note. [Proposal]
+
+### 4.2 Alert
+
+At the set time the alert covers the screen of every device that is on. It shows the message, the goal and these actions:
+
+- **YES, PATRÓN** (start): opens the session and removes the alert from the other devices.
+- **Snooze 5 min:** at most twice per occurrence, counted across connected devices. Offline, each device applies its own maximum.
+- **Skip this task:** removes only this occurrence; the day's other routines continue. [User]
+- **Emergency, do not disturb today:** silences every alert on the account until the end of the day. [User] It also stops usage tracking and scolding for that day, and can be turned off earlier from the app. [Proposal]
+- **Already done:** available on every routine, by holding for 3 seconds. Opens the closing step and asks for the time or quantity, marked as "self-reported". [User: the action; Proposal: the details]
+
+A skipped or silenced occurrence can still be completed later that day from the app. [Proposal]
+
+On Android the alert turns the screen on even when locked and sounds like an alarm. On PC it sounds if the user session is open. Sound can be muted per routine. [Proposal]
+
+If the device was off, or the PC was locked, the alert appears on login or unlock if the occurrence is still pending that day. Several pending alerts appear one at a time, oldest first. [Proposal]
+
+If the alert window is closed any other way, it reappears within 10 seconds while the app is alive. The app does not try to survive being killed, or force-stopped on Android. [Proposal]
+
+### 4.3 Sounds, messages and voice
+
+- Each routine can use an included sound or the person's own audio. [User]
+- Each routine can have several messages; each alert picks one at random without repeating the previous one. [User]
+- The alert can speak the message. [User] It uses the voices installed on each system, offline and free. On Linux they may sound robotic or be missing; the chosen audio then plays instead. [Proposal]
+- People can also record or import their own voice. [Proposal]
+- **Character:** the app speaks as "El Patrón", a kingpin who intimidates you into complying. [User] He is fictional, exaggerated and humorous; included text has no real people, cartels, weapons or explicit threats. [Proposal]
+- Message packs by tone: friendly, **patrón** and **unfiltered**, with profanity. The default is patrón; unfiltered is opt-in. Messages people write themselves are not censored. [Proposal]
+- Messages sync. Personal audio stays on the device where it was added; other devices play the included sound. [Proposal]
+
+### 4.4 Session
+
+On start, the alert shrinks to a small window (a persistent notification on Android) with a timer, Pause and Done. Reaching the goal notifies without covering the screen. Done opens the closing step. Finishing before the goal saves the real time and marks the occurrence "partial". Only one session can be active per account. [Proposal]
+
+More rules [Proposal]:
+
+- A session can be paused or finished from any connected device.
+- If another routine comes due during a session, a normal notification arrives and its alert appears afterwards.
+- After 30 min paused, or at twice the time goal (60 min for repetition goals), the app asks whether the person is still there. With no answer in 10 min, it closes the session as "partial", counting time up to the question, and asks for the note later.
+- After a shutdown or crash, the session is restored as paused, with time up to the last saved mark (every minute).
+- A session that crosses midnight belongs to the day it started.
+- If two offline devices create sessions for the same occurrence, both are kept and overlapping time counts once.
+
+### 4.5 Occurrence states
+
+`pending → in session → done | partial`, `pending → skipped`, `pending → emergency` (all of that day's pending ones), or `pending → missed` at the end of the local day. From `skipped` or `emergency` an occurrence can move to `in session` or `done` the same day. Emergencies do not count as misses in the totals; skips do.
+
+### 4.6 Usage tracking
+
+- The tracking window runs **from the alert time until the occurrence is done or partial, or the day ends**. Skipping does not close it, so the app can show where that time went; Emergency closes all windows. Nothing is recorded outside it. Overlapping windows do not duplicate time in the daily total.
+- The foreground app counts while the screen is unlocked. Background apps, such as music, do not. On PC, counting stops after 5 min without keyboard or mouse: undercounting a video is better than accusing someone who walked away. [Proposal]
+- Stored: device, app identifier and name, and time interval. **Never** window titles, addresses or content.
+- Each app is marked per activity type as "helps me", "distracts me" or "unclassified". All start unclassified and are reported neutrally; only distracting ones cause scolding.
+- Requires explicit consent on each device. Without it the app works, but has no reports. People can delete their records. Intervals are deleted after 90 days. [Proposal]
+
+### 4.7 Scolding and recommendations
+
+Shown when closing a session, when a snoozed alert returns, and in a summary of the previous day on first use in the morning. Example:
+
+> You didn't do your 15 push-ups. Since 7:00 you spent 42 min on TikTok and 18 min on Instagram.
+
+These are templates; no AI is used. If a distracting app appears in 3 of a routine's last 5 occurrences, the app suggests a daily limit in minutes. The limit only warns and is measured inside tracking windows. On Android the warning may be a few minutes late, to avoid a permanent service. [Proposal]
+
+### 4.8 History
+
+A daily list with state, time, quantity and note. Weekly totals per routine. [Proposal]
+
+### 4.9 Calendars
+
+- People connect several Google and Microsoft accounts and choose which calendars to import.
+- Each calendar has a level: **invasive**, **normal notification** (default) or **view only**. [Proposal]
+- An invasive event behaves like an "other" routine lasting as long as the event, but expires when the event ends: no alert or tracking after that. The note is optional. All-day events never cover the screen. [Proposal]
+- A routine can be published to a chosen calendar as a recurring event. The app is the source of truth for its routines and the external calendar for its own events: outside changes to a published routine are not imported. Events created by the app are marked so they are not imported again. [Proposal]
+
+## 5. Architecture
+
+```
+Flutter app (Windows, Linux, Android)
+  ├─ shared interface and logic
+  ├─ local SQLite database + change queue
+  └─ native modules: Alert · Usage · Background
+            │
+        Supabase: Auth · Postgres with RLS · Realtime · Edge Functions
+            │
+        Google Calendar API · Microsoft Graph · FCM
+```
+
+Native modules expose the same interface to Dart; the rest of the app does not know the operating system.
+
+**Rust on PC.** The user wants to practice Rust with this project. [User] It is used in one module for Windows and Linux, connected with `flutter_rust_bridge`: foreground app, inactivity and usage interval calculation. [Proposal] It arrives in stage 3; stage 0 checks that it compiles and connects on Windows and Linux. The alert window uses Flutter's native code on each system, the GNOME extension is JavaScript and the Android modules are Kotlin.
+
+| System | Alert | Foreground app | Background |
+|---|---|---|---|
+| Windows | Borderless topmost window, one per monitor | Active window API | Tray, starts with the session |
+| Hyprland | Overlay layer with `layer-shell`, one per monitor | Hyprland IPC | User service or autostart |
+| Ubuntu (GNOME) | Our GNOME Shell extension; without it, an ordinary, less reliable full-screen window | The same extension | Autostart |
+| Android | Exact alarm and full-screen intent; overlay permission while in use | `UsageStatsManager` | Alarms, and a foreground service during sessions |
+
+If a permission or the extension is missing, the app says so and uses the best option available: a maximum-priority notification, or a report without that device. The device is flagged "non-invasive alerts" until fixed. [Proposal]
+
+### 5.1 Sync
+
+- Stage 1 has no account. From stage 2, an account is needed only to sync, and local data is uploaded on sign-up. Sign-in uses email and password, or Google. Identifiers are UUIDs from stage 1. [Proposal]
+- Routines and alerts are stored locally, so they fire offline.
+- Synced: account, routines, occurrences, sessions, notes, app classification, limits and usage intervals.
+- An occurrence identifier derives from its routine and date, so every device refers to the same one.
+- Conflicts: for routines the last change wins; for occurrences a completed state beats any other, and `emergency` and `skipped` beat pending and missed. Sessions are never overwritten.
+- PCs receive changes through Realtime. Android receives them through FCM when the app is closed.
+
+### 5.2 Security
+
+- Row Level Security on every table: each person sees only their own data.
+- Calendar tokens are stored encrypted on the server and never sent to devices. Only calendar permissions are requested.
+- Deleting the account removes all data and tokens. Google access is also revoked; for Microsoft the app explains how to remove it. The app first asks whether to delete published events.
+- A privacy notice is required before opening to the public.
+
+## 6. Distribution
+
+- One repository with a README: installation per system, permissions and development setup.
+- The whole project is in English: code, app text, documentation and commits. [User] People can write their own messages and notes in any language.
+- Commits follow Conventional Commits. [User]
+- GitHub Actions runs the tests on every change. Tagging a `v*` version builds and publishes to GitHub Releases: signed `.apk`, `.exe` installer, `.deb` and AppImage.
+- Binaries are not stored in the code. Keys live in GitHub secrets.
+- The `.exe` is unsigned at first; Windows shows a warning, explained in the README.
+- Google Play comes later. It restricts full-screen alerts and usage access, so both need justification. Direct `.apk` downloads do not depend on it, but Google is extending developer verification to apps outside Play: registration is needed before opening to the public. The README will explain Android's "restricted settings".
+
+## 7. Stages
+
+Each stage has its own plan and leaves something usable, except stage 0.
+
+0. **Throwaway risk test:** full-screen alert on Hyprland, Ubuntu, Windows and Android. If any fails, the design is revised.
+1. **Alerts, sounds and voice, sessions, notes and history**, local only, with automatic builds.
+2. **Account and sync.**
+3. **Usage tracking, scolding and limits.**
+4. **Google and Outlook calendars**, with test users. In that mode Google allows 100 users and expires the connection every 7 days.
+5. **Public opening:** privacy notice, domain, Google verification and developer registration.
+
+## 8. Approaches considered
+
+- **A. Flutter for everything (chosen by the user).** The same screens on every system, and it leaves the door open to Apple. In exchange, alerts and usage need native code; the PC usage part is in Rust.
+- **B. Tauri on PC and Kotlin on Android.** More direct control, but every screen is built twice.
+- **C. Installable web app.** Rejected: it cannot cover the screen or know which apps are used.
+
+Backend: Supabase (accepted by the user) instead of a custom server, to avoid focusing on the backend.
+
+## 9. Testing
+
+- Unit: occurrence calculation, states, conflicts, usage windows and scolding text, including clock and time zone changes.
+- Integration: RLS policies with two users, and sync between two devices, online and offline.
+- Manual per version: alerts on each system with several monitors, full-screen video, a locked device and a reboot.
+
+**Available devices [User]:** PCs with CachyOS and Hyprland, a Xiaomi 15T Pro, and access to Ubuntu and Windows machines. Exact versions are recorded in stage 0. Xiaomi restricts background apps, so the app includes a guide to enable autostart, unrestricted battery, pop-up windows and the lock screen. Stage 0 must test the alert with the phone locked, after several idle hours and after a reboot.
+
+## 10. Left to the builder
+
+Flutter packages, state management, exact table schema, AppImage format, and visual design, which is shown to the user before it is built.
+
+## 11. Name and repository
+
+Name: **El Patrón**, from the repository the user created, [`En8oy/el-patron`](https://github.com/En8oy/el-patron). [User] It plays on the boss who gives orders and the pattern that becomes a habit. Tagline: "Find your pattern." [Proposal]
+
+Base identifier: `elpatron`. Name availability must be checked before publishing the first `.apk`, because changing the identifier later creates a different app.
