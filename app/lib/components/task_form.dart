@@ -266,7 +266,7 @@ class TaskFormState extends State<TaskForm> {
                 removeLabel: texts.removeMessage,
                 addLabel: texts.addMessage,
                 initial: _messages,
-                onChanged: (texts) => setState(() => _messages = texts),
+                onChanged: (messages) => setState(() => _messages = messages),
               ),
               TextListField(
                 label: texts.steps,
@@ -275,7 +275,7 @@ class TaskFormState extends State<TaskForm> {
                 removeLabel: texts.removeStep,
                 addLabel: texts.addStep,
                 initial: _steps,
-                onChanged: (texts) => setState(() => _steps = texts),
+                onChanged: (steps) => setState(() => _steps = steps),
               ),
               _Group(
                 children: [

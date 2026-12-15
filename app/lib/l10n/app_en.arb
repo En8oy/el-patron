@@ -272,7 +272,7 @@
   "frequencyTimesADay": "Times a day",
   "frequencyBlock": "Time block",
   "minutesBetweenAlerts": "Minutes between alerts",
-  "alertsADay": "Alerts a day",
+  "alertsADayLabel": "Alerts a day",
   "windowStart": "From",
   "@windowStart": {
     "description": "The label of a time"

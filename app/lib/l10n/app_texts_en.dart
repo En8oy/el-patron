@@ -377,7 +377,7 @@ class AppTextsEn extends AppTexts {
   String get minutesBetweenAlerts => 'Minutes between alerts';
 
   @override
-  String get alertsADay => 'Alerts a day';
+  String get alertsADayLabel => 'Alerts a day';
 
   @override
   String get windowStart => 'From';

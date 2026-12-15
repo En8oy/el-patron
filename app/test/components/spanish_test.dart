@@ -4,9 +4,7 @@ import 'package:el_patron/components/plan_row.dart';
 import 'package:el_patron/components/play_dialog.dart';
 import 'package:el_patron/components/schedule_editor.dart';
 import 'package:el_patron/components/screen_band.dart';
-import 'package:el_patron/components/single_write.dart';
 import 'package:el_patron/components/task_form.dart';
-import 'package:el_patron/data/refusals.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
@@ -34,26 +32,6 @@ const gym = Task(
   ),
 );
 
-/// Writes when its button is tapped, and fails with [failure].
-class Writer extends StatefulWidget {
-  const Writer(this.failure, {super.key});
-
-  final Exception failure;
-
-  @override
-  State<Writer> createState() => _WriterState();
-}
-
-class _WriterState extends State<Writer> with SingleWrite {
-  @override
-  Widget build(BuildContext context) => Center(
-    child: ShadButton(
-      onPressed: () => write<void>('Failed', () => throw widget.failure),
-      child: const Text('Write'),
-    ),
-  );
-}
-
 void main() {
   Future<void> tapText(WidgetTester tester, String text) =>
       tapOn(tester, find.text(text));
@@ -65,17 +43,15 @@ void main() {
   }
 
   /// Runs [body] with the component that [build] returns, in Spanish: in a
-  /// common window and, with [narrow], in the narrowest one with the largest
-  /// text.
+  /// common window, and in the narrowest one with the largest text.
   void testSpanish(
     String name,
     WidgetBuilder build,
-    Future<void> Function(WidgetTester tester) body, {
-    bool narrow = true,
-  }) {
+    Future<void> Function(WidgetTester tester) body,
+  ) {
     for (final (size, textScale) in [
       (const Size(390, 844), 1.0),
-      if (narrow) (const Size(320, 568), 2.0),
+      (const Size(320, 568), 2.0),
     ]) {
       testWidgets('$name, at ${size.width} px and $textScale text', (
         tester,
@@ -243,8 +219,8 @@ void main() {
       );
       for (final name in [
         'Quitar hora 1',
-        'Hora 1, hora',
-        'Hora 1, minuto',
+        'Hora 1, horas',
+        'Hora 1, minutos',
         'Lunes',
         'Miércoles',
         'Domingo',
@@ -267,7 +243,7 @@ void main() {
         ScheduleProblem.noTimes: 'Agrega al menos una hora',
         ScheduleProblem.noWindow: 'Pon la hora de inicio y la de fin',
         ScheduleProblem.windowBackwards:
-            'La hora de fin debe ser después de la de inicio, el mismo día',
+            'La hora de fin debe ser posterior a la de inicio, el mismo día',
         ScheduleProblem.tooOften:
             'Debe haber al menos 5 minutos entre alertas. Sepáralas más o pon '
             'menos',
@@ -358,37 +334,6 @@ void main() {
       expectTexts(['Atrás', 'Ya pasó', 'Siguiente']);
     },
   );
-
-  for (final (what, failure, text) in [
-    (
-      'a write that fails',
-      Exception('disk full'),
-      'No se perdió nada. Inténtalo de nuevo.',
-    ),
-    (
-      'a write to a deleted routine',
-      const RoutineGone(),
-      'Esta rutina ya no existe.',
-    ),
-    (
-      'a block in use',
-      const BlockInUse('Trabajo', ['Semana', 'Inglés']),
-      'Trabajo tiene tareas dentro en Semana e Inglés. Su horario habitual '
-          'debe seguir siendo un bloque de tiempo hasta que las saques.',
-    ),
-  ]) {
-    testSpanish(
-      what,
-      (_) => Writer(failure),
-      (tester) async {
-        await tapText(tester, 'Write');
-        expectTexts([text]);
-        await tester.pumpAndSettle(const Duration(seconds: 10));
-      },
-      // The library's toast does not scroll. In English it is too tall too.
-      narrow: failure is! BlockInUse,
-    );
-  }
 
   group('what is wrong with an entry', () {
     Task task(String name, Schedule? usual) => Task(

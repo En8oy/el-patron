@@ -311,7 +311,7 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get endBeforeStart =>
-      'La hora de fin debe ser después de la de inicio, el mismo día';
+      'La hora de fin debe ser posterior a la de inicio, el mismo día';
 
   @override
   String get alertsTooClose =>
@@ -377,7 +377,7 @@ class AppTextsEs extends AppTexts {
   String get minutesBetweenAlerts => 'Minutos entre alertas';
 
   @override
-  String get alertsADay => 'Alertas al día';
+  String get alertsADayLabel => 'Alertas al día';
 
   @override
   String get windowStart => 'Desde';
@@ -400,12 +400,12 @@ class AppTextsEs extends AppTexts {
 
   @override
   String hourOf(String time) {
-    return '$time, hora';
+    return '$time, horas';
   }
 
   @override
   String minuteOf(String time) {
-    return '$time, minuto';
+    return '$time, minutos';
   }
 
   @override

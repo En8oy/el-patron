@@ -145,7 +145,7 @@ class _FrequencyPickerState extends State<FrequencyPicker> {
           ],
           TimesPerDay(:final count) => [
             NumberField(
-              label: texts.alertsADay,
+              label: texts.alertsADayLabel,
               value: count,
               onChanged: (n) =>
                   widget.onChanged(TimesPerDay(n, window: window)),

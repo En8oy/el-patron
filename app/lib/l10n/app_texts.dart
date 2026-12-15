@@ -646,11 +646,11 @@ abstract class AppTexts {
   /// **'Minutes between alerts'**
   String get minutesBetweenAlerts;
 
-  /// No description provided for @alertsADay.
+  /// No description provided for @alertsADayLabel.
   ///
   /// In en, this message translates to:
   /// **'Alerts a day'**
-  String get alertsADay;
+  String get alertsADayLabel;
 
   /// The label of a time
   ///
