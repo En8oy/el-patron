@@ -1,13 +1,56 @@
 #include "flutter_window.h"
 
 #include <optional>
+#include <vector>
 
 #include "flutter/generated_plugin_registrant.h"
+
+namespace {
+
+constexpr UINT_PTR kStayOnTopTimer = 1;
+
+// The monitor count and the alerts must use the same list, so that every index
+// refers to the same monitor.
+std::vector<RECT> Monitors() {
+  std::vector<RECT> monitors;
+  ::EnumDisplayMonitors(
+      nullptr, nullptr,
+      [](HMONITOR, HDC, LPRECT bounds, LPARAM data) -> BOOL {
+        reinterpret_cast<std::vector<RECT>*>(data)->push_back(*bounds);
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&monitors));
+  return monitors;
+}
+
+}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
 FlutterWindow::~FlutterWindow() {}
+
+bool FlutterWindow::CoverMonitor(int index) {
+  const std::vector<RECT> monitors = Monitors();
+  if (index < 0 || static_cast<size_t>(index) >= monitors.size()) {
+    return false;
+  }
+  monitor_ = monitors[index];
+  is_alert_ = true;
+
+  // The window is still hidden, so its borders never show.
+  ::SetWindowLongPtr(GetHandle(), GWL_STYLE, WS_POPUP);
+  ::SetWindowLongPtr(GetHandle(), GWL_EXSTYLE,
+                     WS_EX_TOPMOST | WS_EX_TOOLWINDOW);
+  StayOnTop();
+  return ::SetTimer(GetHandle(), kStayOnTopTimer, 1000, nullptr) != 0;
+}
+
+void FlutterWindow::StayOnTop() {
+  ::SetWindowPos(GetHandle(), HWND_TOPMOST, monitor_.left, monitor_.top,
+                 monitor_.right - monitor_.left, monitor_.bottom - monitor_.top,
+                 SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
@@ -27,6 +70,22 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  platform_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "elpatron/platform",
+          &flutter::StandardMethodCodec::GetInstance());
+  platform_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+             result) {
+        if (call.method_name() == "monitorCount") {
+          result->Success(
+              flutter::EncodableValue(static_cast<int>(Monitors().size())));
+        } else {
+          result->NotImplemented();
+        }
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     this->Show();
   });
@@ -40,6 +99,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  platform_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -51,6 +111,27 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (is_alert_) {
+    switch (message) {
+      case WM_CLOSE:
+        return 0;
+      case WM_TIMER:
+        if (wparam == kStayOnTopTimer) {
+          // The monitor was unplugged. Exiting lets the supervisor decide.
+          if (!::MonitorFromRect(&monitor_, MONITOR_DEFAULTTONULL)) {
+            ::ExitProcess(EXIT_FAILURE);
+          }
+          StayOnTop();
+          return 0;
+        }
+        break;
+      case WM_DPICHANGED:
+        // Windows suggests a scaled size, but the alert must fill the monitor.
+        StayOnTop();
+        return 0;
+    }
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
