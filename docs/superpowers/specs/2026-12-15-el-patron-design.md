@@ -1,6 +1,6 @@
 # El Patrón: design
 
-Status: approved by the user on 2026-12-15, then renamed and translated at the user's request. The task and routine model (4.1), shared components (5.1) and local data (5.2) were added later and await approval.
+Status: approved by the user on 2026-12-15, including the task and routine model (4.1), shared components (5.1) and local data (5.2).
 
 Markers: **[User]** = requested or decided by the user. **[Proposal]** = our call, open to correction.
 
