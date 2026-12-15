@@ -10,6 +10,7 @@ import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
+import 'package:el_patron/l10n/texts.dart';
 import 'package:el_patron/screens/entry_screen.dart';
 import 'package:el_patron/screens/routine_screen.dart';
 import 'package:el_patron/screens/routines_screen.dart';
@@ -135,6 +136,8 @@ class BrokenRoutines extends RoutineRepository {
 }
 
 void main() {
+  setUpAll(loadTitleFont);
+
   late AppDatabase db;
   late TaskRepository tasks;
   late RoutineRepository routines;
@@ -155,6 +158,7 @@ void main() {
     List<Task>? saved,
     Size size = phone,
     double textScale = 1,
+    Locale locale = const Locale('en'),
     RoutineRepository Function()? repository,
   }) => testWidgets(name, (tester) async {
     setView(tester, size: size, textScale: textScale);
@@ -171,6 +175,7 @@ void main() {
     final shown = repository?.call() ?? routines;
     await tester.pumpWidget(
       testApp(
+        locale: locale,
         home: RoutinesScreen(tasks: tasks, routines: shown, now: DateTime.now),
       ),
     );
@@ -1214,25 +1219,29 @@ void main() {
       },
     );
 
-    testRoutine(
-      'asking for a name stays reachable above a keyboard',
-      entries: null,
-      size: const Size(320, 568),
-      textScale: 2,
-      (tester) async {
-        await tapText(tester, 'Create a routine');
-        tester.view.viewInsets = const FakeViewPadding(bottom: 250);
-        await tester.pumpAndSettle();
-        expect(find.byType(ShadDialog), findsOneWidget);
-        await type(tester, 'Name', 'Vacation');
-        final create = find.text('Create');
-        await tester.ensureVisible(create);
-        await tester.pumpAndSettle();
-        expect(tester.getRect(create).bottom, lessThanOrEqualTo(568 - 250));
-        await tapText(tester, 'Create');
-        expect((await storedRoutines(tester)).single.name, 'Vacation');
-      },
-    );
+    for (final locale in AppTexts.supportedLocales) {
+      final t = textsIn(locale.languageCode);
+      testRoutine(
+        'asking for a name stays reachable above a keyboard in $locale',
+        locale: locale,
+        entries: null,
+        size: const Size(320, 568),
+        textScale: 2,
+        (tester) async {
+          await tapText(tester, t.createRoutine);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+          await tester.pumpAndSettle();
+          expect(find.byType(ShadDialog), findsOneWidget);
+          await type(tester, t.name, 'Vacation');
+          final create = find.text(t.create);
+          await tester.ensureVisible(create);
+          await tester.pumpAndSettle();
+          expect(tester.getRect(create).bottom, lessThanOrEqualTo(568 - 250));
+          await tapText(tester, t.create);
+          expect((await storedRoutines(tester)).single.name, 'Vacation');
+        },
+      );
+    }
 
     testRoutine(
       'duplicating one deleted meanwhile says so',
@@ -1285,13 +1294,16 @@ void main() {
   });
 
   final longName = 'Extraordinarily${'long' * 12} name';
-  for (final (size, textScale) in [
+  for (final (size, textScale, locale) in inEveryLanguage([
     (const Size(320, 568), 2.0),
     (const Size(900, 412), 2.0),
     (desktop, 1.0),
-  ]) {
+  ])) {
+    final t = textsIn(locale.languageCode);
     testRoutine(
-      'everything is reachable at ${size.width} px and $textScale text',
+      'everything is reachable at ${size.width} px and '
+      '$textScale text in $locale',
+      locale: locale,
       saved: [
         work.copyWith(name: longName),
         pushUps.copyWith(name: '$longName 2'),
@@ -1308,38 +1320,38 @@ void main() {
       (tester) async {
         final semantics = tester.ensureSemantics();
         expect(find.byType(ProblemNotice), findsOneWidget);
-        await expectReachableControls(tester);
+        await expectFits(tester, names: [longName]);
         await tapText(tester, '$longName 2');
-        await expectReachableControls(tester);
-        await tapOn(tester, choice('Not in a block'));
-        await tapOn(tester, choice('$longName, 08:00 to 16:00'));
-        await tapText(tester, 'Use $longName\'s days and hours');
-        await tapText(tester, remove);
-        await expectReachableControls(tester);
-        await tapText(tester, 'Keep it');
-        await tapText(tester, backToUsual);
-        expect(
-          find.textContaining('outside $longName\'s days or hours'),
-          findsOneWidget,
+        await expectFits(tester, names: [longName]);
+        await tapOn(tester, choice(t.notInABlock));
+        await tapOn(
+          tester,
+          choice('$longName, ${t.hoursFromTo('08:00', '16:00')}'),
         );
-        await tapText(tester, 'Tu');
-        await tapText(tester, 'Save');
-        await expectReachableControls(tester);
-        await tapText(tester, everywhere);
+        await tapText(tester, t.useDaysAndHoursOf(longName));
+        await tapText(tester, t.takeOutOfRoutine);
+        await expectFits(tester, names: [longName]);
+        await tapText(tester, t.keepIt);
+        await tapText(tester, t.backToUsualSchedule);
+        expect(find.text(t.alertsOutsideBlock(longName)), findsOneWidget);
+        await tapText(tester, t.tuesdayShort);
+        await tapText(tester, t.save);
+        await expectFits(tester, names: [longName]);
+        await tapText(tester, t.everywhereInherited);
 
-        await tapText(tester, 'Add a task');
-        await expectReachableControls(tester);
-        await tapText(tester, 'New task');
-        await tapText(tester, 'Cancel');
-        await tapText(tester, 'Back');
-        await tapText(tester, 'Rename');
-        await expectReachableControls(tester);
-        await tapText(tester, 'Cancel');
-        await tapText(tester, 'Back');
-        await expectReachableControls(tester);
-        await tapOn(tester, find.bySemanticsLabel('Delete Work week'));
-        await tapText(tester, 'Delete');
-        await expectReachableControls(tester);
+        await tapText(tester, t.addTask);
+        await expectFits(tester, names: [longName]);
+        await tapText(tester, t.newTask);
+        await tapText(tester, t.cancel);
+        await tapText(tester, t.back);
+        await tapText(tester, t.rename);
+        await expectFits(tester, names: [longName]);
+        await tapText(tester, t.cancel);
+        await tapText(tester, t.back);
+        await expectFits(tester, names: [longName]);
+        await tapOn(tester, find.bySemanticsLabel(t.deleteNamed('Work week')));
+        await tapText(tester, t.delete);
+        await expectFits(tester, names: [longName]);
         semantics.dispose();
       },
     );

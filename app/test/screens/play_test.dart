@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/native.dart';
+import 'package:el_patron/components/playing_text.dart';
 import 'package:el_patron/components/problem_notice.dart';
 import 'package:el_patron/components/tag.dart';
 import 'package:el_patron/data/database.dart';
@@ -8,6 +9,7 @@ import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/activation.dart';
 import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/l10n/texts.dart';
 import 'package:el_patron/screens/routine_screen.dart';
 import 'package:el_patron/screens/routines_screen.dart';
 import 'package:flutter/widgets.dart';
@@ -80,6 +82,8 @@ class UnreadableRoutines extends RoutineRepository {
 }
 
 void main() {
+  setUpAll(loadTitleFont);
+
   late AppDatabase db;
   late RoutineRepository routines;
   late DateTime now;
@@ -99,6 +103,7 @@ void main() {
     String? playing,
     Size size = phone,
     double textScale = 1,
+    Locale locale = const Locale('en'),
     RoutineRepository Function()? repository,
   }) => testWidgets(name, (tester) async {
     setView(tester, size: size, textScale: textScale);
@@ -113,6 +118,7 @@ void main() {
     now = opened;
     await tester.pumpWidget(
       testApp(
+        locale: locale,
         home: RoutinesScreen(
           tasks: TaskRepository(db),
           routines: repository?.call() ?? routines,
@@ -466,14 +472,17 @@ void main() {
   );
 
   final longName = 'Extraordinarily${'long' * 12} name';
-  for (final (size, textScale) in [
+  for (final (size, textScale, locale) in inEveryLanguage([
     (const Size(320, 568), 2.0),
     (const Size(844, 390), 1.0),
     (const Size(900, 412), 2.0),
     (desktop, 1.0),
-  ]) {
+  ])) {
+    final t = textsIn(locale.languageCode);
     testRoutines(
-      'everything is reachable at ${size.width} px and $textScale text',
+      'everything is reachable at ${size.width} px and '
+      '$textScale text in $locale',
+      locale: locale,
       saved: [
         week,
         trip.copyWith(name: longName),
@@ -483,16 +492,16 @@ void main() {
       textScale: textScale,
       (tester) async {
         final semantics = tester.ensureSemantics();
-        await expectReachableControls(tester);
-        await tapOn(tester, called('Pause $longName'));
-        await openPlay(tester, longName);
-        await tapText(tester, untilDay);
-        await expectReachableControls(tester);
-        await tapText(tester, chooseDay);
-        await expectReachableControls(tester);
+        await expectFits(tester, names: [longName]);
+        await tapOn(tester, called(t.pauseRoutine(longName)));
+        await tapOn(tester, called(t.playRoutine(longName)));
+        await tapText(tester, t.untilADay);
+        await expectFits(tester, names: [longName]);
+        await tapText(tester, t.chooseADay);
+        await expectFits(tester, names: [longName]);
         // May 2027 takes six weeks, the tallest a month gets.
         for (var month = 0; month < 5; month++) {
-          await tapOn(tester, find.bySemanticsLabel('Next month'));
+          await tapOn(tester, find.bySemanticsLabel(t.nextMonth));
         }
         final last = find.text('31');
         final button = tester.getRect(
@@ -504,16 +513,20 @@ void main() {
           Offset.zero & size,
         );
         await tapOn(tester, last);
-        expect(inDialog('Monday, May 31, 2027'), findsOneWidget);
-        await play(tester);
-        await expectReachableControls(tester);
+        final lastDay = dayText(DateTime(2027, 5, 31), now: now, t: t);
+        expect(inDialog(lastDay.capitalized), findsOneWidget);
+        await tapOn(tester, inDialog(t.play));
+        await expectFits(tester, names: [longName]);
         await tapOn(tester, find.text(longName));
-        await expectReachableControls(tester);
-        await tapText(tester, 'Back');
-        await tapOn(tester, find.bySemanticsLabel('Delete $longName'));
-        await expectReachableControls(tester);
-        expect(find.textContaining('$longName is playing.'), findsOneWidget);
-        await tapText(tester, 'Keep it');
+        await expectFits(tester, names: [longName]);
+        await tapText(tester, t.back);
+        await tapOn(tester, find.bySemanticsLabel(t.deleteNamed(longName)));
+        await expectFits(tester, names: [longName]);
+        expect(
+          find.textContaining(t.deletingPlaying(longName)),
+          findsOneWidget,
+        );
+        await tapText(tester, t.keepIt);
         semantics.dispose();
       },
     );

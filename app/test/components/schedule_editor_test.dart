@@ -2,6 +2,7 @@ import 'package:el_patron/components/frequency_picker.dart';
 import 'package:el_patron/components/schedule_editor.dart';
 import 'package:el_patron/components/weekday_picker.dart';
 import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/l10n/texts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -23,11 +24,13 @@ Future<HostState<Schedule?>> pump(
   Schedule? block,
   Size size = const Size(390, 844),
   double textScale = 1,
+  Locale locale = const Locale('en'),
 }) => pumpHost<Schedule?>(
   tester,
   initial: initial,
   size: size,
   textScale: textScale,
+  locale: locale,
   builder: (value, onChanged) =>
       ScheduleEditor(value: value, block: block, onChanged: onChanged),
 );
@@ -317,117 +320,127 @@ void main() {
     });
   });
 
-  group('works at 320 px wide with text scaled to 200%', () {
-    final cases = <(String, Schedule, Schedule?)>[
-      (
-        'exact times',
-        const Schedule(
-          weekdays: {1},
-          frequency: ExactTimes([ClockTime(8, 0), ClockTime(9, 0)]),
-        ),
-        null,
-      ),
-      ('every', filledIn, null),
-      (
-        'every 5 minutes all day',
-        const Schedule(
-          weekdays: {1},
-          frequency: Every(
-            5,
-            window: Window(ClockTime(0, 0), ClockTime(23, 59)),
+  for (final locale in AppTexts.supportedLocales) {
+    final t = textsIn(locale.languageCode);
+    group('works at 320 px wide with text scaled to 200% in $locale', () {
+      final cases = <(String, Schedule, Schedule?)>[
+        (
+          'exact times',
+          const Schedule(
+            weekdays: {1},
+            frequency: ExactTimes([ClockTime(8, 0), ClockTime(9, 0)]),
           ),
+          null,
         ),
-        null,
-      ),
-      (
-        'a problem',
-        const Schedule(
-          weekdays: {1},
-          frequency: Every(4, window: window),
+        ('every', filledIn, null),
+        (
+          'every 5 minutes all day',
+          const Schedule(
+            weekdays: {1},
+            frequency: Every(
+              5,
+              window: Window(ClockTime(0, 0), ClockTime(23, 59)),
+            ),
+          ),
+          null,
         ),
-        null,
-      ),
-      (
-        'own days and hours in a block',
-        const Schedule(
-          weekdays: {1},
-          frequency: TimesPerDay(3, window: window),
+        (
+          'a problem',
+          const Schedule(
+            weekdays: {1},
+            frequency: Every(4, window: window),
+          ),
+          null,
         ),
-        work,
-      ),
-      (
-        'all from the block',
-        const Schedule(weekdays: {}, frequency: Every(60)),
-        work,
-      ),
-    ];
-    for (final (name, schedule, block) in cases) {
-      testWidgets(name, (tester) async {
-        // An overflow fails the test by itself.
-        await pump(
+        (
+          'own days and hours in a block',
+          const Schedule(
+            weekdays: {1},
+            frequency: TimesPerDay(3, window: window),
+          ),
+          work,
+        ),
+        (
+          'all from the block',
+          const Schedule(weekdays: {}, frequency: Every(60)),
+          work,
+        ),
+      ];
+      for (final (name, schedule, block) in cases) {
+        testWidgets(name, (tester) async {
+          // An overflow fails the test by itself.
+          await pump(
+            tester,
+            schedule,
+            block: block,
+            size: const Size(320, 640),
+            textScale: 2,
+            locale: locale,
+          );
+          final controls = [
+            for (final type in [ShadInput, ShadButton])
+              ...find.byType(type).evaluate(),
+            ...find.byType(ShadSelect<FrequencyType>).evaluate(),
+          ];
+          expect(controls, isNotEmpty);
+          for (final control in controls) {
+            final finder = find.byElementPredicate((e) => e == control);
+            await tester.ensureVisible(finder);
+            await tester.pumpAndSettle();
+            expect(finder.hitTestable(), findsOneWidget, reason: '$control');
+            final rect = tester.getRect(finder);
+            expect(rect.left, greaterThanOrEqualTo(0));
+            expect(rect.right, lessThanOrEqualTo(320));
+            expect(rect.height, greaterThanOrEqualTo(44), reason: '$control');
+            expect(rect.width, greaterThanOrEqualTo(44), reason: '$control');
+          }
+        });
+      }
+
+      testWidgets('every frequency type can be chosen', (tester) async {
+        final host = await pump(
           tester,
-          schedule,
-          block: block,
+          filledIn,
           size: const Size(320, 640),
           textScale: 2,
+          locale: locale,
         );
-        final controls = [
-          for (final type in [ShadInput, ShadButton])
-            ...find.byType(type).evaluate(),
-          ...find.byType(ShadSelect<FrequencyType>).evaluate(),
-        ];
-        expect(controls, isNotEmpty);
-        for (final control in controls) {
-          final finder = find.byElementPredicate((e) => e == control);
-          await tester.ensureVisible(finder);
-          await tester.pumpAndSettle();
-          expect(finder.hitTestable(), findsOneWidget, reason: '$control');
-          final rect = tester.getRect(finder);
-          expect(rect.left, greaterThanOrEqualTo(0));
-          expect(rect.right, lessThanOrEqualTo(320));
-          expect(rect.height, greaterThanOrEqualTo(44), reason: '$control');
-          expect(rect.width, greaterThanOrEqualTo(44), reason: '$control');
+        for (final (name, type) in [
+          (t.frequencyBlock, isA<Block>()),
+          (t.frequencyTimesADay, isA<TimesPerDay>()),
+          (t.frequencyExactTimes, isA<ExactTimes>()),
+          (t.frequencyEvery, isA<Every>()),
+        ]) {
+          await chooseFrequency(tester, name);
+          expect(host.value!.frequency, type);
         }
       });
-    }
-
-    testWidgets('every frequency type can be chosen', (tester) async {
-      final host = await pump(
-        tester,
-        filledIn,
-        size: const Size(320, 640),
-        textScale: 2,
-      );
-      for (final (name, type) in [
-        ('Time block', isA<Block>()),
-        ('Times a day', isA<TimesPerDay>()),
-        ('Exact times', isA<ExactTimes>()),
-        ('Every', isA<Every>()),
-      ]) {
-        await chooseFrequency(tester, name);
-        expect(host.value!.frequency, type);
-      }
     });
-  });
 
-  testWidgets('text buttons grow instead of clipping their label', (
-    tester,
-  ) async {
-    await pump(
-      tester,
-      const Schedule(
-        weekdays: {1},
-        frequency: TimesPerDay(3, window: window),
-      ),
-      block: work,
-      size: const Size(320, 640),
-      textScale: 2,
+    testWidgets(
+      'text buttons grow instead of clipping their label in $locale',
+      (tester) async {
+        await pump(
+          tester,
+          const Schedule(
+            weekdays: {1},
+            frequency: TimesPerDay(3, window: window),
+          ),
+          block: work,
+          size: const Size(320, 640),
+          textScale: 2,
+          locale: locale,
+        );
+        final label = find.text(t.useBlockHours);
+        final button = find.ancestor(
+          of: label,
+          matching: find.byType(ShadButton),
+        );
+        expect(
+          tester.getSize(button).height,
+          greaterThanOrEqualTo(tester.getSize(label).height),
+        );
+      },
     );
-    final label = find.text("Use the block's hours");
-    final button = find.ancestor(of: label, matching: find.byType(ShadButton));
-    expect(
-      tester.getSize(button).height,
-      greaterThanOrEqualTo(tester.getSize(label).height),
-    );
-  });
+  }
 }

@@ -3,6 +3,7 @@ import 'package:el_patron/components/schedule_editor.dart';
 import 'package:el_patron/components/task_form.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
+import 'package:el_patron/l10n/texts.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
@@ -34,10 +35,11 @@ Future<List<Task>> pumpForm(
   Task? initial,
   Size size = const Size(390, 844),
   double textScale = 1,
+  Locale locale = const Locale('en'),
 }) async {
   setView(tester, size: size, textScale: textScale);
   final saved = <Task>[];
-  await tester.pumpWidget(testApp(home: const Text('Home')));
+  await tester.pumpWidget(testApp(locale: locale, home: const Text('Home')));
   tester
       .state<NavigatorState>(find.byType(Navigator))
       .push(
@@ -68,6 +70,8 @@ void expectInView(Finder finder) =>
     expect(finder.hitTestable(), findsOneWidget);
 
 void main() {
+  setUpAll(loadTitleFont);
+
   testWidgets('saving an unchanged task returns an equal task', (tester) async {
     final saved = await pumpForm(tester, initial: gym);
     await save(tester);
@@ -349,44 +353,56 @@ void main() {
     expect(tester.getSize(find.byType(ShadInput).first).width, 640);
   });
 
-  testWidgets('works at 320 px wide with text scaled to 200%', (tester) async {
-    final semantics = tester.ensureSemantics();
-    final long = 'Gymnastics' * 6;
-    final saved = await pumpForm(
+  for (final locale in AppTexts.supportedLocales) {
+    final t = textsIn(locale.languageCode);
+    testWidgets('works at 320 px wide with text scaled to 200% in $locale', (
       tester,
-      initial: gym.copyWith(
-        name: long,
-        messages: [long, 'Stop looking at the phone and start moving'],
-        steps: [long],
-      ),
-      size: const Size(320, 568),
-      textScale: 2,
-    );
-    await expectReachableControls(tester);
-    await type(tester, 'Name', '');
-    await type(tester, 'Minutes each time', '');
-    await save(tester);
-    expectInView(find.text('Give the task a name'));
-    await tapText(tester, 'Cancel');
-    await expectReachableControls(tester);
-    await tapText(tester, 'Keep editing');
-    await type(tester, 'Name', long);
-    await type(tester, 'Minutes each time', '5');
-    await save(tester);
-    expect(saved.single.name, long);
-    semantics.dispose();
-  });
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final long = 'Gymnastics' * 6;
+      final saved = await pumpForm(
+        tester,
+        initial: gym.copyWith(
+          name: long,
+          messages: [long, 'Stop looking at the phone and start moving'],
+          steps: [long],
+        ),
+        locale: locale,
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      await expectReachableControls(tester);
+      await type(tester, t.name, '');
+      await type(tester, t.minutesEachTime, '');
+      await tapText(tester, t.save);
+      expectInView(find.text(t.giveTaskAName));
+      await tapText(tester, t.cancel);
+      await expectFits(tester);
+      await tapText(tester, t.keepEditing);
+      await type(tester, t.name, long);
+      await type(tester, t.minutesEachTime, '5');
+      await tapText(tester, t.save);
+      expect(saved.single.name, long);
+      semantics.dispose();
+    });
+  }
 
-  testWidgets('Save stays reachable above a keyboard', (tester) async {
-    final saved = await pumpForm(
+  for (final locale in AppTexts.supportedLocales) {
+    final t = textsIn(locale.languageCode);
+    testWidgets('Save stays reachable above a keyboard in $locale', (
       tester,
-      initial: gym,
-      size: const Size(320, 568),
-    );
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-    await tester.pumpAndSettle();
-    await type(tester, 'Name', 'Gym 2');
-    await save(tester);
-    expect(saved.single.name, 'Gym 2');
-  });
+    ) async {
+      final saved = await pumpForm(
+        tester,
+        initial: gym,
+        locale: locale,
+        size: const Size(320, 568),
+      );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      await type(tester, t.name, 'Gym 2');
+      await tapText(tester, t.save);
+      expect(saved.single.name, 'Gym 2');
+    });
+  }
 }

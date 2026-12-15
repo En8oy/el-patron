@@ -81,6 +81,8 @@ class UnreadableRoutines extends RoutineRepository {
 }
 
 void main() {
+  setUpAll(loadTitleFont);
+
   late AppDatabase db;
   late TaskRepository tasks;
   late RoutineRepository routines;
@@ -419,13 +421,16 @@ void main() {
   });
 
   final longName = 'Extraordinarily${'long' * 12} name';
-  for (final (size, textScale) in [
+  for (final (size, textScale, locale) in inEveryLanguage([
     (const Size(320, 568), 2.0),
     (const Size(900, 412), 2.0),
     (desktop, 1.0),
-  ]) {
+  ])) {
+    final t = textsIn(locale.languageCode);
     testToday(
-      'everything is reachable at ${size.width} px and $textScale text',
+      'everything is reachable at ${size.width} px and '
+      '$textScale text in $locale',
+      locale: locale,
       size: size,
       textScale: textScale,
       saved: [
@@ -453,27 +458,28 @@ void main() {
           tester,
           () => routines.play('week', until: DateTime(2026, 12, 18)),
         );
-        await expectReachableControls(tester);
+        await expectFits(tester, names: [longName]);
         await tester.ensureVisible(find.text('$longName 2'));
         await tester.pumpAndSettle();
         expect(find.text('$longName 2').hitTestable(), findsOneWidget);
-        await tapOn(tester, find.text('Switch'));
+        await tapOn(tester, find.text(t.switchRoutine));
         expect(choices, 1);
-        await tapOn(tester, find.text('Open $longName').first);
+        await tapOn(tester, find.text(t.openRoutine(longName)).first);
         expect(find.byType(RoutineScreen), findsOneWidget);
         semantics.dispose();
       },
     );
 
     testToday(
-      'no routine fits ${size.width} px and $textScale text',
+      'no routine fits ${size.width} px and $textScale text in $locale',
+      locale: locale,
       playing: null,
       size: size,
       textScale: textScale,
       (tester) async {
         final semantics = tester.ensureSemantics();
-        await expectReachableControls(tester);
-        await tapOn(tester, find.text('Choose a routine'));
+        await expectFits(tester);
+        await tapOn(tester, find.text(t.chooseRoutine));
         expect(choices, 1);
         semantics.dispose();
       },

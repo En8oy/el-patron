@@ -51,7 +51,7 @@ class ScreenBand extends StatelessWidget {
         title,
         style: theme.textTheme.h1.copyWith(color: ink),
         // Already large: growing more would break its words.
-        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
       ),
     );
     final lead = theme.textTheme.lead.copyWith(color: ink);

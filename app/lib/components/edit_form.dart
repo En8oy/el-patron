@@ -197,7 +197,8 @@ class EditFormState extends State<EditForm> {
         fills: true,
         onPressed: widget.onSave,
       );
-      if (constraints.maxWidth < MediaQuery.textScalerOf(context).scale(240)) {
+      // With less, the cancel button would break its label.
+      if (constraints.maxWidth < MediaQuery.textScalerOf(context).scale(300)) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,

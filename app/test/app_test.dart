@@ -43,6 +43,11 @@ const week = Routine(
 );
 
 void main() {
+  setUpAll(() async {
+    await loadTitleFont();
+    await loadBodyFont();
+  });
+
   late AppDatabase db;
   late TaskRepository tasks;
   late RoutineRepository routines;
@@ -63,8 +68,11 @@ void main() {
     List<Task> library = const [],
     Size size = phone,
     double textScale = 1,
+    Locale locale = const Locale('en'),
   }) => testWidgets(name, (tester) async {
     setView(tester, size: size, textScale: textScale);
+    tester.platformDispatcher.localesTestValue = [locale];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     await tester.runAsync(() async {
       if (withWeek) {
         await tasks.save(gym);
@@ -332,14 +340,26 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
-  for (final (size, textScale) in [
+  // Not the icons, which are drawn as text too.
+  final buttonTexts = find.descendant(
+    of: find.byType(ShadButton),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is RichText && widget.text.style?.fontFamily == 'Archivo',
+    ),
+  );
+  for (final (size, textScale, locale) in inEveryLanguage([
+    (const Size(320, 568), 1.0),
     (const Size(320, 568), 2.0),
     (const Size(900, 412), 2.0),
     (desktop, 1.0),
-  ]) {
+  ])) {
+    final t = textsIn(locale.languageCode);
     final longName = 'Extraordinarily${'long' * 12} name';
     testWholeApp(
-      'every section is reachable at ${size.width} px and $textScale text',
+      'every section is reachable at ${size.width} px and '
+      '$textScale text in $locale',
+      locale: locale,
       library: [gym.copyWith(name: longName)],
       size: size,
       textScale: textScale,
@@ -347,12 +367,14 @@ void main() {
         final semantics = tester.ensureSemantics();
         for (final name in ['Routines', 'Library', 'Today']) {
           await goTo(tester, name);
-          await expectReachableControls(tester);
+          await expectFits(tester, names: [longName]);
+          expectWholeWords(tester, buttonTexts, names: [longName]);
         }
         await goTo(tester, 'Library');
         await tapText(tester, longName);
-        await expectReachableControls(tester);
-        await tapText(tester, 'Cancel');
+        await expectFits(tester, names: [longName]);
+        expectWholeWords(tester, buttonTexts, names: [longName]);
+        await tapText(tester, t.cancel);
         semantics.dispose();
       },
     );

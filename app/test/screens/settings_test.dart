@@ -22,6 +22,8 @@ const spanish = Locale('es', 'MX');
 Finder item(String section) => find.byKey(ValueKey('go to $section'));
 
 void main() {
+  setUpAll(loadTitleFont);
+
   late AppDatabase db;
   late SettingsRepository settings;
 
@@ -247,10 +249,10 @@ void main() {
         (tester) async {
           final semantics = tester.ensureSemantics();
           await open(tester);
-          await expectReachableControls(tester);
+          await expectFits(tester);
           await tapOn(tester, find.byIcon(LucideIcons.settings));
           expect(find.text('Español'), findsOneWidget);
-          await expectReachableControls(tester);
+          await expectFits(tester);
           semantics.dispose();
         },
       );

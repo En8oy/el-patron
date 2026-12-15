@@ -20,11 +20,13 @@ Future<HostState<Set<int>>> pump(
   Set<int> initial, {
   Size size = const Size(390, 844),
   double textScale = 1,
+  Locale locale = const Locale('en'),
 }) => pumpHost<Set<int>>(
   tester,
   initial: initial,
   size: size,
   textScale: textScale,
+  locale: locale,
   builder: (value, onChanged) =>
       WeekdayPicker(value: value, onChanged: onChanged),
 );
@@ -74,23 +76,30 @@ void main() {
     }
   });
 
-  for (final (size, scale) in [
+  for (final (size, scale, locale) in inEveryLanguage([
     (const Size(390, 844), 1.0),
     (const Size(320, 640), 1.0),
     (const Size(320, 640), 2.0),
-  ]) {
-    testWidgets('days are at least 44 by 44 at ${size.width}, x$scale', (
-      tester,
-    ) async {
-      await pump(tester, {1, 2, 3, 4, 5}, size: size, textScale: scale);
-      for (final toggle in find.byType(ShadToggle).evaluate()) {
-        expect(toggle.size!.width, greaterThanOrEqualTo(44));
-        expect(toggle.size!.height, greaterThanOrEqualTo(44));
-      }
-      // A selected day, with its check, is as tall as the others.
-      expect({
-        for (final e in find.byType(ShadToggle).evaluate()) e.size!.height,
-      }, hasLength(1));
-    });
+  ])) {
+    testWidgets(
+      'days are at least 44 by 44 at ${size.width}, x$scale in $locale',
+      (tester) async {
+        await pump(
+          tester,
+          {1, 2, 3, 4, 5},
+          size: size,
+          textScale: scale,
+          locale: locale,
+        );
+        for (final toggle in find.byType(ShadToggle).evaluate()) {
+          expect(toggle.size!.width, greaterThanOrEqualTo(44));
+          expect(toggle.size!.height, greaterThanOrEqualTo(44));
+        }
+        // A selected day, with its check, is as tall as the others.
+        expect({
+          for (final e in find.byType(ShadToggle).evaluate()) e.size!.height,
+        }, hasLength(1));
+      },
+    );
   }
 }

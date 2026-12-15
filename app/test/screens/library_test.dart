@@ -68,6 +68,8 @@ class ScriptedTasks extends TaskRepository {
 }
 
 void main() {
+  setUpAll(loadTitleFont);
+
   late AppDatabase db;
   late TaskRepository tasks;
   late RoutineRepository routines;
@@ -79,7 +81,11 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Widget libraryOf(TaskRepository tasks) => testApp(
+  Widget libraryOf(
+    TaskRepository tasks, {
+    Locale locale = const Locale('en'),
+  }) => testApp(
+    locale: locale,
     home: LibraryScreen(tasks: tasks, routines: routines),
   );
 
@@ -91,6 +97,7 @@ void main() {
     int routinesWithGym = 0,
     Size size = phone,
     double textScale = 1,
+    Locale locale = const Locale('en'),
     TaskRepository Function()? repository,
   }) => testWidgets(name, (tester) async {
     setView(tester, size: size, textScale: textScale);
@@ -108,7 +115,9 @@ void main() {
         );
       }
     });
-    await tester.pumpWidget(libraryOf(repository?.call() ?? tasks));
+    await tester.pumpWidget(
+      libraryOf(repository?.call() ?? tasks, locale: locale),
+    );
     await tester.pumpAndSettle();
     await body(tester);
     // Closing the streams of the database takes one more frame.
@@ -621,13 +630,19 @@ void main() {
   });
 
   final long = 'Extraordinarily${'long' * 12} name';
-  for (final (size, textScale) in [
+  for (final (size, textScale, locale) in inEveryLanguage([
     (const Size(320, 568), 2.0),
     (const Size(900, 412), 2.0),
     (desktop, 1.0),
-  ]) {
+  ])) {
+    final t = textsIn(locale.languageCode);
+    final language = AppLanguage.values.singleWhere(
+      (language) => language.code == locale.languageCode,
+    );
     testLibrary(
-      'everything is reachable at ${size.width} px and $textScale text',
+      'everything is reachable at ${size.width} px and '
+      '$textScale text in $locale',
+      locale: locale,
       library: [
         gym.copyWith(name: long),
         english,
@@ -644,50 +659,48 @@ void main() {
       textScale: textScale,
       (tester) async {
         final semantics = tester.ensureSemantics();
-        await expectReachableControls(tester);
+        await expectFits(tester, names: [long]);
         await tester.scrollUntilVisible(
           find.text('Task 9'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
         await tapText(tester, 'Task 9');
-        await tapText(tester, 'Cancel');
+        await tapText(tester, t.cancel);
         await tester.scrollUntilVisible(
           find.text(long),
           -200,
           scrollable: find.byType(Scrollable).first,
         );
         await tapText(tester, long);
-        await expectReachableControls(tester);
-        await tapText(tester, 'Delete task');
-        await expectReachableControls(tester);
-        await tapText(tester, 'Keep it');
-        await tapText(tester, 'Cancel');
+        await expectFits(tester, names: [long]);
+        await tapText(tester, t.deleteTask);
+        await expectFits(tester, names: [long]);
+        await tapText(tester, t.keepIt);
+        await tapText(tester, t.cancel);
         await tester.scrollUntilVisible(
-          find.text('Task bank'),
+          find.text(t.taskBank),
           -200,
           scrollable: find.byType(Scrollable).first,
         );
-        await tapText(tester, 'Task bank');
-        await expectReachableControls(tester);
-        await tapText(
-          tester,
-          taskBank(AppLanguage.english).values.last.last.name,
-        );
-        await expectReachableControls(tester);
-        await tapText(tester, 'Cancel');
+        await tapText(tester, t.taskBank);
+        await expectFits(tester, names: [long]);
+        await tapText(tester, taskBank(language).values.last.last.name);
+        await expectFits(tester, names: [long]);
+        await tapText(tester, t.cancel);
         semantics.dispose();
       },
     );
 
     testLibrary(
-      'the empty library fits ${size.width} px and $textScale text',
+      'the empty library fits ${size.width} px and $textScale text in $locale',
+      locale: locale,
       size: size,
       textScale: textScale,
       (tester) async {
         final semantics = tester.ensureSemantics();
-        await expectReachableControls(tester);
-        await tapText(tester, 'Open the task bank');
+        await expectFits(tester, names: [long]);
+        await tapText(tester, t.openTaskBank);
         semantics.dispose();
       },
     );

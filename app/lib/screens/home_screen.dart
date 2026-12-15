@@ -146,7 +146,7 @@ class _BottomBar extends StatelessWidget {
         top: false,
         // Three names side by side leave no room for more in a narrow window.
         child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.4,
+          maxScaleFactor: 1.3,
           child: Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Row(
@@ -189,7 +189,7 @@ class _SideBar extends StatelessWidget {
       right: false,
       // More would break the names.
       child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.8,
+        maxScaleFactor: 1.7,
         child: SingleChildScrollView(
           primary: false,
           padding: const EdgeInsets.fromLTRB(12, 24, 12, 12),

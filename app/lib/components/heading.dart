@@ -20,6 +20,8 @@ class Heading extends StatelessWidget {
       child: Text(
         text,
         style: style.copyWith(color: color ?? theme.colorScheme.foreground),
+        // Already large: growing more would break its words.
+        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.7),
       ),
     );
   }

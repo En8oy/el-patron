@@ -1,6 +1,7 @@
 import 'package:el_patron/components/frequency_picker.dart';
 import 'package:el_patron/l10n/texts.dart';
 import 'package:el_patron/theme.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -46,6 +47,12 @@ void setView(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
+/// Each of these sizes and text scales, once per language of the app.
+List<(Size, double, Locale)> inEveryLanguage(List<(Size, double)> windows) => [
+  for (final locale in AppTexts.supportedLocales)
+    for (final (size, textScale) in windows) (size, textScale, locale),
+];
+
 /// Every control is at least 44 by 44 and has a name.
 Future<void> expectReachableControls(WidgetTester tester) async {
   await expectLater(
@@ -55,6 +62,60 @@ Future<void> expectReachableControls(WidgetTester tester) async {
     ),
   );
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+}
+
+/// Draws titles in their own font until the end of the file, so that they are as
+/// wide as in the app. Tests use a font with square letters otherwise.
+Future<void> loadTitleFont() => _loadFont(_titleFont, 'Chango-Regular.ttf');
+
+/// Like [loadTitleFont], for the font of everything else.
+Future<void> loadBodyFont() => _loadFont('Archivo', 'Archivo-Variable.ttf');
+
+const _titleFont = 'Chango';
+
+Future<void> _loadFont(String family, String file) {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  return (FontLoader(
+    family,
+  )..addFont(rootBundle.load('assets/fonts/$file'))).load();
+}
+
+/// Everything on the page can be used and read: see [expectReachableControls],
+/// and no title splits a word between two lines. The words of [names] can be
+/// split: people choose them, and they may be longer than a line.
+Future<void> expectFits(
+  WidgetTester tester, {
+  List<String> names = const [],
+}) async {
+  await expectReachableControls(tester);
+  final titles = find.byWidgetPredicate(
+    (widget) =>
+        widget is RichText && widget.text.style?.fontFamily == _titleFont,
+  );
+  expectWholeWords(tester, titles, names: names);
+}
+
+/// No text in [texts] splits a word between two lines, except those of [names].
+void expectWholeWords(
+  WidgetTester tester,
+  Finder texts, {
+  List<String> names = const [],
+}) {
+  expect(texts, findsWidgets);
+  final free = {for (final name in names) ...name.split(' ')};
+  for (final text in tester.renderObjectList<RenderParagraph>(texts)) {
+    final plain = text.text.toPlainText();
+    for (final word in RegExp(r'\S+').allMatches(plain)) {
+      if (free.contains(word[0])) continue;
+      final lines = {
+        for (final box in text.getBoxesForSelection(
+          TextSelection(baseOffset: word.start, extentOffset: word.end),
+        ))
+          box.top.round(),
+      };
+      expect(lines, hasLength(1), reason: '"${word[0]}" is split in "$plain"');
+    }
+  }
 }
 
 /// The app around [home]: its theme, light or dark like the system, and its
@@ -84,10 +145,12 @@ Future<HostState<T>> pumpHost<T>(
   required Widget Function(T value, ValueChanged<T> onChanged) builder,
   Size size = const Size(390, 844),
   double textScale = 1,
+  Locale locale = const Locale('en'),
 }) async {
   setView(tester, size: size, textScale: textScale);
   await tester.pumpWidget(
     testApp(
+      locale: locale,
       home: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Host<T>(initial: initial, builder: builder),
