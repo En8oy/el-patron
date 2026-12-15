@@ -1,4 +1,5 @@
 import 'package:el_patron/components/frequency_picker.dart';
+import 'package:el_patron/l10n/texts.dart';
 import 'package:el_patron/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -55,6 +56,18 @@ Future<void> expectReachableControls(WidgetTester tester) async {
   await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 }
 
+/// The app around [home]: its theme, light or dark like the system, and its
+/// texts in the language of [locale].
+ShadApp testApp({required Widget home, Locale locale = const Locale('en')}) =>
+    ShadApp(
+      theme: patronTheme(Brightness.light),
+      darkTheme: patronTheme(Brightness.dark),
+      locale: locale,
+      supportedLocales: AppTexts.supportedLocales,
+      localizationsDelegates: const [AppTexts.delegate],
+      home: home,
+    );
+
 /// Pumps a component in a scrolling page with the app theme.
 Future<HostState<T>> pumpHost<T>(
   WidgetTester tester, {
@@ -65,8 +78,7 @@ Future<HostState<T>> pumpHost<T>(
 }) async {
   setView(tester, size: size, textScale: textScale);
   await tester.pumpWidget(
-    ShadApp(
-      theme: patronTheme(Brightness.light),
+    testApp(
       home: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Host<T>(initial: initial, builder: builder),

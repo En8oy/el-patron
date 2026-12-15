@@ -10,7 +10,6 @@ import 'package:el_patron/domain/activation.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/screens/routine_screen.dart';
 import 'package:el_patron/screens/routines_screen.dart';
-import 'package:el_patron/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -113,8 +112,7 @@ void main() {
     });
     now = opened;
     await tester.pumpWidget(
-      ShadApp(
-        theme: patronTheme(Brightness.light),
+      testApp(
         home: RoutinesScreen(
           tasks: TaskRepository(db),
           routines: repository?.call() ?? routines,

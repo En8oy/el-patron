@@ -7,6 +7,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import 'components/harness.dart';
+
 double luminance(Color c) {
   double channel(double v) =>
       v <= 0.03928 ? v / 12.92 : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
@@ -20,6 +22,12 @@ double contrast(Color a, Color b) {
 }
 
 const modes = [Brightness.light, Brightness.dark];
+
+/// Makes the system light or dark until the end of the test.
+void setBrightness(WidgetTester tester, Brightness brightness) {
+  tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+}
 
 void main() {
   group('text contrast', () {
@@ -132,9 +140,9 @@ void main() {
       testWidgets(
         'labels are 15 at weight 600 and text is ink in ${mode.name}',
         (tester) async {
+          setBrightness(tester, mode);
           await tester.pumpWidget(
-            ShadApp(
-              theme: patronTheme(mode),
+            testApp(
               home: Center(
                 child: Column(
                   children: [
@@ -178,9 +186,9 @@ void main() {
       testWidgets('buttons and inputs are at least 44 high in ${mode.name}', (
         tester,
       ) async {
+        setBrightness(tester, mode);
         await tester.pumpWidget(
-          ShadApp(
-            theme: patronTheme(mode),
+          testApp(
             home: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

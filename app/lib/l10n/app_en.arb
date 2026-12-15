@@ -1,0 +1,25 @@
+{
+  "@@locale": "en",
+  "today": "Today",
+  "routines": "Routines",
+  "library": "Library",
+  "settings": "Settings",
+  "noRoutinePlays": "No routine is playing",
+  "switchRoutine": "Switch",
+  "nothingToday": "Nothing today",
+  "nothingLeftToday": "Nothing left today",
+  "taskAtTime": "{task} at {time}",
+  "@taskAtTime": {
+    "description": "The next task of the day and its hour, such as 18:00",
+    "placeholders": {
+      "task": {"type": "String"},
+      "time": {"type": "String"}
+    }
+  },
+  "language": "Language",
+  "sameAsSystem": "Same as the system",
+  "@sameAsSystem": {
+    "description": "The app uses the language of the system"
+  },
+  "languageNotSaved": "The language was not saved"
+}

@@ -16,12 +16,15 @@ import '../components/screen_band.dart';
 import '../components/task_row.dart' show GoalText;
 import '../components/weekday_picker.dart' show weekdayName;
 import '../data/routine_repository.dart';
+import '../data/settings_repository.dart';
 import '../data/task_repository.dart';
 import '../domain/day.dart';
 import '../domain/playing.dart';
 import '../domain/routine.dart';
 import '../domain/schedule.dart';
+import '../l10n/texts.dart';
 import 'routine_screen.dart';
+import 'settings_screen.dart';
 
 /// The plan of today: what the routine that plays asks for, and what is next.
 class TodayScreen extends StatelessWidget {
@@ -29,12 +32,14 @@ class TodayScreen extends StatelessWidget {
     super.key,
     required this.tasks,
     required this.routines,
+    required this.settings,
     required this.now,
     required this.onChooseRoutine,
   });
 
   final TaskRepository tasks;
   final RoutineRepository routines;
+  final SettingsRepository settings;
   final DateTime Function() now;
 
   /// Goes to where routines are played.
@@ -52,6 +57,17 @@ class TodayScreen extends StatelessWidget {
     ),
   );
 
+  BandAction _settingsAction(BuildContext context) => (
+    label: context.texts.settings,
+    icon: LucideIcons.settings,
+    onPressed: () => Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(settings: settings),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: ShadTheme.of(context).colorScheme.background,
@@ -60,9 +76,10 @@ class TodayScreen extends StatelessWidget {
       now: now,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return const BandPage(
-            title: 'Today',
-            child: ProblemNotice(
+          return BandPage(
+            title: context.texts.today,
+            actions: [_settingsAction(context)],
+            child: const ProblemNotice(
               'Your tasks could not be opened. Close the app and open it '
               'again.',
             ),
@@ -71,7 +88,8 @@ class TodayScreen extends StatelessWidget {
         final data = snapshot.data;
         if (data == null) {
           return BandPage(
-            title: 'Today',
+            title: context.texts.today,
+            actions: [_settingsAction(context)],
             child: Text(
               'Opening your day',
               style: ShadTheme.of(context).textTheme.p,
@@ -80,16 +98,17 @@ class TodayScreen extends StatelessWidget {
         }
         final playing = data.playing;
         return playing == null
-            ? _nothingPlays(data.now)
+            ? _nothingPlays(context, data.now)
             : _day(context, playing, data.now);
       },
     ),
   );
 
-  Widget _nothingPlays(DateTime now) => BandPage(
-    title: 'Today',
-    status: 'No routine is playing',
+  Widget _nothingPlays(BuildContext context, DateTime now) => BandPage(
+    title: context.texts.today,
+    status: context.texts.noRoutinePlays,
     subtitle: dayText(now, now: now),
+    actions: [_settingsAction(context)],
     child: EmptyState(
       title: 'The boss is quiet',
       message:
@@ -102,6 +121,7 @@ class TodayScreen extends StatelessWidget {
   );
 
   Widget _day(BuildContext context, Playing playing, DateTime now) {
+    final texts = context.texts;
     final routine = playing.routine;
     final wide = MediaQuery.widthOf(context) >= wideWindow;
     final text = ShadTheme.of(context).textTheme.p;
@@ -145,18 +165,19 @@ class TodayScreen extends StatelessWidget {
 
     return BandPage(
       title: switch (first) {
-        _ when day.isEmpty => 'Nothing today',
-        null => 'Nothing left today',
-        final first => '${first.entry.task.name} at ${_clock(nextAt!)}',
+        _ when day.isEmpty => texts.nothingToday,
+        null => texts.nothingLeftToday,
+        final first => texts.taskAtTime(first.entry.task.name, _clock(nextAt!)),
       },
       status: playing.status(now),
       subtitle: [?playing.afterwards, dayText(now, now: now)].join('\n'),
       actions: [
         (
-          label: 'Switch',
+          label: texts.switchRoutine,
           icon: LucideIcons.arrowLeftRight,
           onPressed: onChooseRoutine,
         ),
+        _settingsAction(context),
       ],
       overhang: PlanBlock.overhang,
       child: wide

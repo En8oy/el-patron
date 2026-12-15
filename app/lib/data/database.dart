@@ -70,8 +70,25 @@ class Activations extends SyncedTable {
   TextColumn get until => text().map(const DayConverter()).nullable()();
 }
 
+/// The choices that belong to this device. They are never synced.
+@DataClassName('DeviceSettingRow')
+class DeviceSettings extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 @DriftDatabase(
-  tables: [Tasks, Schedules, Routines, RoutineEntries, Activations],
+  tables: [
+    Tasks,
+    Schedules,
+    Routines,
+    RoutineEntries,
+    Activations,
+    DeviceSettings,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
@@ -88,7 +105,14 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await m.createTable(deviceSettings);
+    },
+  );
 
   /// Inserts [row], or updates the row with the same [id]. Bringing back a
   /// deleted row counts as an update. Writes nothing when the row would stay

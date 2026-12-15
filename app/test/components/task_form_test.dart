@@ -3,7 +3,6 @@ import 'package:el_patron/components/schedule_editor.dart';
 import 'package:el_patron/components/task_form.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
-import 'package:el_patron/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
@@ -38,21 +37,16 @@ Future<List<Task>> pumpForm(
 }) async {
   setView(tester, size: size, textScale: textScale);
   final saved = <Task>[];
-  final navigator = GlobalKey<NavigatorState>();
-  await tester.pumpWidget(
-    ShadApp(
-      navigatorKey: navigator,
-      theme: patronTheme(Brightness.light),
-      home: const Text('Home'),
-    ),
-  );
-  navigator.currentState!.push(
-    MaterialPageRoute<void>(
-      builder: (_) => Scaffold(
-        body: TaskForm(initial: initial, onSave: saved.add),
-      ),
-    ),
-  );
+  await tester.pumpWidget(testApp(home: const Text('Home')));
+  tester
+      .state<NavigatorState>(find.byType(Navigator))
+      .push(
+        MaterialPageRoute<void>(
+          builder: (_) => Scaffold(
+            body: TaskForm(initial: initial, onSave: saved.add),
+          ),
+        ),
+      );
   await tester.pumpAndSettle();
   return saved;
 }

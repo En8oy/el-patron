@@ -1,0 +1,123 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show GeneratedDatabase;
+import 'package:drift/native.dart';
+import 'package:drift_dev/api/migrations_native.dart';
+import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/routine_repository.dart';
+import 'package:el_patron/data/settings_repository.dart';
+import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/activation.dart';
+import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/task.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'schemas/schema.dart';
+
+/// Rows as version 1 of the app wrote them.
+const _stored = [
+  "INSERT INTO tasks VALUES ('gym', '2026-12-15T22:29:32.050164Z', NULL, "
+      "'Gym', 'exercise', 'quantity', '{\"type\":\"minutes\",\"value\":45}', "
+      "'[\"Move!\"]', '[\"Squats\",\"Lunges\"]', 's-usual')",
+  "INSERT INTO schedules VALUES ('s-usual', '2026-12-15T22:29:32.039098Z', "
+      "NULL, 21, '{\"type\":\"exactTimes\",\"times\":[390]}', 10)",
+  "INSERT INTO schedules VALUES ('s-own', '2026-12-15T22:29:32.076804Z', "
+      "NULL, 2, '{\"type\":\"every\",\"minutes\":90,"
+      "\"window\":{\"from\":540,\"to\":1080}}', NULL)",
+  "INSERT INTO routines VALUES ('week', '2026-12-15T22:29:32.069968Z', NULL, "
+      "'Work week')",
+  "INSERT INTO routine_entries VALUES ('e-gym', "
+      "'2026-12-15T22:29:32.077653Z', NULL, 'week', 'gym', NULL, 's-own', 0)",
+  "INSERT INTO activations VALUES ('a-week', '2026-12-15T22:29:32.090271Z', "
+      "NULL, 'week', '2026-12-15T17:05:00.000Z', '2026-12-18')",
+];
+
+const _gym = Task(
+  id: 'gym',
+  name: 'Gym',
+  type: TaskType.exercise,
+  closing: Closing.quantity,
+  goal: Minutes(45),
+  messages: ['Move!'],
+  steps: ['Squats', 'Lunges'],
+  usualSchedule: Schedule(
+    weekdays: {1, 3, 5},
+    frequency: ExactTimes([ClockTime(6, 30)]),
+    reminderMinutes: 10,
+  ),
+);
+const _week = Routine(
+  id: 'week',
+  name: 'Work week',
+  entries: [
+    RoutineEntry(
+      id: 'e-gym',
+      task: _gym,
+      ownSchedule: Schedule(
+        weekdays: {2},
+        frequency: Every(90, window: Window(ClockTime(9, 0), ClockTime(18, 0))),
+      ),
+    ),
+  ],
+);
+
+/// Every row of the tables of version 1, as stored.
+Future<Map<String, List<Map<String, Object?>>>> _rows(
+  GeneratedDatabase db,
+) async => {
+  for (final table in [
+    'tasks',
+    'schedules',
+    'routines',
+    'routine_entries',
+    'activations',
+  ])
+    table: [
+      for (final row in await db.customSelect('SELECT * FROM $table').get())
+        row.data,
+    ],
+};
+
+void main() {
+  late Directory folder;
+  late File file;
+
+  setUp(() async {
+    folder = await Directory.systemTemp.createTemp('el_patron_test');
+    file = File('${folder.path}/el_patron.sqlite');
+  });
+  tearDown(() => folder.delete(recursive: true));
+
+  test('keeps everything from version 1', () async {
+    final old = GeneratedHelper().databaseForVersion(NativeDatabase(file), 1);
+    for (final row in _stored) {
+      await old.customStatement(row);
+    }
+    final before = await _rows(old);
+    await old.close();
+
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    expect(await _rows(db), before);
+    expect(await TaskRepository(db).watchAll().first, [_gym]);
+    final routines = RoutineRepository(db);
+    expect(await routines.watchAll().first, [_week]);
+    final now = DateTime.utc(2026, 12, 16).toLocal();
+    final active = activeAt(await routines.watchActivations().first, now)!;
+    expect(active.routineId, 'week');
+    expect(active.startedAt.toUtc(), DateTime.utc(2026, 12, 15, 17, 5));
+    expect(active.until, DateTime(2026, 12, 18));
+
+    expect(await SettingsRepository(db).watchLanguage().first, isNull);
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.data.values.single, 2);
+  });
+
+  test('a file of version 1 ends up with the tables of a new one', () async {
+    final verifier = SchemaVerifier(GeneratedHelper());
+    final db = AppDatabase(await verifier.startAt(1));
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 2);
+  });
+}

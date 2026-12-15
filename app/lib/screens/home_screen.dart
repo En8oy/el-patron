@@ -4,21 +4,28 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/screen_band.dart';
 import '../data/routine_repository.dart';
+import '../data/settings_repository.dart';
 import '../data/task_repository.dart';
+import '../l10n/texts.dart';
 import '../theme.dart';
 import 'library_screen.dart';
 import 'routines_screen.dart';
 import 'today_screen.dart';
 
 enum _Section {
-  today('Today', LucideIcons.sun),
-  routines('Routines', LucideIcons.calendarDays),
-  library('Library', LucideIcons.libraryBig);
+  today(LucideIcons.sun),
+  routines(LucideIcons.calendarDays),
+  library(LucideIcons.libraryBig);
 
-  const _Section(this.label, this.icon);
+  const _Section(this.icon);
 
-  final String label;
   final IconData icon;
+
+  String label(AppTexts texts) => switch (this) {
+    today => texts.today,
+    routines => texts.routines,
+    library => texts.library,
+  };
 }
 
 /// The sections of the app and the bar to move between them. Each one stays as
@@ -28,11 +35,13 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.tasks,
     required this.routines,
+    required this.settings,
     required this.now,
   });
 
   final TaskRepository tasks;
   final RoutineRepository routines;
+  final SettingsRepository settings;
   final DateTime Function() now;
 
   @override
@@ -92,6 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       TodayScreen(
                         tasks: widget.tasks,
                         routines: widget.routines,
+                        settings: widget.settings,
                         now: widget.now,
                         onChooseRoutine: () => _goTo(_Section.routines),
                       ),
@@ -210,7 +220,7 @@ class _BarItem extends StatelessWidget {
     required this.selected,
     this.beside = false,
     required this.onPressed,
-  }) : super(key: ValueKey('go to ${section.label}'));
+  }) : super(key: ValueKey('go to ${section.name}'));
 
   final _Section section;
   final bool selected;
@@ -241,7 +251,7 @@ class _BarItem extends StatelessWidget {
       Flexible(
         fit: beside ? FlexFit.tight : FlexFit.loose,
         child: Text(
-          section.label,
+          section.label(context.texts),
           textAlign: beside ? TextAlign.start : TextAlign.center,
           style: (selected ? theme.textTheme.h4 : theme.textTheme.small)
               .copyWith(

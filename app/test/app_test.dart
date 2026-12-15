@@ -86,7 +86,8 @@ void main() {
       tapOn(tester, find.text(text));
 
   /// The item of the navigation bar called [name].
-  Finder item(String name) => find.byKey(ValueKey('go to $name'));
+  Finder item(String name) =>
+      find.byKey(ValueKey('go to ${name.toLowerCase()}'));
   Future<void> goTo(WidgetTester tester, String name) =>
       tapOn(tester, item(name));
   Future<void> back(WidgetTester tester) async {

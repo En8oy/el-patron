@@ -3,6 +3,7 @@ import 'package:el_patron/components/plan_row.dart';
 import 'package:el_patron/components/problem_notice.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/routine_repository.dart';
+import 'package:el_patron/data/settings_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/activation.dart';
 import 'package:el_patron/domain/routine.dart';
@@ -10,10 +11,8 @@ import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/screens/routine_screen.dart';
 import 'package:el_patron/screens/today_screen.dart';
-import 'package:el_patron/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/harness.dart';
 
@@ -124,11 +123,11 @@ void main() {
     });
     now = opened;
     await tester.pumpWidget(
-      ShadApp(
-        theme: patronTheme(Brightness.light),
+      testApp(
         home: TodayScreen(
           tasks: tasks,
           routines: repository?.call() ?? routines,
+          settings: SettingsRepository(db),
           now: () {
             clockReads++;
             return now;
@@ -375,23 +374,30 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Choose a routine'), findsNothing);
+      expect(find.text('Settings'), findsOneWidget);
     },
   );
+
+  testToday('opens the settings while a routine plays', (tester) async {
+    await tapOn(tester, find.text('Settings'));
+    expect(find.text('Language'), findsOneWidget);
+  });
 
   testWidgets('says that it is loading', (tester) async {
     setView(tester);
     await tester.pumpWidget(
-      ShadApp(
-        theme: patronTheme(Brightness.light),
+      testApp(
         home: TodayScreen(
           tasks: tasks,
           routines: routines,
+          settings: SettingsRepository(db),
           now: () => now,
           onChooseRoutine: () {},
         ),
       ),
     );
     expect(find.text('Opening your day'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Choose a routine'), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('Choose a routine'), findsOneWidget);

@@ -1,0 +1,15 @@
+{
+  "@@locale": "es",
+  "today": "Hoy",
+  "routines": "Rutinas",
+  "library": "Biblioteca",
+  "settings": "Ajustes",
+  "noRoutinePlays": "Ninguna rutina está activa",
+  "switchRoutine": "Cambiar",
+  "nothingToday": "Nada para hoy",
+  "nothingLeftToday": "Nada más por hoy",
+  "taskAtTime": "{task}, {time}",
+  "language": "Idioma",
+  "sameAsSystem": "Igual que el sistema",
+  "languageNotSaved": "El idioma no se guardó"
+}

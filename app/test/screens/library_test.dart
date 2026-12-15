@@ -10,11 +10,9 @@ import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/domain/task_bank.dart';
 import 'package:el_patron/screens/library_screen.dart';
-import 'package:el_patron/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute;
-import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/harness.dart';
 
@@ -80,13 +78,12 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Widget libraryOf(TaskRepository tasks) => ShadApp(
-    theme: patronTheme(Brightness.light),
+  Widget libraryOf(TaskRepository tasks) => testApp(
     home: LibraryScreen(tasks: tasks, routines: routines),
   );
 
   /// Opens the library, and closes it at the end of [body].
-  void testApp(
+  void testLibrary(
     String name,
     Future<void> Function(WidgetTester tester) body, {
     List<Task> library = const [],
@@ -125,7 +122,7 @@ void main() {
   Future<void> tapText(WidgetTester tester, String text) =>
       tapOn(tester, find.text(text));
 
-  testApp('create, edit and delete a task', (tester) async {
+  testLibrary('create, edit and delete a task', (tester) async {
     await tapText(tester, 'Create a task');
     await type(tester, 'Name', 'Gym');
     await tapText(tester, 'Save');
@@ -151,7 +148,7 @@ void main() {
     expect(find.text('Create a task'), findsOneWidget);
   });
 
-  testApp(
+  testLibrary(
     'deleting a task in 2 routines warns first',
     library: [gym],
     routinesWithGym: 2,
@@ -181,7 +178,7 @@ void main() {
     weekdays: {1, 3, 5},
     frequency: ExactTimes([ClockTime(19, 0)]),
   );
-  testApp(
+  testLibrary(
     'removing the usual schedule says that routines keep it, and they do',
     library: [gym.copyWith(usualSchedule: evenings)],
     routinesWithGym: 2,
@@ -210,7 +207,7 @@ void main() {
     },
   );
 
-  testApp(
+  testLibrary(
     'a task that no routine can use yet says nothing about routines',
     library: [gym],
     (tester) async {
@@ -226,7 +223,7 @@ void main() {
     },
   );
 
-  testApp(
+  testLibrary(
     'one routine is named in the singular',
     library: [gym, english],
     routinesWithGym: 1,
@@ -242,34 +239,37 @@ void main() {
     },
   );
 
-  testApp('adding from the bank opens TaskForm filled in, and saves only on '
-      'Save', (tester) async {
-    final legDay = taskBank[BankSubject.exercise]!.first;
-    await tapText(tester, 'Open the task bank');
-    await tapText(tester, legDay.name);
-    expect(textIn(tester, 'Name'), legDay.name);
-    expect(textIn(tester, 'Step 1'), legDay.steps.first);
-    expect(find.text('Delete task'), findsNothing);
-    expect(await stored(tester), isEmpty);
+  testLibrary(
+    'adding from the bank opens TaskForm filled in, and saves only on '
+    'Save',
+    (tester) async {
+      final legDay = taskBank[BankSubject.exercise]!.first;
+      await tapText(tester, 'Open the task bank');
+      await tapText(tester, legDay.name);
+      expect(textIn(tester, 'Name'), legDay.name);
+      expect(textIn(tester, 'Step 1'), legDay.steps.first);
+      expect(find.text('Delete task'), findsNothing);
+      expect(await stored(tester), isEmpty);
 
-    // Back to the bank, with nothing to lose.
-    await tapText(tester, 'Cancel');
-    expect(await stored(tester), isEmpty);
+      // Back to the bank, with nothing to lose.
+      await tapText(tester, 'Cancel');
+      expect(await stored(tester), isEmpty);
 
-    await tapText(tester, legDay.name);
-    await type(tester, 'Name', 'My leg day');
-    await tapText(tester, 'Save');
-    final task = (await stored(tester)).single;
-    expect(task.id, isNot(legDay.id));
-    expect(task.name, 'My leg day');
-    expect(task.steps, legDay.steps);
-    expect(task.usualSchedule, legDay.usualSchedule);
-    // In the library again, where the new task is.
-    expect(find.text('My leg day'), findsOneWidget);
-    expect(find.text('Library'), findsOneWidget);
-  });
+      await tapText(tester, legDay.name);
+      await type(tester, 'Name', 'My leg day');
+      await tapText(tester, 'Save');
+      final task = (await stored(tester)).single;
+      expect(task.id, isNot(legDay.id));
+      expect(task.name, 'My leg day');
+      expect(task.steps, legDay.steps);
+      expect(task.usualSchedule, legDay.usualSchedule);
+      // In the library again, where the new task is.
+      expect(find.text('My leg day'), findsOneWidget);
+      expect(find.text('Library'), findsOneWidget);
+    },
+  );
 
-  testApp('the same bank task can be added twice', (tester) async {
+  testLibrary('the same bank task can be added twice', (tester) async {
     for (final open in ['Open the task bank', 'Task bank']) {
       await tapText(tester, open);
       await tapText(tester, 'Read');
@@ -278,7 +278,7 @@ void main() {
     expect(await stored(tester), hasLength(2));
   });
 
-  testApp('the bank can be left', library: [gym], (tester) async {
+  testLibrary('the bank can be left', library: [gym], (tester) async {
     await tapText(tester, 'Task bank');
     expect(find.text('Gym'), findsNothing);
     await tapOn(tester, find.bySemanticsLabel('Back'));
@@ -299,7 +299,7 @@ void main() {
     await tester.pump(Duration.zero);
   });
 
-  testApp('a task that cannot be saved stays in the form', (tester) async {
+  testLibrary('a task that cannot be saved stays in the form', (tester) async {
     await tapText(tester, 'Create a task');
     await type(tester, 'Name', 'Gym');
     await tester.runAsync(
@@ -332,7 +332,7 @@ void main() {
   const inside = 'Work has tasks inside in Work week';
   for (final size in [phone, desktop]) {
     for (final removing in [false, true]) {
-      testApp(
+      testLibrary(
         'a block with tasks inside stays one at ${size.width} px, removing: '
         '$removing',
         library: [gym, work],
@@ -407,7 +407,7 @@ void main() {
     for (final (how, leave) in [('Cancel', cancel), ('back', back)]) {
       for (final name in ['Gym', 'Swimming']) {
         final what = name == 'Gym' ? 'an unchanged' : 'a changed';
-        testApp(
+        testLibrary(
           '$how waits for the save of $what task',
           library: [gym],
           repository: slow,
@@ -429,7 +429,7 @@ void main() {
       }
     }
 
-    testApp(
+    testLibrary(
       'back waits for a deletion',
       library: [gym, english],
       repository: slow,
@@ -447,7 +447,7 @@ void main() {
       },
     );
 
-    testApp(
+    testLibrary(
       'a page on top of the form is left alone',
       library: [gym],
       repository: slow,
@@ -471,7 +471,7 @@ void main() {
 
     for (final name in ['Gym', 'Swimming']) {
       for (final next in ['English', 'New task', 'Task bank']) {
-        testApp(
+        testLibrary(
           'beside the list, "$next" waits for the save of $name',
           library: [gym, english],
           size: desktop,
@@ -494,7 +494,7 @@ void main() {
     }
 
     for (final size in [phone, desktop]) {
-      testApp(
+      testLibrary(
         'a save that fails gives the form back at ${size.width} px',
         library: [gym],
         size: size,
@@ -521,7 +521,7 @@ void main() {
   });
 
   late ScriptedTasks scripted;
-  testApp(
+  testLibrary(
     'an error in the list keeps the open form',
     size: desktop,
     repository: () => scripted = ScriptedTasks(db)..lists.add([gym]),
@@ -543,7 +543,7 @@ void main() {
   );
 
   group('on a wide window', () {
-    testApp(
+    testLibrary(
       'a task is edited beside the list',
       library: [gym, english],
       size: desktop,
@@ -561,7 +561,7 @@ void main() {
       },
     );
 
-    testApp(
+    testLibrary(
       'choosing another task asks about unsaved changes',
       library: [gym, english],
       size: desktop,
@@ -582,7 +582,7 @@ void main() {
       },
     );
 
-    testApp(
+    testLibrary(
       'deleting the open task closes its form',
       library: [gym, english],
       size: desktop,
@@ -595,7 +595,7 @@ void main() {
       },
     );
 
-    testApp(
+    testLibrary(
       'narrowing the window keeps what was typed',
       library: [gym, english],
       size: desktop,
@@ -622,7 +622,7 @@ void main() {
     (const Size(900, 412), 2.0),
     (desktop, 1.0),
   ]) {
-    testApp(
+    testLibrary(
       'everything is reachable at ${size.width} px and $textScale text',
       library: [
         gym.copyWith(name: long),
@@ -673,7 +673,7 @@ void main() {
       },
     );
 
-    testApp(
+    testLibrary(
       'the empty library fits ${size.width} px and $textScale text',
       size: size,
       textScale: textScale,

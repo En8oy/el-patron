@@ -50,7 +50,10 @@ jobs:
 
       - name: Check that the generated code is current
         if: runner.os == 'Linux'
-        run: dart run build_runner build && git diff --exit-code
+        run: |
+          dart run build_runner build
+          flutter gen-l10n
+          git diff --exit-code
 
       - run: flutter analyze
 

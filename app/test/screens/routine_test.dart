@@ -14,7 +14,6 @@ import 'package:el_patron/screens/entry_screen.dart';
 import 'package:el_patron/screens/routine_screen.dart';
 import 'package:el_patron/screens/routines_screen.dart';
 import 'package:el_patron/screens/task_picker_screen.dart';
-import 'package:el_patron/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -171,8 +170,7 @@ void main() {
     });
     final shown = repository?.call() ?? routines;
     await tester.pumpWidget(
-      ShadApp(
-        theme: patronTheme(Brightness.light),
+      testApp(
         home: RoutinesScreen(tasks: tasks, routines: shown, now: DateTime.now),
       ),
     );
@@ -1269,8 +1267,7 @@ void main() {
     testWidgets('says that they are loading', (tester) async {
       setView(tester);
       await tester.pumpWidget(
-        ShadApp(
-          theme: patronTheme(Brightness.light),
+        testApp(
           home: RoutinesScreen(
             tasks: tasks,
             routines: routines,
