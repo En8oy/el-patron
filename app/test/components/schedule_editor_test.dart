@@ -150,7 +150,7 @@ void main() {
       await pump(tester, schedule);
       for (final other in ScheduleProblem.values) {
         expect(
-          find.text(other.message),
+          find.text(other.messageIn(textsIn('en'))),
           other == problem ? findsOneWidget : findsNothing,
         );
       }
@@ -310,7 +310,10 @@ void main() {
         const Schedule(weekdays: {}, frequency: TimesPerDay(500)),
         block: work,
       );
-      expect(find.text(ScheduleProblem.tooOften.message), findsOneWidget);
+      expect(
+        find.text(ScheduleProblem.tooOften.messageIn(textsIn('en'))),
+        findsOneWidget,
+      );
     });
   });
 

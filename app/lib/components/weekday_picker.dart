@@ -3,18 +3,20 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-const _days = [
-  (short: 'Mo', name: 'Monday'),
-  (short: 'Tu', name: 'Tuesday'),
-  (short: 'We', name: 'Wednesday'),
-  (short: 'Th', name: 'Thursday'),
-  (short: 'Fr', name: 'Friday'),
-  (short: 'Sa', name: 'Saturday'),
-  (short: 'Su', name: 'Sunday'),
-];
+import '../l10n/texts.dart';
+import 'schedule_text.dart';
 
-/// The name of a day, 1 (Monday) to 7 (Sunday).
-String weekdayName(int weekday) => _days[weekday - 1].name;
+/// Two letters for a day, 1 (Monday) to 7 (Sunday), where there is no room for
+/// more.
+String weekdayLetters(int weekday, AppTexts t) => switch (weekday) {
+  DateTime.monday => t.mondayShort,
+  DateTime.tuesday => t.tuesdayShort,
+  DateTime.wednesday => t.wednesdayShort,
+  DateTime.thursday => t.thursdayShort,
+  DateTime.friday => t.fridayShort,
+  DateTime.saturday => t.saturdayShort,
+  _ => t.sundayShort,
+};
 
 const _gap = 5.0;
 const _minWidth = 44.0;
@@ -58,6 +60,7 @@ class WeekdayPicker extends StatelessWidget {
   Widget _toggle(BuildContext context, int day) {
     final theme = ShadTheme.of(context);
     final colors = theme.colorScheme;
+    final texts = context.texts;
     final selected = value.contains(day);
     // Every day leaves room for the check, so a tap never changes its height.
     final label = theme.textTheme.small;
@@ -84,7 +87,10 @@ class WeekdayPicker extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_days[day - 1].short, semanticsLabel: _days[day - 1].name),
+            Text(
+              weekdayLetters(day, texts),
+              semanticsLabel: weekdayName(day, texts).capitalized,
+            ),
             if (selected)
               const Icon(
                 LucideIcons.check,

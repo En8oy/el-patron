@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../l10n/texts.dart';
 import 'confirm_dialog.dart';
 import 'growing_button.dart';
 import 'growing_input.dart';
@@ -15,7 +16,7 @@ Future<String?> askName(
 }) => showAppDialog<String>(
   context,
   title: title,
-  cancel: 'Cancel',
+  cancel: context.texts.cancel,
   builder: (_) => _NameFields(initial: initial, action: action),
 );
 
@@ -52,6 +53,7 @@ class _NameFieldsState extends State<_NameFields> {
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
+    final texts = context.texts;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -59,29 +61,28 @@ class _NameFieldsState extends State<_NameFields> {
       children: [
         ExcludeSemantics(
           child: Text(
-            'Name',
+            texts.name,
             style: theme.textTheme.small.copyWith(
               color: theme.colorScheme.foreground,
             ),
           ),
         ),
         GrowingInput(
-          name: 'Name',
+          name: texts.name,
           controller: _name,
           focusNode: _focus,
           autofocus: true,
           onSubmitted: _submit,
           onChanged: (_) => setState(() {}),
         ),
-        if (_showProblem && _trimmed.isEmpty)
-          const ProblemNotice('Give it a name'),
+        if (_showProblem && _trimmed.isEmpty) ProblemNotice(texts.giveItAName),
         const SizedBox(height: 4),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             GrowingButton(
-              label: 'Cancel',
+              label: texts.cancel,
               onPressed: () => Navigator.pop(context),
             ),
             GrowingButton(

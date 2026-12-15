@@ -20,6 +20,7 @@ import '../data/task_repository.dart';
 import '../domain/routine.dart';
 import '../domain/schedule.dart';
 import '../domain/task.dart';
+import '../l10n/texts.dart';
 import 'entry_screen.dart';
 import 'play_actions.dart';
 import 'task_picker_screen.dart';
@@ -150,7 +151,9 @@ class _RoutineScreenState extends State<RoutineScreen>
                   : content,
               title: routine.name,
               status: plays ? 'Playing' : null,
-              subtitle: plays ? current!.duration(playing.data!.now) : null,
+              subtitle: plays
+                  ? current!.duration(playing.data!.now, context.texts)
+                  : null,
               actions: [
                 // Left out until it is known which one it is.
                 if (plays)
@@ -278,14 +281,15 @@ class _RoutineScreenState extends State<RoutineScreen>
 
   /// An entry, with what is wrong with it under its name.
   Widget _row(Routine routine, RoutineEntry entry, {bool isBlock = false}) {
-    final warning = routine.warningFor(entry);
+    final warning = routine.warningFor(entry, context.texts);
     return Column(
       key: ValueKey(entry.id),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TaskRow(
           name: entry.task.name,
-          detail: routine.scheduleOf(entry)?.text ?? 'No schedule',
+          detail:
+              routine.scheduleOf(entry)?.textIn(context.texts) ?? 'No schedule',
           time: isBlock ? null : '${_startOf(routine, entry) ?? ''}',
           isBlock: isBlock,
           onPressed: () => _openEntry(EntryToOpen.existing(entry.id)),

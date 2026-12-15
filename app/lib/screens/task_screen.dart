@@ -11,6 +11,7 @@ import '../components/task_form.dart';
 import '../data/refusals.dart';
 import '../data/task_repository.dart';
 import '../domain/task.dart';
+import '../l10n/texts.dart';
 
 /// A page that creates or edits a task. It closes with the saved task, or with
 /// null when nothing was saved.
@@ -98,8 +99,11 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
     } on BlockInUse catch (refusal) {
       if (!mounted) return;
       setState(
-        () =>
-            _blockProblem = blockInUseText(refusal.taskName, refusal.routines),
+        () => _blockProblem = blockInUseText(
+          refusal.taskName,
+          refusal.routines,
+          context.texts,
+        ),
       );
       return;
     }

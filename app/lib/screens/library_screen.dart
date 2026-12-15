@@ -8,13 +8,13 @@ import '../components/empty_state.dart';
 import '../components/growing_button.dart';
 import '../components/heading.dart';
 import '../components/problem_notice.dart';
-import '../components/schedule_text.dart';
 import '../components/screen_band.dart';
 import '../components/task_row.dart';
 import '../data/routine_repository.dart';
 import '../data/task_repository.dart';
 import '../domain/routine.dart';
 import '../domain/task.dart';
+import '../l10n/texts.dart';
 import 'bank_screen.dart';
 import 'task_screen.dart';
 
@@ -180,7 +180,7 @@ class LibraryScreenState extends State<LibraryScreen> {
           child: TaskRow(
             key: ValueKey(task.id),
             name: task.name,
-            detail: _detail(task, routines),
+            detail: _detail(task, routines, context.texts),
             selected: wide && open?.task?.id == task.id,
             onPressed: () => _edit(task),
           ),
@@ -263,7 +263,7 @@ class LibraryScreenState extends State<LibraryScreen> {
   }
 }
 
-String _detail(Task task, List<Routine> routines) {
+String _detail(Task task, List<Routine> routines, AppTexts texts) {
   final count = routines
       .where((r) => r.entries.any((e) => e.task.id == task.id))
       .length;
@@ -272,7 +272,7 @@ String _detail(Task task, List<Routine> routines) {
     1 => 'in 1 routine',
     _ => 'in $count routines',
   };
-  return [?task.goal?.text, usage].join(', ').capitalized;
+  return [?task.goal?.textIn(texts), usage].join(', ').capitalized;
 }
 
 class _PaneTitle extends StatelessWidget {

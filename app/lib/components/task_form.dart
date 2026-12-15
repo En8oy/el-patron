@@ -4,6 +4,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../domain/id.dart';
 import '../domain/schedule.dart';
 import '../domain/task.dart';
+import '../l10n/texts.dart';
 import 'choice_picker.dart';
 import 'edit_form.dart';
 import 'growing_button.dart';
@@ -134,16 +135,13 @@ class TaskFormState extends State<TaskForm> {
 
   bool get _hasChanges => _content != _opened;
 
-  String? get _nameProblem =>
-      _name.text.trim().isEmpty ? 'Give the task a name' : null;
+  bool get _lacksName => _name.text.trim().isEmpty;
 
-  String? get _goalProblem => _goalKind != _GoalKind.none && _amount == null
-      ? 'Set a number greater than zero'
-      : null;
+  bool get _lacksAmount => _goalKind != _GoalKind.none && _amount == null;
 
   bool get _hasProblems =>
-      _nameProblem != null ||
-      _goalProblem != null ||
+      _lacksName ||
+      _lacksAmount ||
       (_hasSchedule && validate(_schedule).isNotEmpty);
 
   /// See [EditFormState.confirmLeave].
@@ -170,7 +168,7 @@ class TaskFormState extends State<TaskForm> {
     key: _form,
     header: widget.header,
     hasChanges: _hasChanges,
-    lossMessage: 'Your changes to this task will be lost.',
+    lossMessage: context.texts.taskChangesLost,
     busy: widget.busy,
     onSave: _save,
     onCancel: widget.onCancel,
@@ -179,6 +177,7 @@ class TaskFormState extends State<TaskForm> {
 
   Widget _fields(BuildContext context) {
     final theme = ShadTheme.of(context);
+    final texts = context.texts;
     final label = theme.textTheme.small.copyWith(
       color: theme.colorScheme.foreground,
     );
@@ -192,21 +191,22 @@ class TaskFormState extends State<TaskForm> {
             children: [
               _Group(
                 children: [
-                  ExcludeSemantics(child: Text('Name', style: label)),
+                  ExcludeSemantics(child: Text(texts.name, style: label)),
                   GrowingInput(
-                    name: 'Name',
+                    name: texts.name,
                     controller: _name,
                     onChanged: (_) => setState(() {}),
                   ),
-                  if (_showProblems) ?_notice(_nameProblem),
+                  if (_showProblems && _lacksName)
+                    ProblemNotice(texts.giveTaskAName),
                 ],
               ),
               ChoicePicker(
-                label: 'Type',
-                choices: const [
-                  Choice(TaskType.study, 'Study'),
-                  Choice(TaskType.exercise, 'Exercise'),
-                  Choice(TaskType.other, 'Other'),
+                label: texts.taskType,
+                choices: [
+                  Choice(TaskType.study, texts.typeStudy),
+                  Choice(TaskType.exercise, texts.typeExercise),
+                  Choice(TaskType.other, texts.typeOther),
                 ],
                 value: _type,
                 onChanged: _changeType,
@@ -214,11 +214,11 @@ class TaskFormState extends State<TaskForm> {
               _Group(
                 children: [
                   ChoicePicker(
-                    label: 'Goal',
-                    choices: const [
-                      Choice(_GoalKind.none, 'None'),
-                      Choice(_GoalKind.minutes, 'Minutes'),
-                      Choice(_GoalKind.repetitions, 'Repetitions'),
+                    label: texts.goal,
+                    choices: [
+                      Choice(_GoalKind.none, texts.goalNone),
+                      Choice(_GoalKind.minutes, texts.goalInMinutes),
+                      Choice(_GoalKind.repetitions, texts.goalInRepetitions),
                     ],
                     value: _goalKind,
                     onChanged: (kind) => setState(() => _goalKind = kind),
@@ -226,61 +226,61 @@ class TaskFormState extends State<TaskForm> {
                   if (_goalKind != _GoalKind.none)
                     NumberField(
                       label: _goalKind == _GoalKind.minutes
-                          ? 'Minutes each time'
-                          : 'Repetitions each time',
+                          ? texts.minutesEachTime
+                          : texts.repetitionsEachTime,
                       value: _amount,
                       onChanged: (amount) => setState(() => _amount = amount),
                       onCleared: () => setState(() => _amount = null),
                       zeroClears: true,
                     ),
-                  if (_showProblems) ?_notice(_goalProblem),
+                  if (_showProblems && _lacksAmount)
+                    ProblemNotice(texts.setAmount),
                 ],
               ),
               ChoicePicker(
-                label: 'When you finish',
-                choices: const [
+                label: texts.whenYouFinish,
+                choices: [
                   Choice(
                     Closing.requiredNote,
-                    'Write a note',
-                    hint: 'You write what you did. No note, no finish.',
+                    texts.requiredNote,
+                    hint: texts.requiredNoteHint,
                   ),
                   Choice(
                     Closing.optionalNote,
-                    'Note if you want',
-                    hint: 'You can write a note, or finish without one.',
+                    texts.optionalNote,
+                    hint: texts.optionalNoteHint,
                   ),
                   Choice(
                     Closing.quantity,
-                    'Confirm how much',
-                    hint:
-                        'You say how much you did. You can add a note if you '
-                        'want.',
+                    texts.confirmQuantity,
+                    hint: texts.confirmQuantityHint,
                   ),
                 ],
                 value: _closing,
                 onChanged: _changeClosing,
               ),
               TextListField(
-                label: 'Messages from the boss',
-                hint: 'What he shouts when it is time.',
-                itemName: 'message',
+                label: texts.bossMessages,
+                hint: texts.bossMessagesHint,
+                itemLabel: texts.messageNumber,
+                removeLabel: texts.removeMessage,
+                addLabel: texts.addMessage,
                 initial: _messages,
                 onChanged: (texts) => setState(() => _messages = texts),
               ),
               TextListField(
-                label: 'Steps',
-                hint: 'The parts of the task, such as each exercise.',
-                itemName: 'step',
+                label: texts.steps,
+                hint: texts.stepsHint,
+                itemLabel: texts.stepNumber,
+                removeLabel: texts.removeStep,
+                addLabel: texts.addStep,
                 initial: _steps,
                 onChanged: (texts) => setState(() => _steps = texts),
               ),
               _Group(
                 children: [
-                  Text('Usual schedule', style: label),
-                  Text(
-                    'When it happens, unless a routine says otherwise.',
-                    style: theme.textTheme.muted,
-                  ),
+                  Text(texts.usualSchedule, style: label),
+                  Text(texts.usualScheduleHint, style: theme.textTheme.muted),
                 ],
               ),
             ],
@@ -301,20 +301,20 @@ class TaskFormState extends State<TaskForm> {
         ] else if (!_hasSchedule &&
             widget.inLibrary &&
             widget.initial?.usualSchedule != null) ...[
-          const Note('Routines that already use the schedule keep it.'),
+          Note(texts.routinesKeepSchedule),
           const SizedBox(height: 14),
         ],
         GrowingButton(
           label: _hasSchedule
-              ? 'Remove the usual schedule'
-              : 'Add a usual schedule',
+              ? texts.removeUsualSchedule
+              : texts.addUsualSchedule,
           icon: _hasSchedule ? LucideIcons.x : LucideIcons.plus,
           onPressed: () => setState(() => _hasSchedule = !_hasSchedule),
         ),
         if (widget.onDelete != null) ...[
           const SizedBox(height: 24),
           GrowingButton(
-            label: 'Delete task',
+            label: texts.deleteTask,
             icon: LucideIcons.trash2,
             color: theme.colorScheme.destructive,
             onPressed: widget.onDelete!,
@@ -324,9 +324,6 @@ class TaskFormState extends State<TaskForm> {
     );
   }
 }
-
-Widget? _notice(String? problem) =>
-    problem == null ? null : ProblemNotice(problem);
 
 List<String> _withoutEmpty(List<String> texts) => [
   for (final text in texts)

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../l10n/texts.dart';
 import 'confirm_dialog.dart';
 import 'growing_button.dart';
 import 'problem_notice.dart';
@@ -66,12 +67,13 @@ class EditFormState extends State<EditForm> {
   Future<bool> confirmLeave() async {
     if (widget.busy) return false;
     if (!widget.hasChanges) return true;
+    final texts = context.texts;
     return confirm(
       context,
-      title: 'Leave without saving?',
+      title: texts.leaveWithoutSaving,
       message: widget.lossMessage,
-      action: 'Leave',
-      cancel: 'Keep editing',
+      action: texts.leave,
+      cancel: texts.keepEditing,
     );
   }
 
@@ -183,13 +185,13 @@ class EditFormState extends State<EditForm> {
   Widget _actions(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final cancel = GrowingButton(
-        label: 'Cancel',
+        label: context.texts.cancel,
         large: true,
         fills: true,
         onPressed: _leave,
       );
       final save = GrowingButton(
-        label: 'Save',
+        label: context.texts.save,
         variant: ShadButtonVariant.primary,
         large: true,
         fills: true,

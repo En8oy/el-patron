@@ -2,25 +2,29 @@ import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../domain/schedule.dart';
+import '../l10n/texts.dart';
 import 'growing_button.dart';
 import 'number_field.dart';
 import 'time_field.dart';
 
 enum FrequencyType {
-  exactTimes('Exact times'),
-  every('Every'),
-  timesPerDay('Times a day'),
-  block('Time block');
-
-  const FrequencyType(this.label);
-
-  final String label;
+  exactTimes,
+  every,
+  timesPerDay,
+  block;
 
   static FrequencyType of(Frequency frequency) => switch (frequency) {
     ExactTimes() => exactTimes,
     Every() => every,
     TimesPerDay() => timesPerDay,
     Block() => block,
+  };
+
+  String labelIn(AppTexts t) => switch (this) {
+    exactTimes => t.frequencyExactTimes,
+    every => t.frequencyEvery,
+    timesPerDay => t.frequencyTimesADay,
+    block => t.frequencyBlock,
   };
 }
 
@@ -121,6 +125,7 @@ class _FrequencyPickerState extends State<FrequencyPicker> {
   Widget build(BuildContext context) {
     final value = widget.value;
     final window = value.windowOrNull;
+    final texts = context.texts;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -133,14 +138,14 @@ class _FrequencyPickerState extends State<FrequencyPicker> {
           ],
           Every(:final minutes) => [
             NumberField(
-              label: 'Minutes between alerts',
+              label: texts.minutesBetweenAlerts,
               value: minutes,
               onChanged: (n) => widget.onChanged(Every(n, window: window)),
             ),
           ],
           TimesPerDay(:final count) => [
             NumberField(
-              label: 'Alerts a day',
+              label: texts.alertsADay,
               value: count,
               onChanged: (n) =>
                   widget.onChanged(TimesPerDay(n, window: window)),
@@ -154,12 +159,12 @@ class _FrequencyPickerState extends State<FrequencyPicker> {
             runSpacing: 12,
             children: [
               TimeField(
-                label: 'From',
+                label: texts.windowStart,
                 value: window?.from ?? _from,
                 onChanged: (time) => _changeWindow(from: time),
               ),
               TimeField(
-                label: 'To',
+                label: texts.windowEnd,
                 value: window?.to ?? _to,
                 onChanged: (time) => _changeWindow(to: time),
               ),
@@ -170,7 +175,7 @@ class _FrequencyPickerState extends State<FrequencyPicker> {
   }
 
   Widget _typeSelect(BuildContext context) {
-    const label = 'How often';
+    final texts = context.texts;
     final theme = ShadTheme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -178,7 +183,7 @@ class _FrequencyPickerState extends State<FrequencyPicker> {
       spacing: 8,
       children: [
         Text(
-          label,
+          texts.howOften,
           style: theme.textTheme.small.copyWith(
             color: theme.colorScheme.foreground,
           ),
@@ -192,13 +197,19 @@ class _FrequencyPickerState extends State<FrequencyPicker> {
                   child: Semantics(
                     button: true,
                     selected: type == FrequencyType.of(widget.value),
-                    child: ShadOption(value: type, child: Text(type.label)),
+                    child: ShadOption(
+                      value: type,
+                      child: Text(type.labelIn(texts)),
+                    ),
                   ),
                 ),
           ],
           selectedOptionBuilder: (context, type) => Semantics(
             button: true,
-            child: Text(type.label, semanticsLabel: '$label: ${type.label}'),
+            child: Text(
+              type.labelIn(texts),
+              semanticsLabel: texts.howOftenChosen(type.labelIn(texts)),
+            ),
           ),
           onChanged: _changeType,
         ),
@@ -228,6 +239,7 @@ class _ExactTimesList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final texts = context.texts;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -240,7 +252,7 @@ class _ExactTimesList extends StatelessWidget {
             spacing: 8,
             children: [
               TimeField(
-                label: 'Time ${i + 1}',
+                label: texts.timeNumber(i + 1),
                 value: time,
                 onChanged: (next) =>
                     onChanged(ExactTimes([...times]..[i] = next)),
@@ -250,14 +262,14 @@ class _ExactTimesList extends StatelessWidget {
                   LucideIcons.x,
                   size: 20,
                   applyTextScaling: true,
-                  semanticLabel: 'Remove time ${i + 1}',
+                  semanticLabel: texts.removeTime(i + 1),
                 ),
                 onPressed: () => onChanged(ExactTimes([...times]..removeAt(i))),
               ),
             ],
           ),
         GrowingButton(
-          label: 'Add a time',
+          label: texts.addTime,
           icon: LucideIcons.plus,
           onPressed: () => onChanged(ExactTimes([...times, _nextTime])),
         ),

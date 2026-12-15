@@ -21,5 +21,350 @@
   "@sameAsSystem": {
     "description": "The app uses the language of the system"
   },
-  "languageNotSaved": "The language was not saved"
+  "languageNotSaved": "The language was not saved",
+  "listWithAnd": "{items} and {last}",
+  "@listWithAnd": {
+    "description": "The end of a list. The items before the last one are separated by commas already",
+    "placeholders": {
+      "items": {"type": "String"},
+      "last": {"type": "String"}
+    }
+  },
+  "listWithAndBeforeI": "{items} and {last}",
+  "@listWithAndBeforeI": {
+    "description": "Like listWithAnd, when the last item starts with the sound of the Spanish i",
+    "placeholders": {
+      "items": {"type": "String"},
+      "last": {"type": "String"}
+    }
+  },
+  "back": "Back",
+  "cancel": "Cancel",
+  "save": "Save",
+  "play": "Play",
+  "@play": {
+    "description": "The button that makes a routine the one to follow"
+  },
+  "name": "Name",
+  "leaveWithoutSaving": "Leave without saving?",
+  "leave": "Leave",
+  "keepEditing": "Keep editing",
+  "giveItAName": "Give it a name",
+  "nothingIsLost": "Nothing is lost. Try again.",
+  "@nothingIsLost": {
+    "description": "After a change that could not be saved"
+  },
+  "routineGone": "This routine no longer exists.",
+  "mondayShort": "Mo",
+  "tuesdayShort": "Tu",
+  "wednesdayShort": "We",
+  "thursdayShort": "Th",
+  "fridayShort": "Fr",
+  "saturdayShort": "Sa",
+  "sundayShort": "Su",
+  "chooseADay": "Choose a day",
+  "previousMonth": "Previous month",
+  "nextMonth": "Next month",
+  "noTimesYet": "no times yet",
+  "@noTimesYet": {
+    "description": "Part of a schedule, in a list"
+  },
+  "atTimes": "at {times}",
+  "@atTimes": {
+    "description": "Part of a schedule. One time or a list of them, such as 08:00 and 14:00",
+    "placeholders": {
+      "times": {"type": "String"}
+    }
+  },
+  "everyHours": "{count, plural, =1{every hour} other{every {count} hours}}",
+  "@everyHours": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "everyMinutes": "{count, plural, =1{every minute} other{every {count} minutes}}",
+  "@everyMinutes": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "timesADay": "{count, plural, =1{once a day} other{{count} times a day}}",
+  "@timesADay": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "hoursFromTo": "{from} to {to}",
+  "@hoursFromTo": {
+    "description": "Hours of the day, such as 08:00 and 16:00",
+    "placeholders": {
+      "from": {"type": "String"},
+      "to": {"type": "String"}
+    }
+  },
+  "everyDay": "every day",
+  "daysFromTo": "{first} to {last}",
+  "@daysFromTo": {
+    "description": "Short names of days, such as Mon and Fri",
+    "placeholders": {
+      "first": {"type": "String"},
+      "last": {"type": "String"}
+    }
+  },
+  "noUsualSchedule": "no usual schedule",
+  "@noUsualSchedule": {
+    "description": "Part of what a task is about, in a list"
+  },
+  "goalMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@goalMinutes": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "goalRepetitions": "{count, plural, =1{1 repetition} other{{count} repetitions}}",
+  "@goalRepetitions": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "routinePlays": "{routine} is playing",
+  "@routinePlays": {
+    "placeholders": {
+      "routine": {"type": "String"}
+    }
+  },
+  "routinePlaysUntil": "{routine} is playing until {day}",
+  "@routinePlaysUntil": {
+    "description": "The day is such as Friday, December 18",
+    "placeholders": {
+      "routine": {"type": "String"},
+      "day": {"type": "String"}
+    }
+  },
+  "thenNoRoutine": "Then no routine plays.",
+  "thenItKeepsPlaying": "Then it keeps playing.",
+  "thenRoutineReturns": "Then {routine} returns.",
+  "@thenRoutineReturns": {
+    "placeholders": {
+      "routine": {"type": "String"}
+    }
+  },
+  "untilYouChangeIt": "Until you change it.",
+  "@untilYouChangeIt": {
+    "description": "How long a routine plays"
+  },
+  "untilDay": "Until {day}. {afterwards}",
+  "@untilDay": {
+    "description": "How long a routine plays, and a sentence about what happens afterwards",
+    "placeholders": {
+      "day": {"type": "String"},
+      "afterwards": {"type": "String"}
+    }
+  },
+  "deletingPlaying": "{routine} is playing. Without it, no routine plays.",
+  "@deletingPlaying": {
+    "placeholders": {
+      "routine": {"type": "String"}
+    }
+  },
+  "deletingPlayingUntil": "{routine} is playing. Without it, no routine plays until the end of {day}. Then {next} returns.",
+  "@deletingPlayingUntil": {
+    "placeholders": {
+      "routine": {"type": "String"},
+      "day": {"type": "String"},
+      "next": {"type": "String"}
+    }
+  },
+  "playRoutine": "Play {routine}",
+  "@playRoutine": {
+    "placeholders": {
+      "routine": {"type": "String"}
+    }
+  },
+  "howLong": "How long?",
+  "untilIChangeIt": "Until I change it",
+  "untilIChangeItHint": "Pause it or play another one at any time.",
+  "untilADay": "Until a day I choose",
+  "untilADayHint": "After it, what played before returns.",
+  "lastDay": "Last day",
+  "chooseLastDay": "Choose the last day",
+  "dayIsOver": "That day is over. Choose another",
+  "alertPassed": "Passed",
+  "@alertPassed": {
+    "description": "Marks a task of the day whose alerts are over"
+  },
+  "alertNext": "Next",
+  "@alertNext": {
+    "description": "Marks the next task of the day"
+  },
+  "blockInUse": "{task} has tasks inside in {routines}. Its usual schedule must stay a time block until they are taken out.",
+  "@blockInUse": {
+    "description": "The routines are a list of names",
+    "placeholders": {
+      "task": {"type": "String"},
+      "routines": {"type": "String"}
+    }
+  },
+  "blockInsideBlock": "A time block cannot go inside another. Take it out of {block}.",
+  "@blockInsideBlock": {
+    "placeholders": {
+      "block": {"type": "String"}
+    }
+  },
+  "noLongerABlock": "{block} is not a time block any more. Make it one again, or take this task out of it.",
+  "@noLongerABlock": {
+    "placeholders": {
+      "block": {"type": "String"}
+    }
+  },
+  "mustBeABlock": "It has tasks inside, so it must be a time block. Take them out first to change that.",
+  "taskWithoutSchedule": "It has no schedule. Open it and set one.",
+  "willNotAlert": "It will not alert. {reason}",
+  "@willNotAlert": {
+    "description": "The reason is one or more whole sentences",
+    "placeholders": {
+      "reason": {"type": "String"}
+    }
+  },
+  "chooseDays": "Choose at least one day",
+  "addTimes": "Add at least one time",
+  "setBothTimes": "Set both the start and the end time",
+  "endBeforeStart": "The end must be later than the start, on the same day",
+  "alertsTooClose": "Alerts must be at least 5 minutes apart. Spread them out or set fewer",
+  "days": "Days",
+  "reminderMinutes": "Reminder, minutes before",
+  "reminderHint": "Leave it empty for no reminder",
+  "sameHoursAsBlock": "Same hours as the block, {from} to {to}",
+  "@sameHoursAsBlock": {
+    "placeholders": {
+      "from": {"type": "String"},
+      "to": {"type": "String"}
+    }
+  },
+  "useBlockHours": "Use the block's hours",
+  "sameDaysAsBlock": "Same days as the block: {days}",
+  "@sameDaysAsBlock": {
+    "description": "Short names of days, separated by commas",
+    "placeholders": {
+      "days": {"type": "String"}
+    }
+  },
+  "useBlockDays": "Use the block's days",
+  "alertsPerDay": "{count, plural, =1{1 alert a day} other{{count} alerts a day}}",
+  "@alertsPerDay": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "howOften": "How often",
+  "howOftenChosen": "How often: {frequency}",
+  "@howOftenChosen": {
+    "description": "What screen readers say. The frequency is one of the next four",
+    "placeholders": {
+      "frequency": {"type": "String"}
+    }
+  },
+  "frequencyExactTimes": "Exact times",
+  "frequencyEvery": "Every",
+  "@frequencyEvery": {
+    "description": "As in every 60 minutes"
+  },
+  "frequencyTimesADay": "Times a day",
+  "frequencyBlock": "Time block",
+  "minutesBetweenAlerts": "Minutes between alerts",
+  "alertsADay": "Alerts a day",
+  "windowStart": "From",
+  "@windowStart": {
+    "description": "The label of a time"
+  },
+  "windowEnd": "To",
+  "@windowEnd": {
+    "description": "The label of a time"
+  },
+  "timeNumber": "Time {number}",
+  "@timeNumber": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "removeTime": "Remove time {number}",
+  "@removeTime": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "addTime": "Add a time",
+  "hourOf": "{time}, hour",
+  "@hourOf": {
+    "description": "What screen readers say. The time is the label of a field, such as From",
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "minuteOf": "{time}, minute",
+  "@minuteOf": {
+    "description": "Like hourOf",
+    "placeholders": {
+      "time": {"type": "String"}
+    }
+  },
+  "taskChangesLost": "Your changes to this task will be lost.",
+  "giveTaskAName": "Give the task a name",
+  "setAmount": "Set a number greater than zero",
+  "taskType": "Type",
+  "typeStudy": "Study",
+  "typeExercise": "Exercise",
+  "typeOther": "Other",
+  "goal": "Goal",
+  "goalNone": "None",
+  "@goalNone": {
+    "description": "No goal"
+  },
+  "goalInMinutes": "Minutes",
+  "goalInRepetitions": "Repetitions",
+  "minutesEachTime": "Minutes each time",
+  "repetitionsEachTime": "Repetitions each time",
+  "whenYouFinish": "When you finish",
+  "requiredNote": "Write a note",
+  "requiredNoteHint": "You write what you did. No note, no finish.",
+  "optionalNote": "Note if you want",
+  "optionalNoteHint": "You can write a note, or finish without one.",
+  "confirmQuantity": "Confirm how much",
+  "confirmQuantityHint": "You say how much you did. You can add a note if you want.",
+  "bossMessages": "Messages from the boss",
+  "bossMessagesHint": "What he shouts when it is time.",
+  "messageNumber": "Message {number}",
+  "@messageNumber": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "removeMessage": "Remove message {number}",
+  "@removeMessage": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "addMessage": "Add a message",
+  "steps": "Steps",
+  "stepsHint": "The parts of the task, such as each exercise.",
+  "stepNumber": "Step {number}",
+  "@stepNumber": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "removeStep": "Remove step {number}",
+  "@removeStep": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "addStep": "Add a step",
+  "usualSchedule": "Usual schedule",
+  "usualScheduleHint": "When it happens, unless a routine says otherwise.",
+  "routinesKeepSchedule": "Routines that already use the schedule keep it.",
+  "removeUsualSchedule": "Remove the usual schedule",
+  "addUsualSchedule": "Add a usual schedule",
+  "deleteTask": "Delete task"
 }

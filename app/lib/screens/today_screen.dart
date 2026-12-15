@@ -14,7 +14,6 @@ import '../components/problem_notice.dart';
 import '../components/schedule_text.dart';
 import '../components/screen_band.dart';
 import '../components/task_row.dart' show GoalText;
-import '../components/weekday_picker.dart' show weekdayName;
 import '../data/routine_repository.dart';
 import '../data/settings_repository.dart';
 import '../data/task_repository.dart';
@@ -107,7 +106,7 @@ class TodayScreen extends StatelessWidget {
   Widget _nothingPlays(BuildContext context, DateTime now) => BandPage(
     title: context.texts.today,
     status: context.texts.noRoutinePlays,
-    subtitle: dayText(now, now: now),
+    subtitle: dayText(now, now: now, t: context.texts).capitalized,
     actions: [_settingsAction(context)],
     child: EmptyState(
       title: 'The boss is quiet',
@@ -143,10 +142,10 @@ class TodayScreen extends StatelessWidget {
     final plan = [
       if (day.isEmpty)
         Text(
-          '${routine.name} has no alerts on ${weekdayName(now.weekday)}s.',
+          '${routine.name} has no alerts on ${weekdayName(now.weekday, texts)}s.',
           style: text,
         ),
-      for (final task in day) _task(routine, task, next, now),
+      for (final task in day) _task(routine, task, next, now, texts),
     ];
     final silent = routine.entries.where((e) => !routine.canAlert(e)).length;
     final problem = silent == 0
@@ -169,8 +168,11 @@ class TodayScreen extends StatelessWidget {
         null => texts.nothingLeftToday,
         final first => texts.taskAtTime(first.entry.task.name, _clock(nextAt!)),
       },
-      status: playing.status(now),
-      subtitle: [?playing.afterwards, dayText(now, now: now)].join('\n'),
+      status: playing.status(now, texts),
+      subtitle: [
+        ?playing.afterwards(texts),
+        dayText(now, now: now, t: texts).capitalized,
+      ].join('\n'),
       actions: [
         (
           label: texts.switchRoutine,
@@ -192,7 +194,7 @@ class TodayScreen extends StatelessWidget {
                     spacing: 12,
                     children: [
                       Heading(routine.name, small: true),
-                      Text(playing.duration(now), style: text),
+                      Text(playing.duration(now, texts), style: text),
                       ?problem,
                       open,
                     ],
@@ -224,6 +226,7 @@ class TodayScreen extends StatelessWidget {
     DayTask task,
     List<DayTask> next,
     DateTime now,
+    AppTexts texts,
   ) {
     final entry = task.entry;
     final schedule = routine.scheduleOf(entry)!;
@@ -236,10 +239,11 @@ class TodayScreen extends StatelessWidget {
       return PlanBlock(
         key: ValueKey(entry.id),
         name: entry.task.name,
-        hours: schedule.frequency.text,
+        hours: schedule.frequency.textIn(texts),
         state: state,
         children: [
-          for (final inside in task.inside) _task(routine, inside, next, now),
+          for (final inside in task.inside)
+            _task(routine, inside, next, now, texts),
         ],
       );
     }
@@ -248,8 +252,8 @@ class TodayScreen extends StatelessWidget {
       time: _clock(task.alertToShow(now)),
       name: entry.task.name,
       detail: [
-        ?entry.task.goal?.text,
-        if (task.alerts.length > 1) schedule.frequency.text,
+        ?entry.task.goal?.textIn(texts),
+        if (task.alerts.length > 1) schedule.frequency.textIn(texts),
       ].join(', ').capitalized,
       state: state,
     );

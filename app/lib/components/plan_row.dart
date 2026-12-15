@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../l10n/texts.dart';
 import 'heading.dart';
 import 'tag.dart';
 
@@ -38,7 +39,7 @@ class PlanRow extends StatelessWidget {
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
-    final mark = _markOf(theme, state);
+    final mark = _markOf(context, state);
     return MergeSemantics(
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -125,7 +126,7 @@ class PlanBlock extends StatelessWidget {
                       hours,
                       style: theme.textTheme.small.copyWith(color: ink),
                     ),
-                    ?_markOf(theme, state),
+                    ?_markOf(context, state),
                   ],
                 ),
               ],
@@ -143,8 +144,11 @@ Color _inkOf(ShadThemeData theme, PlanState state) => state == PlanState.passed
     ? theme.colorScheme.mutedForeground
     : theme.colorScheme.foreground;
 
-Widget? _markOf(ShadThemeData theme, PlanState state) => switch (state) {
-  PlanState.passed => Text('Passed', style: theme.textTheme.muted),
-  PlanState.next => const Tag('Next', icon: LucideIcons.bellRing),
+Widget? _markOf(BuildContext context, PlanState state) => switch (state) {
+  PlanState.passed => Text(
+    context.texts.alertPassed,
+    style: ShadTheme.of(context).textTheme.muted,
+  ),
+  PlanState.next => Tag(context.texts.alertNext, icon: LucideIcons.bellRing),
   PlanState.later => null,
 };

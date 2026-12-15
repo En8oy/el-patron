@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../l10n/texts.dart';
 import 'choice_picker.dart';
 import 'confirm_dialog.dart';
 import 'day_picker.dart';
@@ -18,8 +19,8 @@ Future<PlayChoice?> askHowLong(
   required DateTime Function() now,
 }) => showAppDialog<PlayChoice>(
   context,
-  title: 'Play $name',
-  cancel: 'Cancel',
+  title: context.texts.playRoutine(name),
+  cancel: context.texts.cancel,
   builder: (_) => _PlayFields(now: now),
 );
 
@@ -35,7 +36,9 @@ class _PlayFields extends StatefulWidget {
 class _PlayFieldsState extends State<_PlayFields> {
   bool _ends = false;
   DateTime? _lastDay;
-  String? _problem;
+
+  /// Gives what to fix in the language of the app.
+  String Function(AppTexts t)? _problem;
 
   void _submit() {
     if (!_ends) {
@@ -45,67 +48,62 @@ class _PlayFieldsState extends State<_PlayFields> {
     final now = widget.now();
     final lastDay = _lastDay;
     if (lastDay == null) {
-      setState(() => _problem = 'Choose the last day');
+      setState(() => _problem = (t) => t.chooseLastDay);
     } else if (lastDay.isBefore(DateTime(now.year, now.month, now.day))) {
-      setState(() => _problem = 'That day is over. Choose another');
+      setState(() => _problem = (t) => t.dayIsOver);
     } else {
       Navigator.pop(context, (until: lastDay));
     }
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    spacing: 16,
-    children: [
-      ChoicePicker(
-        label: 'How long?',
-        choices: const [
-          Choice(
-            false,
-            'Until I change it',
-            hint: 'Pause it or play another one at any time.',
-          ),
-          Choice(
-            true,
-            'Until a day I choose',
-            hint: 'After it, what played before returns.',
-          ),
-        ],
-        value: _ends,
-        onChanged: (ends) => setState(() {
-          _ends = ends;
-          _problem = null;
-        }),
-      ),
-      if (_ends)
-        DayPicker(
-          label: 'Last day',
-          value: _lastDay,
-          today: widget.now(),
-          onChanged: (day) => setState(() {
-            _lastDay = day;
+  Widget build(BuildContext context) {
+    final texts = context.texts;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 16,
+      children: [
+        ChoicePicker(
+          label: texts.howLong,
+          choices: [
+            Choice(false, texts.untilIChangeIt, hint: texts.untilIChangeItHint),
+            Choice(true, texts.untilADay, hint: texts.untilADayHint),
+          ],
+          value: _ends,
+          onChanged: (ends) => setState(() {
+            _ends = ends;
             _problem = null;
           }),
         ),
-      if (_problem case final problem?) ProblemNotice(problem),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          GrowingButton(
-            label: 'Cancel',
-            onPressed: () => Navigator.pop(context),
+        if (_ends)
+          DayPicker(
+            label: texts.lastDay,
+            value: _lastDay,
+            today: widget.now(),
+            onChanged: (day) => setState(() {
+              _lastDay = day;
+              _problem = null;
+            }),
           ),
-          GrowingButton(
-            label: 'Play',
-            icon: LucideIcons.play,
-            variant: ShadButtonVariant.primary,
-            onPressed: _submit,
-          ),
-        ],
-      ),
-    ],
-  );
+        if (_problem case final problem?) ProblemNotice(problem(texts)),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            GrowingButton(
+              label: texts.cancel,
+              onPressed: () => Navigator.pop(context),
+            ),
+            GrowingButton(
+              label: texts.play,
+              icon: LucideIcons.play,
+              variant: ShadButtonVariant.primary,
+              onPressed: _submit,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }

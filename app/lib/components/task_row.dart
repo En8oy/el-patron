@@ -2,13 +2,12 @@ import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../domain/task.dart';
+import '../l10n/texts.dart';
 
 extension GoalText on Goal {
-  String get text => switch (this) {
-    Minutes(value: 1) => '1 minute',
-    Minutes(:final value) => '$value minutes',
-    Repetitions(value: 1) => '1 repetition',
-    Repetitions(:final value) => '$value repetitions',
+  String textIn(AppTexts t) => switch (this) {
+    Minutes(:final value) => t.goalMinutes(value),
+    Repetitions(:final value) => t.goalRepetitions(value),
   };
 }
 

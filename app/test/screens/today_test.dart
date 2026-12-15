@@ -107,6 +107,7 @@ void main() {
     List<Routine>? saved,
     Size size = phone,
     double textScale = 1,
+    Locale locale = const Locale('en'),
     RoutineRepository Function()? repository,
   }) => testWidgets(name, (tester) async {
     setView(tester, size: size, textScale: textScale);
@@ -124,6 +125,7 @@ void main() {
     now = opened;
     await tester.pumpWidget(
       testApp(
+        locale: locale,
         home: TodayScreen(
           tasks: tasks,
           routines: repository?.call() ?? routines,
@@ -191,6 +193,17 @@ void main() {
     expect(inRow('Gym', 'Passed'), findsOneWidget);
     expect(find.text('Start'), findsNothing);
   });
+
+  for (final playing in ['week', null]) {
+    testToday(
+      'in Spanish the day has a capital, as it stands alone: $playing plays',
+      playing: playing,
+      locale: const Locale('es'),
+      (tester) async {
+        expect(find.textContaining('Martes, 15 de diciembre'), findsOneWidget);
+      },
+    );
+  }
 
   testToday('a screen reader hears all about a task at once', (tester) async {
     final semantics = tester.ensureSemantics();

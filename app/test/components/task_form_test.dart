@@ -277,7 +277,7 @@ void main() {
       await tester.ensureVisible(find.text('Name'));
       await save(tester);
       expect(saved, isEmpty);
-      expectInView(find.text(ScheduleProblem.noDays.message));
+      expectInView(find.text(ScheduleProblem.noDays.messageIn(textsIn('en'))));
     });
   });
 

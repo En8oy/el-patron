@@ -4,6 +4,7 @@ import 'package:el_patron/theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 /// Plays the parent that owns the value: keeps the last one reported.
@@ -67,6 +68,14 @@ ShadApp testApp({required Widget home, Locale locale = const Locale('en')}) =>
       localizationsDelegates: const [AppTexts.delegate],
       home: home,
     );
+
+/// The texts in [language], for tests without widgets. It also loads the names
+/// of the days and months, as the app does.
+AppTexts textsIn(String language) {
+  final locale = Locale(language);
+  GlobalMaterialLocalizations.delegate.load(locale);
+  return lookupAppTexts(locale);
+}
 
 /// Pumps a component in a scrolling page with the app theme.
 Future<HostState<T>> pumpHost<T>(

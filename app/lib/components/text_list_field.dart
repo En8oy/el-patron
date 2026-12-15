@@ -10,7 +10,9 @@ class TextListField extends StatefulWidget {
     super.key,
     required this.label,
     required this.hint,
-    required this.itemName,
+    required this.itemLabel,
+    required this.removeLabel,
+    required this.addLabel,
     required this.initial,
     required this.onChanged,
   });
@@ -18,8 +20,14 @@ class TextListField extends StatefulWidget {
   final String label;
   final String hint;
 
-  /// What one text is called, such as "message".
-  final String itemName;
+  /// What screen readers call the text with this number, such as "Message 1".
+  final String Function(int number) itemLabel;
+
+  /// What they call the button that removes it.
+  final String Function(int number) removeLabel;
+
+  /// The button that adds a text.
+  final String addLabel;
 
   final List<String> initial;
 
@@ -61,8 +69,6 @@ class _TextListFieldState extends State<TextListField> {
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
-    final name = widget.itemName;
-    final title = '${name[0].toUpperCase()}${name.substring(1)}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -82,7 +88,7 @@ class _TextListFieldState extends State<TextListField> {
             children: [
               Expanded(
                 child: GrowingInput(
-                  name: '$title ${i + 1}',
+                  name: widget.itemLabel(i + 1),
                   controller: item.text,
                   focusNode: item.focus,
                   onChanged: (_) => _report(),
@@ -93,14 +99,14 @@ class _TextListFieldState extends State<TextListField> {
                   LucideIcons.x,
                   size: 20,
                   applyTextScaling: true,
-                  semanticLabel: 'Remove $name ${i + 1}',
+                  semanticLabel: widget.removeLabel(i + 1),
                 ),
                 onPressed: () => _remove(item),
               ),
             ],
           ),
         GrowingButton(
-          label: 'Add a $name',
+          label: widget.addLabel,
           icon: LucideIcons.plus,
           onPressed: _add,
         ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../l10n/texts.dart';
 import '../theme.dart';
 import 'growing_button.dart';
 
@@ -92,7 +93,7 @@ class ScreenBand extends StatelessWidget {
             children: [
               if (onBack != null)
                 GrowingButton(
-                  label: 'Back',
+                  label: context.texts.back,
                   icon: LucideIcons.arrowLeft,
                   color: ink,
                   onPressed: onBack!,

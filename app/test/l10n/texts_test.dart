@@ -5,6 +5,8 @@ import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/l10n/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../components/harness.dart';
+
 Map<String, Object?> _arb(String language) =>
     jsonDecode(File('lib/l10n/app_$language.arb').readAsStringSync())
         as Map<String, Object?>;
@@ -85,4 +87,23 @@ void main() {
       unorderedEquals(AppLanguage.values.map((language) => language.code)),
     );
   });
+
+  for (final (items, text, spanish) in const [
+    (['Agua'], 'Agua', 'Agua'),
+    (['Agua', 'Hielo'], 'Agua and Hielo', 'Agua y Hielo'),
+    (['Trabajo', 'Inglés'], 'Trabajo and Inglés', 'Trabajo e Inglés'),
+    (['Inglés', 'Trabajo'], 'Inglés and Trabajo', 'Inglés y Trabajo'),
+    (['A', 'B', 'Íntimo'], 'A, B and Íntimo', 'A, B e Íntimo'),
+    (['Agua', 'hilo'], 'Agua and hilo', 'Agua e hilo'),
+    (['Yoga', 'Hípica'], 'Yoga and Hípica', 'Yoga e Hípica'),
+    (['Agua', 'Hiato'], 'Agua and Hiato', 'Agua y Hiato'),
+    (['Agua', 'hioides'], 'Agua and hioides', 'Agua y hioides'),
+    (['Agua', 'Historia'], 'Agua and Historia', 'Agua e Historia'),
+    (['Agua', 'Yoga'], 'Agua and Yoga', 'Agua y Yoga'),
+  ]) {
+    test('a list reads "$text", and in Spanish "$spanish"', () {
+      expect(listed(items, textsIn('en')), text);
+      expect(listed(items, textsIn('es')), spanish);
+    });
+  }
 }

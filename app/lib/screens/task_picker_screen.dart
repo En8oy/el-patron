@@ -11,6 +11,7 @@ import '../components/task_row.dart';
 import '../data/task_repository.dart';
 import '../domain/task.dart';
 import '../domain/task_bank.dart';
+import '../l10n/texts.dart';
 import 'bank_screen.dart';
 import 'task_screen.dart';
 
@@ -92,7 +93,7 @@ class _TaskPickerScreenState extends State<TaskPickerScreen> {
           TaskRow(
             key: ValueKey(task.id),
             name: task.name,
-            detail: taskDetail(task),
+            detail: taskDetail(task, context.texts),
             icon: LucideIcons.plus,
             onPressed: () => Navigator.pop(context, task),
           ),

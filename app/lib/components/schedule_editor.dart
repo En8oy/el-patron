@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../domain/schedule.dart';
+import '../l10n/texts.dart';
 import 'frequency_picker.dart';
 import 'growing_button.dart';
 import 'number_field.dart';
@@ -11,14 +12,12 @@ import 'weekday_picker.dart';
 
 /// What to tell the person about each problem, and how to fix it.
 extension ScheduleProblemMessage on ScheduleProblem {
-  String get message => switch (this) {
-    ScheduleProblem.noDays => 'Choose at least one day',
-    ScheduleProblem.noTimes => 'Add at least one time',
-    ScheduleProblem.noWindow => 'Set both the start and the end time',
-    ScheduleProblem.windowBackwards =>
-      'The end must be later than the start, on the same day',
-    ScheduleProblem.tooOften =>
-      'Alerts must be at least 5 minutes apart. Spread them out or set fewer',
+  String messageIn(AppTexts t) => switch (this) {
+    ScheduleProblem.noDays => t.chooseDays,
+    ScheduleProblem.noTimes => t.addTimes,
+    ScheduleProblem.noWindow => t.setBothTimes,
+    ScheduleProblem.windowBackwards => t.endBeforeStart,
+    ScheduleProblem.tooOften => t.alertsTooClose,
   };
 }
 
@@ -107,7 +106,7 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
     final problem = validate(resolved).firstOrNull;
     final summary = problem == null
         ? _Preview(timesFor(resolved.frequency))
-        : ProblemNotice(problem.message);
+        : ProblemNotice(problem.messageIn(context.texts));
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -135,6 +134,7 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
 
   Widget _fields(BuildContext context, Schedule schedule, Schedule resolved) {
     final theme = ShadTheme.of(context);
+    final texts = context.texts;
     final block = widget.block;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,13 +154,13 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
                 onChanged: _changeFrequency,
               ),
             ),
-            if (block != null) ?_blockHours(),
+            if (block != null) ?_blockHours(texts),
           ],
         ),
         _Section(
           children: [
             Text(
-              'Days',
+              texts.days,
               style: theme.textTheme.small.copyWith(
                 color: theme.colorScheme.foreground,
               ),
@@ -169,46 +169,46 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
               value: resolved.weekdays,
               onChanged: (days) => _change(weekdays: days),
             ),
-            if (block != null) _blockDays(block),
+            if (block != null) _blockDays(block, texts),
           ],
         ),
         _Section(
           children: [
             NumberField(
-              label: 'Reminder, minutes before',
+              label: texts.reminderMinutes,
               value: schedule.reminderMinutes,
               onChanged: _changeReminder,
               onCleared: () => _changeReminder(null),
             ),
-            const _Note('Leave it empty for no reminder'),
+            _Note(texts.reminderHint),
           ],
         ),
       ],
     );
   }
 
-  Widget? _blockHours() {
+  Widget? _blockHours(AppTexts texts) {
     final hours = _blockWindow;
     if (hours == null || _schedule.frequency is ExactTimes) return null;
     if (_schedule.frequency.windowOrNull == null) {
-      return _Note('Same hours as the block, ${hours.from} to ${hours.to}');
+      return _Note(texts.sameHoursAsBlock('${hours.from}', '${hours.to}'));
     }
     return GrowingButton(
-      label: "Use the block's hours",
+      label: texts.useBlockHours,
       onPressed: () => _change(frequency: _schedule.frequency.withWindow(null)),
     );
   }
 
-  Widget _blockDays(Schedule block) {
+  Widget _blockDays(Schedule block, AppTexts texts) {
     if (_schedule.weekdays.isEmpty) {
       final days = [
         for (var day = 1; day <= 7; day++)
-          if (block.weekdays.contains(day)) dayNames[day - 1],
+          if (block.weekdays.contains(day)) shortWeekdayName(day, texts),
       ];
-      return _Note('Same days as the block: ${days.join(', ')}');
+      return _Note(texts.sameDaysAsBlock(days.join(', ')));
     }
     return GrowingButton(
-      label: "Use the block's days",
+      label: texts.useBlockDays,
       onPressed: () => _change(weekdays: const {}),
     );
   }
@@ -247,7 +247,6 @@ class _Preview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final colors = theme.colorScheme;
-    final alerts = times.length == 1 ? 'alert' : 'alerts';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: colors.card, borderRadius: theme.radius),
@@ -257,7 +256,7 @@ class _Preview extends StatelessWidget {
         spacing: 5,
         children: [
           Text(
-            '${times.length} $alerts a day',
+            context.texts.alertsPerDay(times.length),
             style: theme.textTheme.h4.copyWith(color: colors.cardForeground),
           ),
           Text(

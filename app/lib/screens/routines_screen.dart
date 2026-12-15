@@ -20,6 +20,7 @@ import '../domain/activation.dart';
 import '../domain/id.dart';
 import '../domain/playing.dart';
 import '../domain/routine.dart';
+import '../l10n/texts.dart';
 import 'play_actions.dart';
 import 'routine_screen.dart';
 
@@ -104,7 +105,8 @@ class RoutinesScreenState extends State<RoutinesScreen>
           context,
           title: 'Delete ${routine.name}?',
           message: [
-            if (plays) deletingPlayingText(routine, next, now: now),
+            if (plays)
+              deletingPlayingText(routine, next, now: now, t: context.texts),
             'The plan will be gone. Its tasks stay in your library.',
           ].join('\n\n'),
           action: 'Delete',
@@ -159,7 +161,7 @@ class RoutinesScreenState extends State<RoutinesScreen>
                   key: ValueKey(routine.id),
                   routine: routine,
                   playing: routine.id == playing?.routine.id
-                      ? playing!.duration(now)
+                      ? playing!.duration(now, context.texts)
                       : null,
                   onPlay: () => play(routine),
                   onPause: pause,

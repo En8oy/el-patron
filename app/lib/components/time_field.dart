@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../domain/schedule.dart';
+import '../l10n/texts.dart';
 
 /// A labelled time of day in 24-hour form.
 ///
@@ -72,7 +73,7 @@ class _TimeFieldState extends State<TimeField> {
           children: [
             _TimePart(
               key: ValueKey(('hour', _generation)),
-              label: '${widget.label}, hour',
+              label: context.texts.hourOf(widget.label),
               isHour: true,
               held: () => _held?.hour,
               onTyped: (hour) {
@@ -88,7 +89,7 @@ class _TimeFieldState extends State<TimeField> {
             ),
             _TimePart(
               key: ValueKey(('minute', _generation)),
-              label: '${widget.label}, minute',
+              label: context.texts.minuteOf(widget.label),
               isHour: false,
               held: () => _held?.minute,
               onTyped: (minute) {

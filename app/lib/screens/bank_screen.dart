@@ -10,6 +10,7 @@ import '../components/task_row.dart';
 import '../data/task_repository.dart';
 import '../domain/task.dart';
 import '../domain/task_bank.dart';
+import '../l10n/texts.dart';
 import 'task_screen.dart';
 
 extension on BankSubject {
@@ -75,7 +76,7 @@ class BankList extends StatelessWidget {
             for (final task in tasks)
               TaskRow(
                 name: task.name,
-                detail: taskDetail(task),
+                detail: taskDetail(task, context.texts),
                 icon: LucideIcons.plus,
                 onPressed: () => onPicked(task),
               ),

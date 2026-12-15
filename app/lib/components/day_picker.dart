@@ -3,7 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../l10n/texts.dart';
 import 'playing_text.dart';
+import 'weekday_picker.dart';
 
 const _daySize = 44.0;
 const _padding = 4.0;
@@ -45,13 +47,16 @@ class _DayPickerState extends State<DayPicker> {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final ink = theme.colorScheme.foreground;
+    final texts = context.texts;
     final today = DateTime(
       widget.today.year,
       widget.today.month,
       widget.today.day,
     );
     final value = widget.value;
-    final shown = value == null ? 'Choose a day' : dayText(value, now: today);
+    final shown = value == null
+        ? texts.chooseADay
+        : dayText(value, now: today, t: texts).capitalized;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -77,12 +82,13 @@ class _DayPickerState extends State<DayPicker> {
               selectableDayPredicate: (day) => !day.isBefore(today),
               showOutsideDays: false,
               // Its own header has small buttons without a name.
-              header: _header(theme, canGoBack: _month.isAfter(today)),
+              header: _header(theme, texts, canGoBack: _month.isAfter(today)),
               initialMonth: _month,
               hideNavigation: true,
               calendarHeaderHeight: 0,
               calendarHeaderPadding: EdgeInsets.zero,
               formatMonthYear: (_) => '',
+              formatWeekday: (day) => weekdayLetters(day.weekday, texts),
               dayButtonSize: _daySize,
               // The default one cannot be seen in dark mode.
               todayButtonVariant: ShadButtonVariant.outline,
@@ -128,19 +134,23 @@ class _DayPickerState extends State<DayPicker> {
     return Offset(size.width / 2, math.max(0, (size.height - height) / 2));
   }
 
-  Widget _header(ShadThemeData theme, {required bool canGoBack}) => SizedBox(
+  Widget _header(
+    ShadThemeData theme,
+    AppTexts texts, {
+    required bool canGoBack,
+  }) => SizedBox(
     width: 7 * _daySize,
     child: Row(
       children: [
         _turnButton(
           LucideIcons.chevronLeft,
-          'Previous month',
+          texts.previousMonth,
           enabled: canGoBack,
           onPressed: () => _turn(-1),
         ),
         Expanded(
           child: Text(
-            '${monthName(_month)} ${_month.year}',
+            DateFormat.yMMMM(texts.localeName).format(_month).capitalized,
             style: theme.textTheme.small.copyWith(
               color: theme.colorScheme.popoverForeground,
             ),
@@ -148,7 +158,7 @@ class _DayPickerState extends State<DayPicker> {
         ),
         _turnButton(
           LucideIcons.chevronRight,
-          'Next month',
+          texts.nextMonth,
           onPressed: () => _turn(1),
         ),
       ],

@@ -21,6 +21,7 @@ import '../domain/id.dart';
 import '../domain/routine.dart';
 import '../domain/schedule.dart';
 import '../domain/task.dart';
+import '../l10n/texts.dart';
 
 /// What the editor shows for a task without any schedule. It has to be filled
 /// in before saving.
@@ -115,7 +116,8 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
       });
 
   Future<void> _save(_Stored stored, Routine routine, RoutineEntry draft) {
-    if (!routine.canAlert(draft) || routine.fitProblemOf(draft) != null) {
+    if (!routine.canAlert(draft) ||
+        routine.fitProblemOf(draft, context.texts) != null) {
       _form.currentState!.showFirstProblem();
       return Future.value();
     }
@@ -155,6 +157,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
   }
 
   Future<_Scope?> _askScope(Routine routine, RoutineEntry draft) async {
+    final texts = context.texts;
     final name = draft.task.name;
     final String? onlyHere;
     if (validate(draft.baseSchedule!).isNotEmpty) {
@@ -170,8 +173,8 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
       );
       onlyHere = needing.isEmpty
           ? null
-          : '${blockInUseText(name, needing)} This one can only apply in this '
-                'routine.';
+          : '${blockInUseText(name, needing, texts)} This one can only apply '
+                'in this routine.';
     } else {
       onlyHere = null;
     }
@@ -306,7 +309,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
         if (stored.entry == null) draft,
       ],
     );
-    final problem = routine.fitProblemOf(draft);
+    final problem = routine.fitProblemOf(draft, context.texts);
     final block = routine.blockOf(draft);
 
     return SafeArea(
@@ -455,7 +458,8 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
                 other.id,
                 [
                   other.task.name,
-                  if (other.isBlock) other.baseSchedule!.frequency.text,
+                  if (other.isBlock)
+                    other.baseSchedule!.frequency.textIn(context.texts),
                 ].join(', '),
               ),
           ],
