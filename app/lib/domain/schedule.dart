@@ -3,8 +3,8 @@ import 'package:collection/collection.dart';
 /// A time of day on the device's clock, without a date or zone.
 class ClockTime implements Comparable<ClockTime> {
   const ClockTime(this.hour, this.minute)
-      : assert(hour >= 0 && hour < 24),
-        assert(minute >= 0 && minute < 60);
+    : assert(hour >= 0 && hour < 24),
+      assert(minute >= 0 && minute < 60);
 
   factory ClockTime.fromMinutes(int minutes) =>
       ClockTime(minutes ~/ 60, minutes % 60);
@@ -58,7 +58,8 @@ class ExactTimes extends Frequency {
 
   @override
   bool operator ==(Object other) =>
-      other is ExactTimes && const ListEquality<ClockTime>().equals(other.times, times);
+      other is ExactTimes &&
+      const ListEquality<ClockTime>().equals(other.times, times);
 
   @override
   int get hashCode => const ListEquality<ClockTime>().hash(times);
@@ -130,9 +131,14 @@ class Schedule {
     return Schedule(
       weekdays: weekdays.isEmpty ? block.weekdays : weekdays,
       frequency: switch (frequency) {
-        Every(:final minutes, window: null) => Every(minutes, window: blockWindow),
-        TimesPerDay(:final count, window: null) =>
-          TimesPerDay(count, window: blockWindow),
+        Every(:final minutes, window: null) => Every(
+          minutes,
+          window: blockWindow,
+        ),
+        TimesPerDay(:final count, window: null) => TimesPerDay(
+          count,
+          window: blockWindow,
+        ),
         _ => frequency,
       },
       reminderMinutes: reminderMinutes,
@@ -148,10 +154,10 @@ class Schedule {
 
   @override
   int get hashCode => Object.hash(
-        const SetEquality<int>().hash(weekdays),
-        frequency,
-        reminderMinutes,
-      );
+    const SetEquality<int>().hash(weekdays),
+    frequency,
+    reminderMinutes,
+  );
 }
 
 enum ScheduleProblem { noDays, noTimes, noWindow, windowBackwards, tooOften }
@@ -224,7 +230,9 @@ List<ClockTime> timesFor(Frequency frequency) {
       final span = w.to.minutes - w.from.minutes;
       return [
         for (var i = 0; i < count; i++)
-          ClockTime.fromMinutes(w.from.minutes + (i * span / (count - 1)).round()),
+          ClockTime.fromMinutes(
+            w.from.minutes + (i * span / (count - 1)).round(),
+          ),
       ];
     case Block(:final window):
       return [window.from];
