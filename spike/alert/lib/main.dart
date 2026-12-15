@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -8,9 +9,15 @@ import 'alert_screen.dart';
 import 'alert_supervisor.dart';
 import 'missing_permissions.dart';
 import 'platform_api.dart';
+import 'src/rust/api/usage.dart';
+import 'src/rust/frb_generated.dart';
 
-void main(List<String> args) {
+Future<void> main(List<String> args) async {
   final alert = AlertArgs.parse(args);
+  // The alert must never depend on Rust, so only the panel loads it.
+  if (alert == null && (Platform.isLinux || Platform.isWindows)) {
+    await RustLib.init();
+  }
   _run(
     alert == null
         ? ControlPanel(fireOnOpen: args.contains('--fire'))
@@ -84,6 +91,8 @@ class _ControlPanelState extends State<ControlPanel> {
   String _status = 'No alert yet';
   bool _busy = false;
   List<String>? _missing;
+  ForegroundApp? _foreground;
+  Timer? _foregroundTimer;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -92,9 +101,20 @@ class _ControlPanelState extends State<ControlPanel> {
     // Permissions change in system settings, so check again on return.
     _lifecycle = AppLifecycleListener(onResume: _checkPermissions);
     _checkPermissions();
+    if (RustLib.instance.initialized) {
+      _foregroundTimer = Timer.periodic(
+        const Duration(seconds: 2),
+        (_) => _checkForeground(),
+      );
+    }
     if (widget.fireOnOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _test());
     }
+  }
+
+  Future<void> _checkForeground() async {
+    final app = await foregroundApp();
+    if (mounted) setState(() => _foreground = app);
   }
 
   Future<void> _checkPermissions() async {
@@ -105,6 +125,7 @@ class _ControlPanelState extends State<ControlPanel> {
 
   @override
   void dispose() {
+    _foregroundTimer?.cancel();
     _lifecycle.dispose();
     _message.dispose();
     _seconds.dispose();
@@ -182,6 +203,8 @@ class _ControlPanelState extends State<ControlPanel> {
           ),
           const SizedBox(height: 24),
           Text(_status),
+          if (_foregroundTimer != null)
+            Text('App in use: ${_foreground?.name ?? 'none'}'),
           if (_missing case final missing?) ...[
             const SizedBox(height: 24),
             MissingPermissions(

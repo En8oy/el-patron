@@ -13,6 +13,7 @@ Every case is `pass`, `fail` or `not tested`. Cases are listed in the
 | Hyprland | 0.57.2 |
 | gtk-layer-shell | 0.10.1 |
 | Rust | 1.100.1 |
+| flutter_rust_bridge | 2.13.0 |
 
 ## Results
 
@@ -43,5 +44,13 @@ Every case is `pass`, `fail` or `not tested`. Cases are listed in the
 | Do Not Disturb | not tested |
 | Overlay permission denied | not tested |
 
-Sound is not confirmed. HyperOS kills the app's process when it is swiped away
+The alert rings and vibrates (user). HyperOS kills the app's process when it is swiped away
 from recents (`SwipeUpClean`), and autostart was still off during these tests.
+
+### Rust on PC
+
+| Case | Result |
+|---|---|
+| Foreground app on Hyprland | pass: the panel and `hyprctl` both report `google-chrome` |
+| Foreground app on Windows | not tested: the code compiles, but has not run |
+| Android builds without Rust | pass |
