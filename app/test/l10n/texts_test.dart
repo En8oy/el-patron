@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:el_patron/domain/language.dart';
+import 'package:el_patron/l10n/texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, Object?> _arb(String language) =>
@@ -13,6 +15,46 @@ Map<String, String> _messages(Map<String, Object?> arb) => {
     if (!key.startsWith('@')) key: value! as String,
 };
 
+/// The names of the placeholders in [message], also those inside the cases of a
+/// plural or select. The text of a case is in braces too, but is no
+/// placeholder.
+Set<String> _placeholders(String message) {
+  final names = <String>{};
+  var at = 0;
+
+  /// Reads up to one of the [ends], and goes past it.
+  String readTo(String ends) {
+    final start = at;
+    while (!ends.contains(message[at])) {
+      at++;
+    }
+    return message.substring(start, at++).trim();
+  }
+
+  /// Reads up to the brace that closes this text, or the end of the message.
+  void readText() {
+    while (at < message.length) {
+      final char = message[at++];
+      if (char == '}') return;
+      if (char != '{') continue;
+      names.add(readTo(',}'));
+      if (message[at - 1] == '}') continue;
+      if (!{'plural', 'select', 'selectordinal'}.contains(readTo(',}'))) {
+        // A date or a number: what follows is its format.
+        if (message[at - 1] == ',') readTo('}');
+        continue;
+      }
+      // Each case is a word and its text in braces.
+      while (readTo('{}').isNotEmpty) {
+        readText();
+      }
+    }
+  }
+
+  readText();
+  return names;
+}
+
 void main() {
   final english = _arb('en');
   final messages = {
@@ -24,19 +66,23 @@ void main() {
   });
 
   test('each text uses the same placeholders in both languages', () {
-    for (final key in messages['en']!.keys) {
+    for (final MapEntry(:key, value: text) in messages['en']!.entries) {
       final about = english['@$key'] as Map<String, Object?>?;
-      final placeholders = about?['placeholders'] as Map<String, Object?>?;
-      for (final MapEntry(key: language, value: texts) in messages.entries) {
-        for (final name in placeholders?.keys ?? const <String>[]) {
-          // "{name}", or "{name, plural, ...}".
-          expect(
-            texts[key],
-            contains(RegExp('\\{\\s*$name\\s*[,}]')),
-            reason: '$key in $language',
-          );
-        }
-      }
+      final declared = about?['placeholders'] as Map<String, Object?>?;
+      final used = _placeholders(text);
+      expect(used, {...?declared?.keys}, reason: '$key and what describes it');
+      expect(
+        _placeholders(messages['es']![key]!),
+        used,
+        reason: '$key in Spanish and in English',
+      );
     }
+  });
+
+  test('every language of the app has its texts, and no other does', () {
+    expect(
+      AppTexts.supportedLocales.map((locale) => '$locale'),
+      unorderedEquals(AppLanguage.values.map((language) => language.code)),
+    );
   });
 }

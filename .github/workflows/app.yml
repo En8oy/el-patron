@@ -53,6 +53,10 @@ jobs:
         run: |
           dart run build_runner build
           flutter gen-l10n
+          dart run drift_dev schema dump lib/data/database.dart drift_schemas/
+          dart run drift_dev schema generate drift_schemas/ test/data/schemas/
+          # Makes the difference include new files.
+          git add --intent-to-add .
           git diff --exit-code
 
       - run: flutter analyze

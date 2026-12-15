@@ -56,7 +56,7 @@ void main() {
   });
   tearDown(() => db.close());
 
-  void testApp(
+  void testWholeApp(
     String name,
     Future<void> Function(WidgetTester tester) body, {
     bool withWeek = true,
@@ -111,7 +111,7 @@ void main() {
     }
   }
 
-  testApp(
+  testWholeApp(
     'create a task from the bank, add it to a routine, play it, see it today',
     withWeek: false,
     (tester) async {
@@ -145,7 +145,7 @@ void main() {
   );
 
   for (final size in [phone, desktop]) {
-    testApp('moves between the sections at ${size.width} px', size: size, (
+    testWholeApp('moves between the sections at ${size.width} px', size: size, (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -161,7 +161,7 @@ void main() {
     });
   }
 
-  testApp('the bar is at the bottom on phones and at the side when wide', (
+  testWholeApp('the bar is at the bottom on phones and at the side when wide', (
     tester,
   ) async {
     Rect bar() => tester.getRect(item('Today'));
@@ -180,7 +180,7 @@ void main() {
     expect(find.byType(LibraryScreen), findsOneWidget);
   });
 
-  testApp(
+  testWholeApp(
     'switching keeps the place in each section',
     library: [
       for (var i = 10; i < 40; i++)
@@ -203,7 +203,7 @@ void main() {
     },
   );
 
-  testApp('leaving an open form asks about its changes', size: desktop, (
+  testWholeApp('leaving an open form asks about its changes', size: desktop, (
     tester,
   ) async {
     await goTo(tester, 'Library');
@@ -275,7 +275,9 @@ void main() {
       return closed;
     }
 
-    testApp('goes to Today first, and then closes the app', (tester) async {
+    testWholeApp('goes to Today first, and then closes the app', (
+      tester,
+    ) async {
       await goTo(tester, 'Library');
       await goTo(tester, 'Routines');
       await tapText(tester, 'Work week');
@@ -287,20 +289,22 @@ void main() {
       expect(await closes(tester), isTrue);
     });
 
-    testApp('closes a form beside the library before that', size: desktop, (
-      tester,
-    ) async {
-      await goTo(tester, 'Library');
-      await tapText(tester, 'Gym');
-      await type(tester, 'Name', 'Swimming');
-      await back(tester);
-      expect(find.text(leaveQuestion), findsOneWidget);
-      await tapText(tester, 'Leave');
-      expect(find.byType(TaskForm), findsNothing);
-      expect(find.byType(LibraryScreen), findsOneWidget);
-      await back(tester);
-      expect(find.byType(TodayScreen), findsOneWidget);
-    });
+    testWholeApp(
+      'closes a form beside the library before that',
+      size: desktop,
+      (tester) async {
+        await goTo(tester, 'Library');
+        await tapText(tester, 'Gym');
+        await type(tester, 'Name', 'Swimming');
+        await back(tester);
+        expect(find.text(leaveQuestion), findsOneWidget);
+        await tapText(tester, 'Leave');
+        expect(find.byType(TaskForm), findsNothing);
+        expect(find.byType(LibraryScreen), findsOneWidget);
+        await back(tester);
+        expect(find.byType(TodayScreen), findsOneWidget);
+      },
+    );
   });
 
   testWidgets('says so when the database cannot be opened', (tester) async {
@@ -334,7 +338,7 @@ void main() {
     (desktop, 1.0),
   ]) {
     final longName = 'Extraordinarily${'long' * 12} name';
-    testApp(
+    testWholeApp(
       'every section is reachable at ${size.width} px and $textScale text',
       library: [gym.copyWith(name: longName)],
       size: size,

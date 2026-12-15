@@ -114,7 +114,7 @@ void main() {
     expect(version.data.values.single, 2);
   });
 
-  test('a file of version 1 ends up with the tables of a new one', () async {
+  test('a database of version 1 gets the tables of version 2', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final db = AppDatabase(await verifier.startAt(1));
     addTearDown(db.close);
