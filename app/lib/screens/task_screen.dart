@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/confirm_dialog.dart';
+import '../components/edit_form.dart';
 import '../components/screen_band.dart';
+import '../components/single_write.dart';
 import '../components/task_form.dart';
 import '../data/task_repository.dart';
 import '../domain/task.dart';
@@ -39,7 +41,7 @@ class TaskScreen extends StatelessWidget {
         inLibrary: inLibrary,
         header: ScreenBand(
           title: inLibrary ? task!.name : 'New task',
-          maxWidth: taskFormWidth(MediaQuery.widthOf(context)),
+          maxWidth: editFormWidth(MediaQuery.widthOf(context)),
         ),
       ),
     ),
@@ -71,86 +73,54 @@ class TaskEditor extends StatefulWidget {
   State<TaskEditor> createState() => TaskEditorState();
 }
 
-class TaskEditorState extends State<TaskEditor> {
+class TaskEditorState extends State<TaskEditor> with SingleWrite {
   final _form = GlobalKey<TaskFormState>();
 
-  bool _busy = false;
-
-  /// Whether a save or a deletion is under way. The editor closes by itself
-  /// when it ends well, and must stay open until then.
-  bool get isBusy => _busy;
-
-  /// See [TaskFormState.confirmLeave].
+  /// See [EditFormState.confirmLeave].
   Future<bool> confirmLeave() async =>
       await _form.currentState?.confirmLeave() ?? true;
-
-  Future<void> _run(String failure, Future<void> Function() action) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await action();
-    } on Exception {
-      if (!mounted) return;
-      ShadToaster.of(context).show(
-        ShadToast.destructive(
-          // Away from the Save button.
-          alignment: Alignment.topCenter,
-          title: Text(failure),
-          description: const Text('Nothing is lost. Try again.'),
-        ),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
 
   void _close([Task? saved]) {
     if (!mounted) return;
     final onClose = widget.onClose;
-    if (onClose != null) return onClose();
-    // Only this page, whatever is on top of it.
-    final page = ModalRoute.of(context)!;
-    if (page.isCurrent) {
-      Navigator.pop(context, saved);
-    } else if (page.isActive) {
-      Navigator.removeRoute(context, page, saved);
-    }
+    onClose == null ? closePage(saved) : onClose();
   }
 
-  Future<void> _save(Task task) => _run('The task was not saved', () async {
+  Future<void> _save(Task task) => write('The task was not saved', () async {
     await widget.tasks.save(task);
     _close(task);
   });
 
-  Future<void> _delete(Task task) => _run('The task was not deleted', () async {
-    final routines = await widget.tasks.routinesUsing(task.id);
-    if (!mounted) return;
-    final confirmed = await confirm(
-      context,
-      title: 'Delete ${task.name}?',
-      message: switch (routines) {
-        0 => 'It will be gone from your library.',
-        1 =>
-          '${task.name} is used in 1 routine. It will be taken out of it '
-              'too.',
-        _ =>
-          '${task.name} is used in $routines routines. It will be taken '
-              'out of them too.',
-      },
-      action: 'Delete',
-      cancel: 'Keep it',
-    );
-    if (!confirmed) return;
-    await widget.tasks.delete(task.id);
-    _close();
-  });
+  Future<void> _delete(Task task) =>
+      write('The task was not deleted', () async {
+        final routines = await widget.tasks.routinesUsing(task.id);
+        if (!mounted) return;
+        final confirmed = await confirm(
+          context,
+          title: 'Delete ${task.name}?',
+          message: switch (routines) {
+            0 => 'It will be gone from your library.',
+            1 =>
+              '${task.name} is used in 1 routine. It will be taken out of it '
+                  'too.',
+            _ =>
+              '${task.name} is used in $routines routines. It will be taken '
+                  'out of them too.',
+          },
+          action: 'Delete',
+          cancel: 'Keep it',
+        );
+        if (!confirmed) return;
+        await widget.tasks.delete(task.id);
+        _close();
+      });
 
   @override
   Widget build(BuildContext context) => TaskForm(
     key: _form,
     initial: widget.task,
     header: widget.header,
-    busy: _busy,
+    busy: isBusy,
     onSave: _save,
     onCancel: widget.onClose,
     onDelete: widget.inLibrary ? () => _delete(widget.task!) : null,

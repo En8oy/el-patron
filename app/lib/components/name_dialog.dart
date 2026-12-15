@@ -1,0 +1,90 @@
+import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import 'confirm_dialog.dart';
+import 'growing_button.dart';
+import 'growing_input.dart';
+import 'problem_notice.dart';
+
+/// Asks for a name, which cannot be empty. Null means the person gave up.
+Future<String?> askName(
+  BuildContext context, {
+  required String title,
+  String initial = '',
+  required String action,
+}) => showAppDialog<String>(
+  context,
+  title: title,
+  cancel: 'Cancel',
+  builder: (_) => _NameFields(initial: initial, action: action),
+);
+
+class _NameFields extends StatefulWidget {
+  const _NameFields({required this.initial, required this.action});
+
+  final String initial;
+  final String action;
+
+  @override
+  State<_NameFields> createState() => _NameFieldsState();
+}
+
+class _NameFieldsState extends State<_NameFields> {
+  late final _name = TextEditingController(text: widget.initial);
+  bool _showProblem = false;
+
+  String get _trimmed => _name.text.trim();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() => _trimmed.isEmpty
+      ? setState(() => _showProblem = true)
+      : Navigator.pop(context, _trimmed);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            'Name',
+            style: theme.textTheme.small.copyWith(
+              color: theme.colorScheme.foreground,
+            ),
+          ),
+        ),
+        GrowingInput(
+          name: 'Name',
+          controller: _name,
+          onChanged: (_) => setState(() {}),
+        ),
+        if (_showProblem && _trimmed.isEmpty)
+          const ProblemNotice('Give it a name'),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            GrowingButton(
+              label: 'Cancel',
+              onPressed: () => Navigator.pop(context),
+            ),
+            GrowingButton(
+              label: widget.action,
+              variant: ShadButtonVariant.primary,
+              onPressed: _submit,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,1049 @@
+import 'dart:async';
+
+import 'package:drift/native.dart';
+import 'package:el_patron/app.dart';
+import 'package:el_patron/components/problem_notice.dart';
+import 'package:el_patron/components/schedule_editor.dart';
+import 'package:el_patron/components/task_form.dart';
+import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/routine_repository.dart';
+import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/task.dart';
+import 'package:el_patron/screens/entry_screen.dart';
+import 'package:el_patron/screens/routine_screen.dart';
+import 'package:el_patron/screens/routines_screen.dart';
+import 'package:el_patron/screens/task_picker_screen.dart';
+import 'package:el_patron/theme.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import '../components/harness.dart';
+
+const phone = Size(390, 844);
+const desktop = Size(1200, 800);
+const workdays = {1, 2, 3, 4, 5};
+const workHours = Window(ClockTime(8, 0), ClockTime(16, 0));
+
+const atWork = Schedule(weekdays: workdays, frequency: Block(workHours));
+const hourly = Schedule(
+  weekdays: workdays,
+  frequency: Every(60, window: Window(ClockTime(9, 0), ClockTime(17, 0))),
+);
+const hourlyInBlock = Schedule(weekdays: {}, frequency: Every(60));
+const hourlyAtWork = Schedule(
+  weekdays: workdays,
+  frequency: Every(60, window: workHours),
+);
+const mornings = Schedule(
+  weekdays: {1, 3, 5},
+  frequency: ExactTimes([ClockTime(6, 30)]),
+);
+const evenings = Schedule(
+  weekdays: workdays,
+  frequency: ExactTimes([ClockTime(17, 30)]),
+);
+
+Task task(String id, String name, {Schedule? usual}) => Task(
+  id: id,
+  name: name,
+  type: TaskType.other,
+  closing: Closing.optionalNote,
+  usualSchedule: usual,
+);
+
+final work = task('work', 'Work', usual: atWork);
+final pushUps = task('push-ups', 'Press-ups', usual: hourly);
+final gym = task('gym', 'Gym', usual: mornings);
+final english = task('english', 'English');
+final library = [work, pushUps, gym, english];
+
+final workEntry = RoutineEntry(id: 'e-work', task: work);
+final pushUpsEntry = RoutineEntry(
+  id: 'e-push-ups',
+  task: pushUps,
+  blockEntryId: 'e-work',
+  ownSchedule: hourlyInBlock,
+);
+final gymEntry = RoutineEntry(id: 'e-gym', task: gym);
+final englishEntry = RoutineEntry(
+  id: 'e-english',
+  task: english,
+  ownSchedule: evenings,
+);
+final fullWeek = [englishEntry, workEntry, gymEntry, pushUpsEntry];
+
+const onlyHere = 'Only in this routine';
+const everywhere = 'Everywhere it is inherited';
+const backToUsual = 'Go back to the usual schedule';
+const borrow = "Use Work's days and hours";
+const remove = 'Take out of the routine';
+const leaveQuestion = 'Leave without saving?';
+
+/// Takes 60 ms to write, and then fails if [fails].
+class SlowRoutines extends RoutineRepository {
+  SlowRoutines(super.db, {this.fails = false});
+
+  final bool fails;
+  int saves = 0;
+
+  Future<void> _wait() async {
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (fails) throw Exception('disk full');
+  }
+
+  @override
+  Future<void> update(
+    String id,
+    FutureOr<Routine> Function(Routine latest) change,
+  ) async {
+    saves++;
+    await _wait();
+    await super.update(id, change);
+  }
+
+  @override
+  Future<void> removeEntry(String entryId) async {
+    await _wait();
+    await super.removeEntry(entryId);
+  }
+}
+
+void main() {
+  late AppDatabase db;
+  late TaskRepository tasks;
+  late RoutineRepository routines;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    tasks = TaskRepository(db);
+    routines = RoutineRepository(db);
+  });
+  tearDown(() => db.close());
+
+  /// Opens the routine 'Work week' with these [entries], or the list of
+  /// routines when [entries] is null.
+  void testRoutine(
+    String name,
+    Future<void> Function(WidgetTester tester) body, {
+    List<RoutineEntry>? entries = const [],
+    List<Task>? saved,
+    Size size = phone,
+    double textScale = 1,
+    RoutineRepository Function()? repository,
+  }) => testWidgets(name, (tester) async {
+    setView(tester, size: size, textScale: textScale);
+    await tester.runAsync(() async {
+      for (final task in saved ?? library) {
+        await tasks.save(task);
+      }
+      if (entries != null) {
+        await routines.save(
+          Routine(id: 'week', name: 'Work week', entries: entries),
+        );
+      }
+    });
+    final shown = repository?.call() ?? routines;
+    await tester.pumpWidget(
+      ShadApp(
+        theme: patronTheme(Brightness.light),
+        home: RoutinesScreen(tasks: tasks, routines: shown),
+      ),
+    );
+    await tester.pumpAndSettle();
+    if (entries != null) await tapOn(tester, find.text('Work week'));
+    await body(tester);
+    // Closing the streams of the database takes one more frame.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(Duration.zero);
+  });
+
+  // The database answers in real time, which a widget test does not have.
+  Future<List<Routine>> storedRoutines(WidgetTester tester) async =>
+      (await tester.runAsync(() => routines.watchAll().first))!;
+  Future<List<RoutineEntry>> stored(WidgetTester tester) async =>
+      (await tester.runAsync(() => routines.watch('week').first))!.entries;
+  Future<RoutineEntry> storedEntry(WidgetTester tester, String taskId) async =>
+      (await stored(tester)).singleWhere((e) => e.task.id == taskId);
+  Future<Task> storedTask(WidgetTester tester, String id) async =>
+      (await tester.runAsync(() => tasks.watchAll().first))!
+          .singleWhere((t) => t.id == id);
+
+  /// Changes the data behind the app's back.
+  Future<void> behind(
+    WidgetTester tester,
+    Future<void> Function() change,
+  ) async {
+    await tester.runAsync(change);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) =>
+      tapOn(tester, find.text(text));
+  Finder button(String text) => find.widgetWithText(ShadButton, text);
+  Finder choice(String text) => find.widgetWithText(ShadToggle, text);
+
+  Future<void> add(WidgetTester tester, String name) async {
+    await tapText(tester, 'Add a task');
+    await tapOn(tester, find.text(name).first);
+    expect(find.byType(EntryScreen), findsOneWidget);
+  }
+
+  group('adding a task', () {
+    testRoutine('opens its usual schedule filled in', (tester) async {
+      await add(tester, 'Gym');
+      final editor = tester.widget<ScheduleEditor>(find.byType(ScheduleEditor));
+      expect(editor.value, mornings);
+      expect(find.textContaining('The usual schedule'), findsOneWidget);
+      expect(await stored(tester), isEmpty);
+    });
+
+    testRoutine('saving it unchanged keeps it inherited', (tester) async {
+      await add(tester, 'Gym');
+      await tapText(tester, 'Save');
+      expect(find.text(onlyHere), findsNothing);
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      final entry = (await stored(tester)).single;
+      expect(entry.task, gym);
+      expect(entry.inherits, isTrue);
+      expect(find.text('Mon, Wed and Fri, at 06:30'), findsOneWidget);
+    });
+
+    testRoutine('cancelling adds nothing', (tester) async {
+      await add(tester, 'Gym');
+      await tapText(tester, 'Cancel');
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      expect(await stored(tester), isEmpty);
+    });
+
+    testRoutine('the same task can be added twice', entries: [gymEntry], (
+      tester,
+    ) async {
+      await add(tester, 'Gym');
+      await tapText(tester, 'Save');
+      expect([for (final e in await stored(tester)) e.task], [gym, gym]);
+    });
+
+    testRoutine('without a usual schedule, one is needed first', (
+      tester,
+    ) async {
+      await add(tester, 'English');
+      await tapText(tester, 'Save');
+      expect(find.byType(EntryScreen), findsOneWidget);
+      expect(find.text(onlyHere), findsNothing);
+      expect(find.byType(ProblemNotice), findsOneWidget);
+      expect(await stored(tester), isEmpty);
+
+      await tapText(tester, 'Mo');
+      await tapText(tester, 'Add a time');
+      await tapText(tester, 'Save');
+      await tapText(tester, onlyHere);
+      expect(
+        (await stored(tester)).single.ownSchedule,
+        const Schedule(weekdays: {1}, frequency: ExactTimes([ClockTime(9, 0)])),
+      );
+      expect((await storedTask(tester, 'english')).usualSchedule, isNull);
+    });
+
+    testRoutine('a task can be created without leaving the routine', (
+      tester,
+    ) async {
+      await tapText(tester, 'Add a task');
+      await tapText(tester, 'New task');
+      await type(tester, 'Name', 'Guitar');
+      await tapText(tester, 'Add a usual schedule');
+      await tapText(tester, 'Save');
+      expect(find.byType(TaskForm), findsNothing);
+      expect(find.text('Guitar in Work week'), findsOneWidget);
+      expect(await stored(tester), isEmpty);
+
+      await tapText(tester, 'Save');
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      expect((await stored(tester)).single.task.name, 'Guitar');
+    });
+
+    testRoutine('the library comes first, then the bank', (tester) async {
+      await tapText(tester, 'Add a task');
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      expect(top('Your library'), lessThan(top('Gym')));
+      expect(top('Gym'), lessThan(top('Task bank')));
+      expect(top('Task bank'), lessThan(top('Leg day')));
+
+      await tapText(tester, 'Leg day');
+      await type(tester, 'Name', 'My leg day');
+      await tapText(tester, 'Save');
+      expect(find.text('My leg day in Work week'), findsOneWidget);
+      await tapText(tester, 'Save');
+      expect((await stored(tester)).single.task.name, 'My leg day');
+    }, saved: [gym]);
+
+    testRoutine('leaving the form of a bank task goes back to the choice', (
+      tester,
+    ) async {
+      await tapText(tester, 'Add a task');
+      expect(find.textContaining('library is empty'), findsOneWidget);
+      await tapText(tester, 'Leg day');
+      await tapText(tester, 'Cancel');
+      expect(find.byType(TaskPickerScreen), findsOneWidget);
+      expect(await tester.runAsync(() => tasks.watchAll().first), isEmpty);
+    }, saved: []);
+  });
+
+  group('changing an inherited schedule', () {
+    testRoutine('$onlyHere stores an own schedule', entries: [gymEntry], (
+      tester,
+    ) async {
+      await tapText(tester, 'Gym');
+      await tapText(tester, 'Tu');
+      await tapText(tester, 'Save');
+      await tapText(tester, onlyHere);
+      final entry = (await stored(tester)).single;
+      expect(entry.ownSchedule!.weekdays, {1, 2, 3, 5});
+      expect(entry.task.usualSchedule, mornings);
+    });
+
+    testRoutine('$everywhere changes the usual one', entries: [gymEntry], (
+      tester,
+    ) async {
+      await behind(
+        tester,
+        () => routines.save(
+          Routine(
+            id: 'other',
+            name: 'Vacation',
+            entries: [RoutineEntry(id: 'o-gym', task: gym)],
+          ),
+        ),
+      );
+      await tapText(tester, 'Gym');
+      await tapText(tester, 'Tu');
+      await tapText(tester, 'Save');
+      await tapText(tester, everywhere);
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      for (final routine in await storedRoutines(tester)) {
+        expect(routine.entries.single.inherits, isTrue);
+        expect(routine.entries.single.baseSchedule!.weekdays, {1, 2, 3, 5});
+      }
+    });
+
+    testRoutine('can be thought over', entries: [gymEntry], (tester) async {
+      await tapText(tester, 'Gym');
+      await tapText(tester, 'Tu');
+      await tapText(tester, 'Save');
+      await tapText(tester, 'Keep editing');
+      expect(find.byType(EntryScreen), findsOneWidget);
+      expect(await stored(tester), [gymEntry]);
+
+      // Back to how it was: there is nothing to ask.
+      await tapText(tester, 'Tu');
+      await tapText(tester, 'Save');
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      expect(await stored(tester), [gymEntry]);
+    });
+  });
+
+  testRoutine(
+    'an own schedule is updated without asking',
+    entries: [englishEntry],
+    (tester) async {
+      await tapText(tester, 'English');
+      expect(find.textContaining('Only in this routine'), findsOneWidget);
+      expect(find.text(backToUsual), findsNothing);
+      await tapText(tester, 'Sa');
+      await tapText(tester, 'Save');
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      expect((await stored(tester)).single.ownSchedule!.weekdays, {
+        ...workdays,
+        6,
+      });
+    },
+  );
+
+  testRoutine(
+    'an entry with its own schedule can go back to the usual one',
+    entries: [RoutineEntry(id: 'e-gym', task: gym, ownSchedule: evenings)],
+    (tester) async {
+      await tapText(tester, 'Gym');
+      await tapText(tester, backToUsual);
+      expect(find.textContaining('The usual schedule'), findsOneWidget);
+      await tapText(tester, 'Save');
+      expect(await stored(tester), [gymEntry]);
+    },
+  );
+
+  group('blocks', () {
+    testRoutine('push-ups can be placed inside Work', entries: [workEntry], (
+      tester,
+    ) async {
+      await add(tester, 'Press-ups');
+      await tapOn(tester, choice('Work, 08:00 to 16:00'));
+      await tapText(tester, borrow);
+      expect(find.text(borrow), findsNothing);
+      expect(find.text('9 alerts a day'), findsOneWidget);
+
+      await tapText(tester, 'Save');
+      // A schedule that borrows cannot be the usual one.
+      expect(find.textContaining('days or hours from Work'), findsOneWidget);
+      expect(find.text(everywhere), findsNothing);
+      await tapText(tester, onlyHere);
+      final entry = await storedEntry(tester, 'push-ups');
+      expect(entry.blockEntryId, 'e-work');
+      expect(entry.ownSchedule, hourlyInBlock);
+      expect(
+        find.text('Mon to Fri, every hour, 08:00 to 16:00'),
+        findsOneWidget,
+      );
+    });
+
+    testRoutine(
+      'an entry placed inside with its own days and hours still inherits',
+      entries: [workEntry, gymEntry],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapOn(tester, choice('Work, 08:00 to 16:00'));
+        await tapText(tester, 'Save');
+        final entry = await storedEntry(tester, 'gym');
+        expect(entry.blockEntryId, 'e-work');
+        expect(entry.inherits, isTrue);
+      },
+    );
+
+    testRoutine(
+      'a changed schedule inside a block can apply everywhere when it stands '
+      'on its own',
+      entries: [
+        workEntry,
+        RoutineEntry(id: 'e-gym', task: gym, blockEntryId: 'e-work'),
+      ],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Tu');
+        await tapText(tester, 'Save');
+        await tapText(tester, everywhere);
+        final entry = await storedEntry(tester, 'gym');
+        expect(entry.inherits, isTrue);
+        expect(entry.blockEntryId, 'e-work');
+        expect(entry.baseSchedule!.weekdays, {1, 2, 3, 5});
+      },
+    );
+
+    testRoutine(
+      'only entries with a Block frequency can contain others',
+      entries: fullWeek,
+      (tester) async {
+        await tapText(tester, 'Gym');
+        expect(choice('Not in a block'), findsOneWidget);
+        expect(choice('Work, 08:00 to 16:00'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(ShadToggle),
+            matching: find.textContaining('English'),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testRoutine(
+      'without a block there is nothing to choose',
+      entries: [gymEntry, englishEntry],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        expect(choice('Not in a block'), findsNothing);
+      },
+    );
+
+    testRoutine(
+      'a block cannot be placed inside another',
+      entries: [
+        workEntry,
+        RoutineEntry(
+          id: 'e-home',
+          task: task('home', 'Home', usual: atWork),
+        ),
+      ],
+      saved: [
+        ...library,
+        task('home', 'Home', usual: atWork),
+      ],
+      (tester) async {
+        await tapText(tester, 'Home');
+        expect(choice('Not in a block'), findsNothing);
+        await chooseFrequency(tester, 'Every');
+        expect(choice('Work, 08:00 to 16:00'), findsOneWidget);
+
+        // Inside a block, becoming one is not offered.
+        await tapOn(tester, choice('Work, 08:00 to 16:00'));
+        await tapOn(tester, find.text('Every').first);
+        expect(find.text('Time block'), findsNothing);
+      },
+    );
+
+    testRoutine(
+      'moving out of a block keeps its days and hours',
+      entries: [workEntry, pushUpsEntry],
+      (tester) async {
+        await tapText(tester, 'Press-ups');
+        await tapOn(tester, choice('Not in a block'));
+        await tapText(tester, 'Save');
+        final entry = await storedEntry(tester, 'push-ups');
+        expect(entry.blockEntryId, isNull);
+        expect(entry.ownSchedule, hourlyAtWork);
+      },
+    );
+
+    testRoutine(
+      'a schedule too frequent for the block is not saved',
+      entries: [
+        workEntry,
+        RoutineEntry(
+          id: 'e-push-ups',
+          task: pushUps,
+          blockEntryId: 'e-work',
+          ownSchedule: const Schedule(weekdays: {}, frequency: TimesPerDay(3)),
+        ),
+      ],
+      (tester) async {
+        await tapText(tester, 'Press-ups');
+        await type(tester, 'Alerts a day', '200');
+        await tapText(tester, 'Save');
+        expect(find.byType(EntryScreen), findsOneWidget);
+        expect(find.textContaining('5 minutes apart'), findsOneWidget);
+        final entry = await storedEntry(tester, 'push-ups');
+        expect(entry.ownSchedule!.frequency, const TimesPerDay(3));
+      },
+    );
+
+    testRoutine('one with tasks inside stays a block', entries: fullWeek, (
+      tester,
+    ) async {
+      await tapText(tester, 'Work');
+      await chooseFrequency(tester, 'Every');
+      expect(find.textContaining('must be a time block'), findsOneWidget);
+      await tapText(tester, 'Save');
+      expect(find.text(onlyHere), findsNothing);
+      expect(find.byType(EntryScreen), findsOneWidget);
+      expect(await stored(tester), fullWeek);
+    });
+  });
+
+  group('removing', () {
+    testRoutine('an entry asks first', entries: [gymEntry, englishEntry], (
+      tester,
+    ) async {
+      await tapText(tester, 'Gym');
+      await tapText(tester, remove);
+      await tapText(tester, 'Keep it');
+      expect(await stored(tester), hasLength(2));
+
+      await tapText(tester, remove);
+      await tapText(tester, 'Take out');
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      expect(await stored(tester), [englishEntry]);
+      expect(await storedTask(tester, 'gym'), gym);
+    });
+
+    testRoutine(
+      'a block says what happens to the tasks inside',
+      entries: [workEntry, pushUpsEntry],
+      (tester) async {
+        await tapText(tester, 'Work');
+        await tapText(tester, remove);
+        expect(
+          find.textContaining(
+            'The tasks inside stay and keep their days and hours',
+          ),
+          findsOneWidget,
+        );
+        await tapText(tester, 'Take out');
+        final entry = (await stored(tester)).single;
+        expect(entry.ownSchedule, hourlyAtWork);
+        expect(entry.blockEntryId, isNull);
+      },
+    );
+  });
+
+  group('the routine', () {
+    testRoutine(
+      'groups entries under their block, the rest by time',
+      entries: [
+        ...fullWeek,
+        RoutineEntry(
+          id: 'e-gym-2',
+          task: gym,
+          blockEntryId: 'e-work',
+          ownSchedule: const Schedule(
+            weekdays: {2},
+            frequency: ExactTimes([ClockTime(7, 45)]),
+          ),
+        ),
+      ],
+      (tester) async {
+        final lines = [
+          for (final text in [
+            'Mon, Wed and Fri, at 06:30',
+            'Mon to Fri, 08:00 to 16:00',
+            'Tue, at 07:45',
+            'Mon to Fri, every hour, 08:00 to 16:00',
+            'Mon to Fri, at 17:30',
+          ])
+            tester.getTopLeft(find.text(text)).dy,
+        ];
+        expect(lines, [...lines]..sort());
+        expect(find.byType(ProblemNotice), findsNothing);
+      },
+    );
+
+    testRoutine(
+      'puts blocks and the rest side by side on a wide window',
+      entries: fullWeek,
+      size: desktop,
+      (tester) async {
+        expect(
+          tester.getTopLeft(find.text('Gym')).dx,
+          greaterThan(tester.getTopRight(find.text('Press-ups')).dx),
+        );
+        await tapText(tester, 'Work');
+        expect(find.byType(EntryScreen), findsOneWidget);
+      },
+    );
+
+    testRoutine(
+      'warns when the library takes a block away',
+      entries: fullWeek,
+      (tester) async {
+        await behind(tester, () => tasks.saveUsualSchedule('work', evenings));
+        expect(
+          find.textContaining('It will not alert. Work is not a time block'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('must be a time block'), findsOneWidget);
+
+        await tapText(tester, 'Press-ups');
+        await tapText(tester, 'Save');
+        expect(find.byType(EntryScreen), findsOneWidget);
+        await tapOn(tester, choice('Not in a block'));
+        expect(find.textContaining('Work is not a time block'), findsNothing);
+        await tapText(tester, backToUsual);
+        await tapText(tester, 'Save');
+        expect(find.byType(ProblemNotice), findsNothing);
+        expect(
+          await storedEntry(tester, 'push-ups'),
+          RoutineEntry(id: 'e-push-ups', task: pushUps),
+        );
+      },
+    );
+
+    testRoutine('warns when an entry loses its schedule', entries: [gymEntry], (
+      tester,
+    ) async {
+      await behind(
+        tester,
+        () => tasks.save(gym.copyWith(clearUsualSchedule: true)),
+      );
+      expect(
+        find.textContaining('It will not alert. It has no schedule'),
+        findsOneWidget,
+      );
+    });
+
+    testRoutine(
+      'warns when a block gets too short',
+      entries: [
+        workEntry,
+        RoutineEntry(
+          id: 'e-push-ups',
+          task: pushUps,
+          blockEntryId: 'e-work',
+          ownSchedule: const Schedule(weekdays: {}, frequency: TimesPerDay(9)),
+        ),
+      ],
+      (tester) async {
+        expect(find.byType(ProblemNotice), findsNothing);
+        await behind(
+          tester,
+          () => tasks.saveUsualSchedule(
+            'work',
+            const Schedule(
+              weekdays: workdays,
+              frequency: Block(Window(ClockTime(8, 0), ClockTime(8, 30))),
+            ),
+          ),
+        );
+        expect(
+          find.textContaining('It will not alert. Alerts must be'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testRoutine(
+      'warns when a task inside a block becomes one',
+      entries: [
+        workEntry,
+        RoutineEntry(id: 'e-gym', task: gym, blockEntryId: 'e-work'),
+      ],
+      (tester) async {
+        await behind(tester, () => tasks.saveUsualSchedule('gym', atWork));
+        expect(
+          find.textContaining('A time block cannot go inside another'),
+          findsOneWidget,
+        );
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Save');
+        expect(find.byType(EntryScreen), findsOneWidget);
+        await tapOn(tester, choice('Not in a block'));
+        await tapText(tester, 'Save');
+        expect(find.byType(ProblemNotice), findsNothing);
+        expect((await storedEntry(tester, 'gym')).blockEntryId, isNull);
+      },
+    );
+
+    testRoutine('can be renamed', entries: [gymEntry], (tester) async {
+      await tapText(tester, 'Rename');
+      expect(textIn(tester, 'Name'), 'Work week');
+      await type(tester, 'Name', '  ');
+      await tapOn(tester, button('Rename').last);
+      expect(find.byType(ProblemNotice), findsOneWidget);
+      await type(tester, 'Name', ' Better programmer ');
+      await tapOn(tester, button('Rename').last);
+      expect(find.text('Better programmer'), findsOneWidget);
+      final routine = (await storedRoutines(tester)).single;
+      expect(routine.name, 'Better programmer');
+      expect(routine.entries, [gymEntry]);
+    });
+
+    testRoutine('says when it is empty', (tester) async {
+      expect(find.text('Nothing planned yet'), findsOneWidget);
+    });
+
+    testRoutine('says when it was deleted', entries: [gymEntry], (
+      tester,
+    ) async {
+      await behind(tester, () => routines.delete('week'));
+      expect(find.textContaining('was deleted'), findsOneWidget);
+      await tapText(tester, 'Back');
+      expect(find.byType(RoutinesScreen), findsOneWidget);
+    });
+
+    testRoutine(
+      'says in an open entry when it was deleted',
+      entries: [gymEntry],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Tu');
+        await behind(tester, () => routines.delete('week'));
+        expect(find.textContaining('was deleted'), findsOneWidget);
+        await tapText(tester, 'Back');
+        expect(find.text(leaveQuestion), findsNothing);
+        expect(find.byType(RoutineScreen), findsOneWidget);
+      },
+    );
+
+    for (final adding in [false, true]) {
+      testRoutine(
+        'says when the task of an open entry was deleted, adding: $adding',
+        entries: [englishEntry, if (!adding) gymEntry],
+        (tester) async {
+          adding ? await add(tester, 'Gym') : await tapText(tester, 'Gym');
+          await behind(tester, () => tasks.delete('gym'));
+          expect(find.textContaining('is gone'), findsOneWidget);
+          await tapText(tester, 'Back');
+          expect(find.byType(RoutineScreen), findsOneWidget);
+          expect(await stored(tester), [englishEntry]);
+        },
+      );
+    }
+  });
+
+  testRoutine(
+    'saving keeps what changed since the entry was opened',
+    entries: [workEntry, pushUpsEntry, gymEntry],
+    (tester) async {
+      await tapText(tester, 'Gym');
+      await tapText(tester, 'Tu');
+      // One at a time: the open screens read again after each.
+      for (final change in [
+        () => routines.removeEntry('e-work'),
+        () => routines.update('week', (r) => r.copyWith(name: 'Renamed')),
+        () => tasks.save(gym.copyWith(name: 'Swimming')),
+      ]) {
+        await behind(tester, change);
+      }
+      await tapText(tester, 'Save');
+      await tapText(tester, everywhere);
+      final routine = (await storedRoutines(tester)).single;
+      expect(routine.name, 'Renamed');
+      expect(
+        [for (final e in routine.entries) e.task.name],
+        ['Press-ups', 'Swimming'],
+      );
+      expect(routine.entries.first.ownSchedule, hourlyAtWork);
+      expect(routine.entries.last.baseSchedule!.weekdays, {1, 2, 3, 5});
+    },
+  );
+
+  testRoutine(
+    'an open entry follows the usual schedule until it is changed',
+    entries: [gymEntry],
+    (tester) async {
+      await tapText(tester, 'Gym');
+      await behind(tester, () => tasks.saveUsualSchedule('gym', evenings));
+      final editor = tester.widget<ScheduleEditor>(find.byType(ScheduleEditor));
+      expect(editor.value, evenings);
+      await tapText(tester, 'Save');
+      expect((await stored(tester)).single.inherits, isTrue);
+    },
+  );
+
+  group('leaving an entry', () {
+    testRoutine('asks about unsaved changes', entries: [gymEntry], (
+      tester,
+    ) async {
+      await tapText(tester, 'Gym');
+      await tapText(tester, 'Tu');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text(leaveQuestion), findsOneWidget);
+      await tapText(tester, 'Keep editing');
+      await tapText(tester, 'Cancel');
+      await tapText(tester, 'Leave');
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      expect(await stored(tester), [gymEntry]);
+
+      await tapText(tester, 'Gym');
+      await tapText(tester, 'Cancel');
+      expect(find.byType(RoutineScreen), findsOneWidget);
+    });
+
+    late SlowRoutines slow;
+    testRoutine(
+      'waits for the save, which happens once',
+      entries: [englishEntry],
+      repository: () => slow = SlowRoutines(db),
+      (tester) async {
+        await tapText(tester, 'English');
+        await tapText(tester, 'Sa');
+        await tester.tap(find.text('Save'));
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.tap(find.text('Save'));
+        await tester.tap(find.text('Cancel'));
+        await tester.binding.handlePopRoute();
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(find.text(leaveQuestion), findsNothing);
+        expect(find.byType(EntryScreen), findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpAndSettle();
+        expect(slow.saves, 1);
+        expect(find.byType(RoutineScreen).hitTestable(), findsOneWidget);
+        expect((await stored(tester)).single.ownSchedule!.weekdays, {
+          ...workdays,
+          6,
+        });
+      },
+    );
+
+    testRoutine(
+      'never shows an entry as gone while it is taken out',
+      entries: [gymEntry],
+      repository: () => SlowRoutines(db),
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, remove);
+        await tester.tap(find.text('Take out'));
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(find.textContaining('is gone'), findsNothing);
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(RoutineScreen), findsOneWidget);
+        expect(await stored(tester), isEmpty);
+      },
+    );
+
+    testRoutine(
+      'a save that fails keeps the changes',
+      entries: [englishEntry],
+      repository: () => SlowRoutines(db, fails: true),
+      (tester) async {
+        await tapText(tester, 'English');
+        await tapText(tester, 'Sa');
+        await tapText(tester, 'Save');
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pumpAndSettle();
+        expect(find.text('The schedule was not saved'), findsOneWidget);
+        final editor = tester.widget<ScheduleEditor>(
+          find.byType(ScheduleEditor),
+        );
+        expect(editor.value!.weekdays, {...workdays, 6});
+        expect(await stored(tester), [englishEntry]);
+        await tester.pumpAndSettle(const Duration(seconds: 10));
+      },
+    );
+  });
+
+  group('the routines', () {
+    testRoutine('creating one asks for a name and opens it', entries: null, (
+      tester,
+    ) async {
+      await tapText(tester, 'Create a routine');
+      await tapText(tester, 'Create');
+      expect(find.byType(ProblemNotice), findsOneWidget);
+      expect(await storedRoutines(tester), isEmpty);
+      await type(tester, 'Name', 'Vacation');
+      await tapText(tester, 'Create');
+      expect(find.byType(RoutineScreen), findsOneWidget);
+      expect((await storedRoutines(tester)).single.name, 'Vacation');
+
+      await tapText(tester, 'Back');
+      expect(find.text('No tasks yet'), findsOneWidget);
+      await tapText(tester, 'New routine');
+      await tapText(tester, 'Cancel');
+      expect(await storedRoutines(tester), hasLength(1));
+    });
+
+    testRoutine(
+      'duplicating asks for a name and opens the copy',
+      entries: fullWeek,
+      (tester) async {
+        await tapText(tester, 'Back');
+        await tapOn(tester, find.bySemanticsLabel('Duplicate Work week'));
+        expect(textIn(tester, 'Name'), 'Work week copy');
+        await type(tester, 'Name', 'Vacation');
+        await tapText(tester, 'Duplicate');
+        expect(find.byType(RoutineScreen), findsOneWidget);
+        expect(find.text('Vacation'), findsOneWidget);
+        final [copy, original] = await storedRoutines(tester);
+        expect(original.entries, fullWeek);
+        expect(
+          [for (final e in copy.entries) e.task],
+          [for (final e in fullWeek) e.task],
+        );
+
+        await tapText(tester, 'Gym');
+        await tapText(tester, remove);
+        await tapText(tester, 'Take out');
+        expect(await stored(tester), fullWeek);
+      },
+    );
+
+    testRoutine('deleting always asks first', entries: [gymEntry], (
+      tester,
+    ) async {
+      await tapText(tester, 'Back');
+      expect(find.text('1 task'), findsOneWidget);
+      await tapOn(tester, find.bySemanticsLabel('Delete Work week'));
+      await tapText(tester, 'Keep it');
+      expect(await storedRoutines(tester), hasLength(1));
+      await tapOn(tester, find.bySemanticsLabel('Delete Work week'));
+      await tapText(tester, 'Delete');
+      expect(await storedRoutines(tester), isEmpty);
+      expect(find.text('Create a routine'), findsOneWidget);
+      expect(await storedTask(tester, 'gym'), gym);
+    });
+
+    testWidgets('says that they are loading', (tester) async {
+      setView(tester);
+      await tester.pumpWidget(
+        ShadApp(
+          theme: patronTheme(Brightness.light),
+          home: RoutinesScreen(tasks: tasks, routines: routines),
+        ),
+      );
+      expect(find.text('Opening your routines'), findsOneWidget);
+      expect(find.text('Create a routine'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.text('Create a routine'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
+  });
+
+  for (final size in [phone, desktop]) {
+    testWidgets('the library and the routines lead to each other at '
+        '${size.width} px', (tester) async {
+      setView(tester, size: size);
+      await tester.pumpWidget(ElPatronApp(database: db));
+      await tester.pumpAndSettle();
+      expect(find.text('Library'), findsOneWidget);
+      await tapText(tester, 'Routines');
+      expect(find.byType(RoutinesScreen), findsOneWidget);
+      await tapText(tester, 'Back');
+      expect(find.text('Library'), findsOneWidget);
+
+      await behind(tester, () => tasks.save(gym));
+      await tapText(tester, 'Gym');
+      await type(tester, 'Name', 'Swimming');
+      if (size == desktop) {
+        // An old copy left open could undo a change made from a routine.
+        await tapText(tester, 'Routines');
+        await tapText(tester, 'Leave');
+        expect(find.byType(RoutinesScreen), findsOneWidget);
+        await tapText(tester, 'Back');
+        expect(find.byType(TaskForm), findsNothing);
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(Duration.zero);
+    });
+  }
+
+  final longName = 'Extraordinarily${'long' * 12} name';
+  for (final (size, textScale) in [
+    (const Size(320, 568), 2.0),
+    (const Size(900, 412), 2.0),
+    (desktop, 1.0),
+  ]) {
+    testRoutine(
+      'everything is reachable at ${size.width} px and $textScale text',
+      saved: [
+        work.copyWith(name: longName),
+        pushUps.copyWith(name: '$longName 2'),
+        gym,
+        english,
+      ],
+      entries: [
+        ...fullWeek,
+        // Its block is gone, so it has no hours and shows a warning.
+        RoutineEntry(id: 'e-broken', task: english, ownSchedule: hourlyInBlock),
+      ],
+      size: size,
+      textScale: textScale,
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        expect(find.byType(ProblemNotice), findsOneWidget);
+        await expectReachableControls(tester);
+        await tapText(tester, '$longName 2');
+        await expectReachableControls(tester);
+        await tapOn(tester, choice('Not in a block'));
+        await tapOn(tester, choice('$longName, 08:00 to 16:00'));
+        await tapText(tester, 'Use $longName\'s days and hours');
+        await tapText(tester, remove);
+        await expectReachableControls(tester);
+        await tapText(tester, 'Keep it');
+        await tapText(tester, backToUsual);
+        await tapText(tester, 'Tu');
+        await tapText(tester, 'Save');
+        await expectReachableControls(tester);
+        await tapText(tester, everywhere);
+
+        await tapText(tester, 'Add a task');
+        await expectReachableControls(tester);
+        await tapText(tester, 'New task');
+        await tapText(tester, 'Cancel');
+        await tapText(tester, 'Back');
+        await tapText(tester, 'Rename');
+        await expectReachableControls(tester);
+        await tapText(tester, 'Cancel');
+        await tapText(tester, 'Back');
+        await expectReachableControls(tester);
+        await tapOn(tester, find.bySemanticsLabel('Delete Work week'));
+        await tapText(tester, 'Delete');
+        await expectReachableControls(tester);
+        semantics.dispose();
+      },
+    );
+  }
+}

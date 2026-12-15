@@ -69,7 +69,7 @@ class ScreenBand extends StatelessWidget {
                       style: theme.textTheme.h1.copyWith(color: ink),
                       // Already large: growing more would break its words.
                       textScaler: MediaQuery.textScalerOf(context)
-                          .clamp(maxScaleFactor: 1.5),
+                          .clamp(maxScaleFactor: 1.4),
                     ),
                   ),
                   if (actions.isNotEmpty)
@@ -102,6 +102,55 @@ class ScreenBand extends StatelessWidget {
 }
 
 typedef BandAction = ({String label, IconData icon, VoidCallback onPressed});
+
+/// The body of a page: the band, and the [child] scrolling with it.
+class BandPage extends StatelessWidget {
+  const BandPage({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const [],
+    this.onBack,
+    this.overhang = 0,
+    required this.child,
+  });
+
+  final String title;
+  final String? subtitle;
+  final List<BandAction> actions;
+  final VoidCallback? onBack;
+
+  /// How far the [child] reaches beyond the band's text on each side.
+  final double overhang;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ScreenBand(
+          title: title,
+          subtitle: subtitle,
+          actions: actions,
+          onBack: onBack,
+        ),
+        SafeArea(
+          top: false,
+          child: PageColumn(
+            maxWidth: maxContentWidth + 2 * overhang,
+            padding: EdgeInsets.symmetric(
+              horizontal: 24 - overhang,
+              vertical: 24,
+            ),
+            child: child,
+          ),
+        ),
+      ],
+    ),
+  );
+}
 
 /// Centers [child] and keeps it from growing wider than [maxWidth], not
 /// counting the [padding].

@@ -2,8 +2,11 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../components/empty_state.dart';
 import '../components/growing_button.dart';
+import '../components/heading.dart';
 import '../components/problem_notice.dart';
+import '../components/schedule_text.dart';
 import '../components/screen_band.dart';
 import '../components/task_row.dart';
 import '../data/routine_repository.dart';
@@ -11,6 +14,7 @@ import '../data/task_repository.dart';
 import '../domain/routine.dart';
 import '../domain/task.dart';
 import 'bank_screen.dart';
+import 'routines_screen.dart';
 import 'task_screen.dart';
 
 const _listWidth = 360.0;
@@ -68,6 +72,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  late final BandAction _toRoutines = (
+    label: 'Routines',
+    icon: LucideIcons.calendarDays,
+    onPressed: _openRoutines,
+  );
+
+  Future<void> _openRoutines() async {
+    final editor = _open?.editor.currentState;
+    if (editor != null) {
+      // A routine can change the task, and saving a form opened before that
+      // would undo it.
+      if (!await editor.confirmLeave() || !mounted) return;
+      setState(() => _open = null);
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            RoutinesScreen(tasks: widget.tasks, routines: widget.routines),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: ShadTheme.of(context).colorScheme.background,
@@ -108,18 +135,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
   );
 
   /// The band with a single thing under it.
-  Widget _page(Widget child) => SingleChildScrollView(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const ScreenBand(title: 'Library'),
-        SafeArea(
-          top: false,
-          child: PageColumn(padding: const EdgeInsets.all(24), child: child),
-        ),
-      ],
-    ),
-  );
+  Widget _page(Widget child) =>
+      BandPage(title: 'Library', actions: [_toRoutines], child: child);
 
   Widget _library(
     BuildContext context,
@@ -129,16 +146,33 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final wide = MediaQuery.widthOf(context) >= wideWindow;
     final open = _open;
     if (tasks.isEmpty && open == null) {
-      return _page(_EmptyLibrary(onCreate: _edit, onOpenBank: _openBank));
+      return _page(
+        EmptyState(
+          title: 'The boss has nothing to shout about',
+          message:
+              'Give him a task: something you want to do, like going to the '
+              'gym or studying English. Create your own, or take one from the '
+              'bank.',
+          action: 'Create a task',
+          onAction: () => _edit(null),
+          more: GrowingButton(
+            label: 'Open the task bank',
+            icon: LucideIcons.libraryBig,
+            large: true,
+            onPressed: _openBank,
+          ),
+        ),
+      );
     }
 
+    final bandAbove = wide && _hasRoomAbove(context);
     final list = ListView.builder(
       primary: false,
       key: const PageStorageKey('library'),
       padding: EdgeInsets.zero,
       itemCount: tasks.length + 2,
       itemBuilder: (context, i) {
-        if (i == 0) return wide ? const SizedBox(height: 14) : _band();
+        if (i == 0) return bandAbove ? const SizedBox(height: 14) : _band();
         if (i > tasks.length) {
           return const SafeArea(top: false, child: SizedBox(height: 14));
         }
@@ -146,7 +180,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         return Padding(
           padding: EdgeInsets.fromLTRB(
             24 - TaskRow.overhang,
-            i == 1 && !wide ? 14 : 0,
+            i == 1 && !bandAbove ? 14 : 0,
             24 - TaskRow.overhang,
             5,
           ),
@@ -168,8 +202,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
     actions: [
       (label: 'New task', icon: LucideIcons.plus, onPressed: () => _edit(null)),
       (label: 'Task bank', icon: LucideIcons.libraryBig, onPressed: _openBank),
+      _toRoutines,
     ],
   );
+
+  /// Whether the band can stay above the list. In a low window, or with large
+  /// text, it would leave too little of the list, so it scrolls with it.
+  bool _hasRoomAbove(BuildContext context) =>
+      MediaQuery.heightOf(context) >=
+      MediaQuery.textScalerOf(context).scale(480);
 
   /// The [list] with the open form beside it. When a window with an open form
   /// becomes narrow, the form takes all of it.
@@ -182,7 +223,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _band(),
+        if (_hasRoomAbove(context)) _band(),
         Expanded(
           child: SafeArea(
             top: false,
@@ -231,8 +272,7 @@ String _detail(Task task, List<Routine> routines) {
     1 => 'in 1 routine',
     _ => 'in $count routines',
   };
-  final detail = [?task.goal?.text, usage].join(', ');
-  return detail[0].toUpperCase() + detail.substring(1);
+  return [?task.goal?.text, usage].join(', ').capitalized;
 }
 
 class _PaneTitle extends StatelessWidget {
@@ -241,22 +281,11 @@ class _PaneTitle extends StatelessWidget {
   final String title;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
-    return PageColumn(
-      maxWidth: 640,
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-      child: Semantics(
-        header: true,
-        child: Text(
-          title,
-          style: theme.textTheme.h2.copyWith(
-            color: theme.colorScheme.foreground,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => PageColumn(
+    maxWidth: 640,
+    padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+    child: Heading(title),
+  );
 }
 
 class _NothingOpen extends StatelessWidget {
@@ -270,54 +299,4 @@ class _NothingOpen extends StatelessWidget {
       style: ShadTheme.of(context).textTheme.muted,
     ),
   );
-}
-
-class _EmptyLibrary extends StatelessWidget {
-  const _EmptyLibrary({required this.onCreate, required this.onOpenBank});
-
-  final ValueChanged<Task?> onCreate;
-  final VoidCallback onOpenBank;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'The boss has nothing to shout about',
-            style: theme.textTheme.h2,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'Give him a task: something you want to do, like going to the gym '
-          'or studying English. Create your own, or take one from the bank.',
-          style: theme.textTheme.p,
-        ),
-        const SizedBox(height: 24),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            GrowingButton(
-              label: 'Create a task',
-              icon: LucideIcons.plus,
-              variant: ShadButtonVariant.primary,
-              large: true,
-              onPressed: () => onCreate(null),
-            ),
-            GrowingButton(
-              label: 'Open the task bank',
-              icon: LucideIcons.libraryBig,
-              large: true,
-              onPressed: onOpenBank,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 }

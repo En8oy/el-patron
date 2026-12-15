@@ -1,0 +1,266 @@
+import 'package:collection/collection.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import '../components/column_wrap.dart';
+import '../components/empty_state.dart';
+import '../components/entry_problem.dart';
+import '../components/growing_button.dart';
+import '../components/name_dialog.dart';
+import '../components/problem_notice.dart';
+import '../components/schedule_text.dart';
+import '../components/screen_band.dart';
+import '../components/single_write.dart';
+import '../components/task_row.dart';
+import '../data/routine_repository.dart';
+import '../data/task_repository.dart';
+import '../domain/routine.dart';
+import '../domain/schedule.dart';
+import '../domain/task.dart';
+import 'entry_screen.dart';
+import 'task_picker_screen.dart';
+
+/// The week of one routine: its entries, grouped under their block.
+class RoutineScreen extends StatefulWidget {
+  const RoutineScreen({
+    super.key,
+    required this.tasks,
+    required this.routines,
+    required this.routineId,
+  });
+
+  final TaskRepository tasks;
+  final RoutineRepository routines;
+  final String routineId;
+
+  @override
+  State<RoutineScreen> createState() => _RoutineScreenState();
+}
+
+class _RoutineScreenState extends State<RoutineScreen> with SingleWrite {
+  late final _routine = widget.routines.watch(widget.routineId);
+
+  Future<void> _add() async {
+    final task = await Navigator.push(
+      context,
+      MaterialPageRoute<Task>(
+        builder: (_) => TaskPickerScreen(tasks: widget.tasks),
+      ),
+    );
+    if (task != null && mounted) _openEntry(EntryToOpen.adding(task.id));
+  }
+
+  void _openEntry(EntryToOpen entry) => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => EntryScreen(
+        tasks: widget.tasks,
+        routines: widget.routines,
+        routineId: widget.routineId,
+        entry: entry,
+      ),
+    ),
+  );
+
+  Future<void> _rename(String current) =>
+      write('The routine was not renamed', () async {
+        final name = await askName(
+          context,
+          title: 'Rename the routine',
+          initial: current,
+          action: 'Rename',
+        );
+        if (name == null) return;
+        await widget.routines.update(
+          widget.routineId,
+          (latest) => latest.copyWith(name: name),
+        );
+      });
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: ShadTheme.of(context).colorScheme.background,
+    body: StreamBuilder(
+      stream: _routine,
+      builder: (context, snapshot) {
+        final routine = snapshot.data;
+        if (snapshot.hasError) {
+          return _page(
+            const ProblemNotice(
+              'This routine could not be opened. Close the app and open it '
+              'again.',
+            ),
+          );
+        }
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return _message('Opening the routine');
+        }
+        if (routine == null) {
+          return _message('This routine was deleted.');
+        }
+        return _page(
+          routine.entries.isEmpty
+              ? EmptyState(
+                  title: 'Nothing planned yet',
+                  message:
+                      'Add the tasks of your week. A time block, such as Work '
+                      'from 08:00 to 16:00, can have other tasks inside.',
+                  action: 'Add a task',
+                  onAction: _add,
+                )
+              : _week(context, routine),
+          title: routine.name,
+          actions: [
+            (
+              label: 'Rename',
+              icon: LucideIcons.pencil,
+              onPressed: () => _rename(routine.name),
+            ),
+          ],
+          overhang: routine.entries.isEmpty ? 0 : TaskRow.overhang,
+        );
+      },
+    ),
+  );
+
+  Widget _page(
+    Widget child, {
+    String title = 'Routine',
+    List<BandAction> actions = const [],
+    double overhang = 0,
+  }) => BandPage(
+    title: title,
+    onBack: () => Navigator.pop(context),
+    actions: actions,
+    overhang: overhang,
+    child: child,
+  );
+
+  Widget _message(String text) =>
+      _page(Text(text, style: ShadTheme.of(context).textTheme.p));
+
+  Widget _week(BuildContext context, Routine routine) {
+    final top = _byTime(
+      routine,
+      routine.entries.where((e) => routine.blockOf(e) == null),
+    );
+    bool isCard(RoutineEntry entry) =>
+        entry.isBlock || routine.entriesIn(entry).isNotEmpty;
+    Widget item(RoutineEntry entry) => isCard(entry)
+        ? _blockCard(context, routine, entry)
+        : _row(routine, entry);
+    final single = top.whereNot(isCard);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 24,
+      children: [
+        if (MediaQuery.widthOf(context) >= wideWindow)
+          ColumnWrap(
+            children: [
+              for (final entry in top.where(isCard)) item(entry),
+              if (single.isNotEmpty)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 5,
+                  children: [for (final entry in single) item(entry)],
+                ),
+            ],
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [for (final entry in top) item(entry)],
+          ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: TaskRow.overhang),
+          child: GrowingButton(
+            label: 'Add a task',
+            icon: LucideIcons.plus,
+            large: true,
+            fills: true,
+            onPressed: _add,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _blockCard(BuildContext context, Routine routine, RoutineEntry block) {
+    final theme = ShadTheme.of(context);
+    final inside = _byTime(routine, routine.entriesIn(block));
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.card,
+        borderRadius: theme.radius,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _row(routine, block, isBlock: true),
+          for (final entry in inside) _row(routine, entry),
+          if (inside.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                TaskRow.overhang,
+                0,
+                TaskRow.overhang,
+                8,
+              ),
+              child: Text(
+                'Nothing inside yet. Open another task to place it here.',
+                style: theme.textTheme.muted,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// An entry, with what is wrong with it under its name.
+  Widget _row(Routine routine, RoutineEntry entry, {bool isBlock = false}) {
+    final warning = routine.warningFor(entry);
+    return Column(
+      key: ValueKey(entry.id),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TaskRow(
+          name: entry.task.name,
+          detail: routine.scheduleOf(entry)?.text ?? 'No schedule',
+          time: isBlock ? null : '${_startOf(routine, entry) ?? ''}',
+          isBlock: isBlock,
+          onPressed: () => _openEntry(EntryToOpen.existing(entry.id)),
+        ),
+        if (warning != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              TaskRow.overhang,
+              0,
+              TaskRow.overhang,
+              8,
+            ),
+            child: ProblemNotice(warning),
+          ),
+      ],
+    );
+  }
+}
+
+/// The first alert of a day with [entry], or null when it never alerts.
+ClockTime? _startOf(Routine routine, RoutineEntry entry) =>
+    routine.canAlert(entry)
+    ? timesFor(routine.scheduleOf(entry)!.frequency).first
+    : null;
+
+/// The [entries] by their first alert. Those that never alert go last.
+List<RoutineEntry> _byTime(Routine routine, Iterable<RoutineEntry> entries) {
+  int start(RoutineEntry entry) =>
+      _startOf(routine, entry)?.minutes ?? Duration.minutesPerDay;
+  final sorted = entries.toList();
+  // Not List.sort, which is not stable.
+  mergeSort(sorted, compare: (a, b) => start(a).compareTo(start(b)));
+  return sorted;
+}

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../domain/schedule.dart';
 import '../domain/task.dart';
 import 'database.dart';
 import 'routine_repository.dart';
@@ -53,6 +54,15 @@ class TaskRepository {
       ),
     );
   });
+
+  /// Changes when the task usually happens, and nothing else about it. Does
+  /// nothing when the task is gone.
+  Future<void> saveUsualSchedule(String taskId, Schedule schedule) =>
+      _db.transaction(() async {
+        final stored = await _rowOf(taskId);
+        if (stored == null || stored.deletedAt != null) return;
+        await save(stored.toDomain(null).copyWith(usualSchedule: schedule));
+      });
 
   /// How many routines have the task at least once.
   Future<int> routinesUsing(String taskId) async {

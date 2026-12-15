@@ -24,6 +24,12 @@ class RoutineEntry {
   /// Whether the schedule comes from the task.
   bool get inherits => ownSchedule == null;
 
+  /// The schedule before its block fills in what it lacks.
+  Schedule? get baseSchedule => ownSchedule ?? task.usualSchedule;
+
+  /// Whether other entries can go inside this one.
+  bool get isBlock => baseSchedule?.frequency is Block;
+
   @override
   bool operator ==(Object other) =>
       other is RoutineEntry &&
@@ -44,21 +50,28 @@ class Routine {
   final String name;
   final List<RoutineEntry> entries;
 
+  Routine copyWith({String? name, List<RoutineEntry>? entries}) => Routine(
+    id: id,
+    name: name ?? this.name,
+    entries: entries ?? this.entries,
+  );
+
+  /// The entry that [entry] sits inside of, if any.
+  RoutineEntry? blockOf(RoutineEntry entry) =>
+      entries.firstWhereOrNull((e) => e.id == entry.blockEntryId);
+
+  /// The entries that sit inside [block].
+  List<RoutineEntry> entriesIn(RoutineEntry block) => [
+    for (final entry in entries)
+      if (entry.blockEntryId == block.id) entry,
+  ];
+
   /// The schedule [entry] follows in this routine: its own, else the task's
   /// usual one, with the days and window of its block filled in. A block is
   /// never inside another block, so only one level is resolved. Null when
   /// there is no schedule at all.
-  Schedule? scheduleOf(RoutineEntry entry) {
-    final schedule = _baseOf(entry);
-    if (schedule == null) return null;
-    final blockEntry = entries.firstWhereOrNull(
-      (e) => e.id == entry.blockEntryId,
-    );
-    return schedule.within(blockEntry == null ? null : _baseOf(blockEntry));
-  }
-
-  Schedule? _baseOf(RoutineEntry entry) =>
-      entry.ownSchedule ?? entry.task.usualSchedule;
+  Schedule? scheduleOf(RoutineEntry entry) =>
+      entry.baseSchedule?.within(blockOf(entry)?.baseSchedule);
 
   @override
   bool operator ==(Object other) =>

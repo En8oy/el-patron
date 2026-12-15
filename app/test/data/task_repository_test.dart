@@ -62,6 +62,19 @@ void main() {
     expect(await db.select(db.schedules).get(), hasLength(1));
   });
 
+  test('a new usual schedule leaves the rest of the task alone', () async {
+    const saturdays = Schedule(weekdays: {6}, frequency: Every(30));
+    await tasks.save(gym);
+    await tasks.saveUsualSchedule('gym', saturdays);
+    expect(await tasks.watchAll().first, [
+      gym.copyWith(usualSchedule: saturdays),
+    ]);
+
+    await tasks.delete('gym');
+    await tasks.saveUsualSchedule('gym', evenings);
+    expect(await tasks.watchAll().first, isEmpty);
+  });
+
   test('clearing the usual schedule deletes its row', () async {
     await tasks.save(gym);
     await tasks.save(gym.copyWith(clearUsualSchedule: true));

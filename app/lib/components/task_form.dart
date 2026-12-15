@@ -5,22 +5,13 @@ import '../domain/id.dart';
 import '../domain/schedule.dart';
 import '../domain/task.dart';
 import 'choice_picker.dart';
-import 'confirm_dialog.dart';
+import 'edit_form.dart';
 import 'growing_button.dart';
 import 'growing_input.dart';
 import 'number_field.dart';
 import 'problem_notice.dart';
 import 'schedule_editor.dart';
-import 'screen_band.dart';
 import 'text_list_field.dart';
-
-const _fieldsWidth = 640.0;
-const _widthWithSummary = 904.0;
-
-/// How wide the form gets in [available] width: its fields, and beside them
-/// the summary of the schedule when there is room.
-double taskFormWidth(double available) =>
-    available - 48 >= summaryBesideWidth ? _widthWithSummary : _fieldsWidth;
 
 enum _GoalKind { none, minutes, repetitions }
 
@@ -60,6 +51,8 @@ class TaskForm extends StatefulWidget {
 }
 
 class TaskFormState extends State<TaskForm> {
+  final _form = GlobalKey<EditFormState>();
+
   late final String _id = widget.initial?.id ?? newId();
   late final _name = TextEditingController(text: widget.initial?.name);
   late TaskType _type = widget.initial?.type ?? TaskType.other;
@@ -134,53 +127,13 @@ class TaskFormState extends State<TaskForm> {
       _goalProblem != null ||
       (_hasSchedule && validate(_schedule).isNotEmpty);
 
-  /// Whether the form may go away: there is nothing to lose, or the person
-  /// agrees to lose it. Never while it is [TaskForm.busy].
-  Future<bool> confirmLeave() async {
-    if (widget.busy) return false;
-    if (!_hasChanges) return true;
-    return confirm(
-      context,
-      title: 'Leave without saving?',
-      message: 'Your changes to this task will be lost.',
-      action: 'Leave',
-      cancel: 'Keep editing',
-    );
-  }
-
-  Future<void> _leave() async {
-    if (!await confirmLeave() || !mounted) return;
-    final onCancel = widget.onCancel;
-    onCancel == null ? Navigator.pop(context) : onCancel();
-  }
+  /// See [EditFormState.confirmLeave].
+  Future<bool> confirmLeave() => _form.currentState!.confirmLeave();
 
   void _save() {
     if (!_hasProblems) return widget.onSave(_task);
     setState(() => _showProblems = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _showFirstProblem());
-  }
-
-  void _showFirstProblem() {
-    if (!mounted) return;
-    Element? notice;
-    void visit(Element element) {
-      if (notice != null) return;
-      if (element.widget is ProblemNotice) {
-        notice = element;
-      } else {
-        element.visitChildElements(visit);
-      }
-    }
-
-    context.visitChildElements(visit);
-    if (notice == null) return;
-    Scrollable.ensureVisible(
-      notice!,
-      alignment: .5,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 200),
-    );
+    _form.currentState!.showFirstProblem();
   }
 
   void _changeType(TaskType type) => setState(() {
@@ -194,64 +147,15 @@ class TaskFormState extends State<TaskForm> {
   });
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: widget.onCancel == null && !_hasChanges && !widget.busy,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) _leave();
-    },
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        final width = taskFormWidth(constraints.maxWidth);
-        // With little height, such as above a keyboard or with large text,
-        // the buttons would leave no room for the fields: they scroll too.
-        final pinned =
-            constraints.maxHeight >=
-            MediaQuery.textScalerOf(context).scale(480);
-        final actions = SafeArea(
-          top: false,
-          child: PageColumn(
-            maxWidth: width,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: _Narrow(child: _actions(context)),
-          ),
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                primary: false,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ?widget.header,
-                    PageColumn(
-                      key: const ValueKey('fields'),
-                      maxWidth: width,
-                      padding: const EdgeInsets.all(24),
-                      child: _fields(context),
-                    ),
-                    if (!pinned) actions,
-                  ],
-                ),
-              ),
-            ),
-            if (pinned)
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(
-                      color: ShadTheme.of(context).colorScheme.border,
-                      width: 2,
-                    ),
-                  ),
-                ),
-                child: actions,
-              ),
-          ],
-        );
-      },
-    ),
+  Widget build(BuildContext context) => EditForm(
+    key: _form,
+    header: widget.header,
+    hasChanges: _hasChanges,
+    lossMessage: 'Your changes to this task will be lost.',
+    busy: widget.busy,
+    onSave: _save,
+    onCancel: widget.onCancel,
+    child: _fields(context),
   );
 
   Widget _fields(BuildContext context) {
@@ -262,7 +166,7 @@ class TaskFormState extends State<TaskForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Narrow(
+        NarrowFields(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 24,
@@ -390,38 +294,6 @@ class TaskFormState extends State<TaskForm> {
       ],
     );
   }
-
-  Widget _actions(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final cancel = GrowingButton(
-        label: 'Cancel',
-        large: true,
-        fills: true,
-        onPressed: _leave,
-      );
-      final save = GrowingButton(
-        label: 'Save',
-        variant: ShadButtonVariant.primary,
-        large: true,
-        fills: true,
-        onPressed: _save,
-      );
-      if (constraints.maxWidth < MediaQuery.textScalerOf(context).scale(240)) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 8,
-          children: [save, cancel],
-        );
-      }
-      return Row(
-        spacing: 10,
-        children: [
-          Expanded(flex: 2, child: cancel),
-          Expanded(flex: 3, child: save),
-        ],
-      );
-    },
-  );
 }
 
 Widget? _notice(String? problem) =>
@@ -431,23 +303,6 @@ List<String> _withoutEmpty(List<String> texts) => [
   for (final text in texts)
     if (text.trim() case final trimmed when trimmed.isNotEmpty) trimmed,
 ];
-
-/// Keeps the fields at their own width when the form also has a summary.
-class _Narrow extends StatelessWidget {
-  const _Narrow({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    heightFactor: 1,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: _fieldsWidth),
-      child: child,
-    ),
-  );
-}
 
 class _Group extends StatelessWidget {
   const _Group({required this.children});

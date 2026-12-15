@@ -21,6 +21,8 @@ class TaskRow extends StatelessWidget {
     super.key,
     required this.name,
     required this.detail,
+    this.time,
+    this.isBlock = false,
     this.icon = LucideIcons.chevronRight,
     this.selected = false,
     required this.onPressed,
@@ -30,6 +32,14 @@ class TaskRow extends StatelessWidget {
 
   final String name;
   final String detail;
+
+  /// When it starts, in a column before the name. Empty keeps the column. It
+  /// is left out when there is little room, so the [detail] has to say it too.
+  final String? time;
+
+  /// Shows the name as the title of a block card.
+  final bool isBlock;
+
   final IconData icon;
   final bool selected;
   final VoidCallback onPressed;
@@ -38,6 +48,10 @@ class TaskRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final colors = theme.colorScheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    final time = MediaQuery.widthOf(context) >= scaler.scale(300)
+        ? this.time
+        : null;
     return MergeSemantics(
       child: Semantics(
         selected: selected,
@@ -53,6 +67,21 @@ class TaskRow extends StatelessWidget {
             gap: 12,
             backgroundColor: selected ? colors.card : null,
             onPressed: onPressed,
+            leading: time == null
+                ? null
+                : ExcludeSemantics(
+                    child: SizedBox(
+                      width: scaler.scale(54),
+                      child: Text(
+                        time,
+                        textAlign: TextAlign.start,
+                        style: theme.textTheme.h4.copyWith(
+                          color: colors.foreground,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
             trailing: Icon(
               selected ? LucideIcons.check : icon,
               size: 20,
@@ -66,9 +95,9 @@ class TaskRow extends StatelessWidget {
                   Text(
                     name,
                     textAlign: TextAlign.start,
-                    style: theme.textTheme.large.copyWith(
-                      color: colors.foreground,
-                    ),
+                    style:
+                        (isBlock ? theme.textTheme.h3 : theme.textTheme.large)
+                            .copyWith(color: colors.foreground),
                   ),
                   Text(
                     detail,

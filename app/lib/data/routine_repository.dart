@@ -1,10 +1,11 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 import '../domain/activation.dart';
 import '../domain/id.dart';
 import '../domain/routine.dart';
-import '../domain/schedule.dart';
 import '../domain/task.dart';
 import 'database.dart';
 
@@ -56,6 +57,18 @@ class RoutineRepository {
     for (final (position, entry) in entries.indexed) {
       await _putEntry(routine.id, position, entry);
     }
+  });
+
+  /// Saves what [change] makes of the routine as it is stored now, so that it
+  /// never undoes a change made elsewhere. What [change] itself writes to the
+  /// database is kept or lost together with it. Does nothing when the routine
+  /// is gone.
+  Future<void> update(
+    String id,
+    FutureOr<Routine> Function(Routine latest) change,
+  ) => _db.transaction(() async {
+    final latest = await _find(id);
+    if (latest != null) await save(await change(latest));
   });
 
   /// Copies the routine under a new [name] and returns the id of the copy. Both
@@ -263,9 +276,7 @@ class RoutineRepository {
           final routine = await _find(routineId);
           if (routine == null) continue;
           await save(
-            Routine(
-              id: routine.id,
-              name: routine.name,
+            routine.copyWith(
               entries: [
                 for (final entry in routine.entries)
                   if (!removed.contains(entry.id)) entry,
@@ -348,9 +359,6 @@ RoutineEntry _release(RoutineEntry entry, RoutineEntry? block) {
 }
 
 extension on RoutineEntry {
-  /// The schedule before its block fills in what it lacks.
-  Schedule? get baseSchedule => ownSchedule ?? task.usualSchedule;
-
   RoutineEntry copyWithTask(Task task) => RoutineEntry(
     id: id,
     task: task,

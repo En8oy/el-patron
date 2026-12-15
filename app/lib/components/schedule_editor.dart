@@ -6,6 +6,7 @@ import 'frequency_picker.dart';
 import 'growing_button.dart';
 import 'number_field.dart';
 import 'problem_notice.dart';
+import 'schedule_text.dart';
 import 'weekday_picker.dart';
 
 /// What to tell the person about each problem, and how to fix it.
@@ -36,8 +37,6 @@ const _defaultInsideBlock = Schedule(
 const summaryBesideWidth = 800.0;
 const _summaryWidth = 240.0;
 
-const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
 /// The only place where a schedule is edited.
 ///
 /// Every change is reported, also one that leaves the schedule invalid: the
@@ -67,6 +66,12 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
       widget.value ??
       (widget.block == null ? defaultSchedule : _defaultInsideBlock);
 
+  /// What the block lends. Null also when it is no block any more.
+  Window? get _blockWindow => switch (widget.block?.frequency) {
+    Block(:final window) => window,
+    _ => null,
+  };
+
   bool get _inheritsHours => _schedule.frequency.windowOrNull == null;
 
   /// Reports the schedule with only the given parts changed.
@@ -90,8 +95,7 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
   /// puts back after being erased, are still the block's.
   void _changeFrequency(Frequency next) {
     final inherited = _inheritsHours || _beganInherited;
-    final blockHours = widget.block?.frequency.windowOrNull;
-    final untouched = next.windowOrNull == blockHours;
+    final untouched = next.windowOrNull == _blockWindow;
     _change(frequency: inherited && untouched ? next.withWindow(null) : next);
   }
 
@@ -150,7 +154,7 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
                 onChanged: _changeFrequency,
               ),
             ),
-            if (block != null) ?_blockHours(block),
+            if (block != null) ?_blockHours(),
           ],
         ),
         _Section(
@@ -183,8 +187,8 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
     );
   }
 
-  Widget? _blockHours(Schedule block) {
-    final hours = block.frequency.windowOrNull;
+  Widget? _blockHours() {
+    final hours = _blockWindow;
     if (hours == null || _schedule.frequency is ExactTimes) return null;
     if (_schedule.frequency.windowOrNull == null) {
       return _Note('Same hours as the block, ${hours.from} to ${hours.to}');
@@ -199,7 +203,7 @@ class _ScheduleEditorState extends State<ScheduleEditor> {
     if (_schedule.weekdays.isEmpty) {
       final days = [
         for (var day = 1; day <= 7; day++)
-          if (block.weekdays.contains(day)) _dayNames[day - 1],
+          if (block.weekdays.contains(day)) dayNames[day - 1],
       ];
       return _Note('Same days as the block: ${days.join(', ')}');
     }

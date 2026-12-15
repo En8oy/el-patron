@@ -239,6 +239,36 @@ void main() {
     });
   });
 
+  group('updating', () {
+    Routine renamed(Routine latest) => latest.copyWith(name: 'Renamed');
+
+    test('changes the stored routine, not an old copy', () async {
+      await routines.save(weekdayPlan);
+      await routines.removeEntry('e-work');
+      await routines.update('r', renamed);
+      expect(await read('r'), withoutWork.copyWith(name: 'Renamed'));
+    });
+
+    test('what the change writes is undone when the save fails', () async {
+      await routines.save(weekdayPlan);
+      await expectLater(
+        routines.update('r', (latest) async {
+          await tasks.saveUsualSchedule('english', mornings);
+          throw Exception('disk full');
+        }),
+        throwsException,
+      );
+      expect(await read('r'), weekdayPlan);
+    });
+
+    test('a routine that is gone stays gone', () async {
+      await routines.save(weekdayPlan);
+      await routines.delete('r');
+      await routines.update('r', renamed);
+      expect(await read('r'), isNull);
+    });
+  });
+
   group('duplicating', () {
     test('a duplicate shares tasks but not entries or own schedules', () async {
       await routines.save(weekdayPlan);
