@@ -35,6 +35,7 @@ class TaskForm extends StatefulWidget {
     required this.onSave,
     this.onCancel,
     this.onDelete,
+    this.busy = false,
     this.header,
   });
 
@@ -46,6 +47,10 @@ class TaskForm extends StatefulWidget {
 
   /// Shows a button to delete the task.
   final VoidCallback? onDelete;
+
+  /// Whether the task is being saved or deleted. The form cannot be left
+  /// until that ends.
+  final bool busy;
 
   /// Sits above the fields and scrolls with them.
   final Widget? header;
@@ -130,16 +135,18 @@ class TaskFormState extends State<TaskForm> {
       (_hasSchedule && validate(_schedule).isNotEmpty);
 
   /// Whether the form may go away: there is nothing to lose, or the person
-  /// agrees to lose it.
-  Future<bool> confirmLeave() async =>
-      !_hasChanges ||
-      await confirm(
-        context,
-        title: 'Leave without saving?',
-        message: 'Your changes to this task will be lost.',
-        action: 'Leave',
-        cancel: 'Keep editing',
-      );
+  /// agrees to lose it. Never while it is [TaskForm.busy].
+  Future<bool> confirmLeave() async {
+    if (widget.busy) return false;
+    if (!_hasChanges) return true;
+    return confirm(
+      context,
+      title: 'Leave without saving?',
+      message: 'Your changes to this task will be lost.',
+      action: 'Leave',
+      cancel: 'Keep editing',
+    );
+  }
 
   Future<void> _leave() async {
     if (!await confirmLeave() || !mounted) return;
@@ -188,7 +195,7 @@ class TaskFormState extends State<TaskForm> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: widget.onCancel == null && !_hasChanges,
+    canPop: widget.onCancel == null && !_hasChanges && !widget.busy,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) _leave();
     },

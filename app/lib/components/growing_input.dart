@@ -30,7 +30,13 @@ class GrowingInput extends StatelessWidget {
         keyboardType: TextInputType.text,
         textInputAction: TextInputAction.done,
         textCapitalization: TextCapitalization.sentences,
-        inputFormatters: [FilteringTextInputFormatter.singleLineFormatter],
+        inputFormatters: [
+          // Pasted lines become one line, with their words still apart.
+          FilteringTextInputFormatter.deny(
+            RegExp(r'\r\n?|\n'),
+            replacementString: ' ',
+          ),
+        ],
         onChanged: onChanged,
       ),
     ),

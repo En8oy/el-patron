@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:el_patron/app.dart';
 import 'package:el_patron/components/task_form.dart';
@@ -7,8 +9,12 @@ import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/domain/task_bank.dart';
+import 'package:el_patron/screens/library_screen.dart';
+import 'package:el_patron/theme.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialPageRoute;
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/harness.dart';
 
@@ -27,6 +33,40 @@ const english = Task(
 );
 const phone = Size(390, 844);
 const desktop = Size(1200, 800);
+
+/// Takes 60 ms to save or delete, and then fails if [fails].
+class SlowTasks extends TaskRepository {
+  SlowTasks(super.db, {this.fails = false});
+
+  final bool fails;
+
+  Future<void> _wait() async {
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (fails) throw Exception('disk full');
+  }
+
+  @override
+  Future<void> save(Task task) async {
+    await _wait();
+    await super.save(task);
+  }
+
+  @override
+  Future<void> delete(String taskId) async {
+    await _wait();
+    await super.delete(taskId);
+  }
+}
+
+/// Lists what the test says.
+class ScriptedTasks extends TaskRepository {
+  ScriptedTasks(super.db);
+
+  final lists = StreamController<List<Task>>();
+
+  @override
+  Stream<List<Task>> watchAll() => lists.stream;
+}
 
 void main() {
   late AppDatabase db;
@@ -48,6 +88,7 @@ void main() {
     int routinesWithGym = 0,
     Size size = phone,
     double textScale = 1,
+    TaskRepository Function()? repository,
   }) => testWidgets(name, (tester) async {
     setView(tester, size: size, textScale: textScale);
     await tester.runAsync(() async {
@@ -64,7 +105,14 @@ void main() {
         );
       }
     });
-    await tester.pumpWidget(ElPatronApp(database: db));
+    await tester.pumpWidget(
+      repository == null
+          ? ElPatronApp(database: db)
+          : ShadApp(
+              theme: patronTheme(Brightness.light),
+              home: LibraryScreen(tasks: repository(), routines: routines),
+            ),
+    );
     await tester.pumpAndSettle();
     await body(tester);
     // Closing the streams of the database takes one more frame.
@@ -221,6 +269,169 @@ void main() {
     expect((await stored(tester)).single.name, 'Gym');
     await tester.pumpAndSettle(const Duration(seconds: 10));
   });
+
+  group('while a write is running', () {
+    const question = 'Leave without saving?';
+
+    SlowTasks slow() => SlowTasks(db);
+
+    /// Taps [text] and stops in the middle of the write it starts.
+    Future<void> startWrite(WidgetTester tester, String text) async {
+      await tester.tap(find.text(text));
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+
+    Future<void> finishWrite(WidgetTester tester) async {
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> cancel(WidgetTester tester) => tester.tap(find.text('Cancel'));
+    Future<void> back(WidgetTester tester) => tester.binding.handlePopRoute();
+
+    void expectLibrary() {
+      expect(find.byType(TaskForm), findsNothing);
+      expect(find.text(question), findsNothing);
+      expect(find.text('Library').hitTestable(), findsOneWidget);
+    }
+
+    for (final (how, leave) in [('Cancel', cancel), ('back', back)]) {
+      for (final name in ['Gym', 'Swimming']) {
+        final what = name == 'Gym' ? 'an unchanged' : 'a changed';
+        testApp(
+          '$how waits for the save of $what task',
+          library: [gym],
+          repository: slow,
+          (tester) async {
+            await tapText(tester, 'Gym');
+            if (name != 'Gym') await type(tester, 'Name', name);
+            await startWrite(tester, 'Save');
+            await leave(tester);
+            await tester.pump(const Duration(milliseconds: 10));
+            expect(find.byType(TaskForm).hitTestable(), findsOneWidget);
+            expect(find.text(question), findsNothing);
+
+            await finishWrite(tester);
+            expect(tester.takeException(), isNull);
+            expectLibrary();
+            expect((await stored(tester)).single.name, name);
+          },
+        );
+      }
+    }
+
+    testApp(
+      'back waits for a deletion',
+      library: [gym, english],
+      repository: slow,
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Delete task');
+        await startWrite(tester, 'Delete');
+        await back(tester);
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(find.byType(TaskForm), findsOneWidget);
+
+        await finishWrite(tester);
+        expectLibrary();
+        expect(await stored(tester), [english]);
+      },
+    );
+
+    testApp(
+      'a page on top of the form is left alone',
+      library: [gym],
+      repository: slow,
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await startWrite(tester, 'Save');
+        final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+        unawaited(
+          navigator.push(
+            MaterialPageRoute<void>(builder: (_) => const Text('On top')),
+          ),
+        );
+        await finishWrite(tester);
+        expect(find.text('On top'), findsOneWidget);
+
+        navigator.pop();
+        await tester.pumpAndSettle();
+        expectLibrary();
+      },
+    );
+
+    for (final name in ['Gym', 'Swimming']) {
+      for (final next in ['English', 'New task', 'Task bank']) {
+        testApp(
+          'beside the list, "$next" waits for the save of $name',
+          library: [gym, english],
+          size: desktop,
+          repository: slow,
+          (tester) async {
+            await tapText(tester, 'Gym');
+            await type(tester, 'Name', name);
+            await startWrite(tester, 'Save');
+            await tester.tap(find.text(next));
+            await tester.pump(const Duration(milliseconds: 10));
+            expect(textIn(tester, 'Name'), name);
+            expect(find.text(question), findsNothing);
+
+            await finishWrite(tester);
+            expectLibrary();
+            expect(await stored(tester), [english, gym.copyWith(name: name)]);
+          },
+        );
+      }
+    }
+
+    for (final size in [phone, desktop]) {
+      testApp(
+        'a save that fails gives the form back at ${size.width} px',
+        library: [gym],
+        size: size,
+        repository: () => SlowTasks(db, fails: true),
+        (tester) async {
+          await tapText(tester, 'Gym');
+          await type(tester, 'Name', 'Swimming');
+          await startWrite(tester, 'Save');
+          await cancel(tester);
+          await finishWrite(tester);
+          expect(find.text('The task was not saved'), findsOneWidget);
+          expect(find.text(question), findsNothing);
+          expect(textIn(tester, 'Name'), 'Swimming');
+          expect(await stored(tester), [gym]);
+
+          await type(tester, 'Name', 'Rowing');
+          await tapText(tester, 'Cancel');
+          await tapText(tester, 'Leave');
+          expect(find.byType(TaskForm), findsNothing);
+          await tester.pumpAndSettle(const Duration(seconds: 10));
+        },
+      );
+    }
+  });
+
+  late ScriptedTasks scripted;
+  testApp(
+    'an error in the list keeps the open form',
+    size: desktop,
+    repository: () => scripted = ScriptedTasks(db)..lists.add([gym]),
+    (tester) async {
+      await tapText(tester, 'Gym');
+      await type(tester, 'Name', 'Swimming');
+      scripted.lists.addError(Exception('unreadable'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Your library could not be opened'),
+        findsOneWidget,
+      );
+      expect(textIn(tester, 'Name'), 'Swimming');
+
+      tester.view.physicalSize = phone;
+      await tester.pumpAndSettle();
+      expect(textIn(tester, 'Name'), 'Swimming');
+    },
+  );
 
   group('on a wide window', () {
     testApp(

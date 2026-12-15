@@ -60,10 +60,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
     setState(() => _open = (task: task, editor: GlobalKey()));
   }
 
-  void _openBank() => Navigator.push(
-    context,
-    MaterialPageRoute<Task>(builder: (_) => BankScreen(tasks: widget.tasks)),
-  );
+  void _openBank() {
+    if (_open?.editor.currentState?.isBusy ?? false) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute<Task>(builder: (_) => BankScreen(tasks: widget.tasks)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -74,12 +77,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
         stream: _routines,
         builder: (context, routines) {
           if (tasks.hasError || routines.hasError) {
-            return _page(
-              const ProblemNotice(
-                'Your library could not be opened. Close the app and open it '
-                'again.',
-              ),
+            const notice = ProblemNotice(
+              'Your library could not be opened. Close the app and open it '
+              'again.',
             );
+            // An open form stays, with what was typed in it.
+            return _open == null
+                ? _page(notice)
+                : _besideEditor(
+                    context,
+                    const SingleChildScrollView(
+                      primary: false,
+                      padding: EdgeInsets.all(24),
+                      child: notice,
+                    ),
+                  );
           }
           if (!tasks.hasData || !routines.hasData) {
             return _page(
@@ -116,36 +128,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
   ) {
     final wide = MediaQuery.widthOf(context) >= wideWindow;
     final open = _open;
-    // Also when a window with an open form becomes narrow.
-    if (open != null && !wide) {
-      return SafeArea(top: false, bottom: false, child: _editor(open, wide));
-    }
     if (tasks.isEmpty && open == null) {
       return _page(_EmptyLibrary(onCreate: _edit, onOpenBank: _openBank));
     }
 
-    final band = ScreenBand(
-      title: 'Library',
-      actions: [
-        (
-          label: 'New task',
-          icon: LucideIcons.plus,
-          onPressed: () => _edit(null),
-        ),
-        (
-          label: 'Task bank',
-          icon: LucideIcons.libraryBig,
-          onPressed: _openBank,
-        ),
-      ],
-    );
     final list = ListView.builder(
       primary: false,
       key: const PageStorageKey('library'),
       padding: EdgeInsets.zero,
       itemCount: tasks.length + 2,
       itemBuilder: (context, i) {
-        if (i == 0) return wide ? const SizedBox(height: 14) : band;
+        if (i == 0) return wide ? const SizedBox(height: 14) : _band();
         if (i > tasks.length) {
           return const SafeArea(top: false, child: SizedBox(height: 14));
         }
@@ -167,11 +160,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
         );
       },
     );
-    if (!wide) return list;
+    return wide || open != null ? _besideEditor(context, list) : list;
+  }
+
+  Widget _band() => ScreenBand(
+    title: 'Library',
+    actions: [
+      (label: 'New task', icon: LucideIcons.plus, onPressed: () => _edit(null)),
+      (label: 'Task bank', icon: LucideIcons.libraryBig, onPressed: _openBank),
+    ],
+  );
+
+  /// The [list] with the open form beside it. When a window with an open form
+  /// becomes narrow, the form takes all of it.
+  Widget _besideEditor(BuildContext context, Widget list) {
+    final wide = MediaQuery.widthOf(context) >= wideWindow;
+    final open = _open;
+    if (open != null && !wide) {
+      return SafeArea(top: false, bottom: false, child: _editor(open, wide));
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        band,
+        _band(),
         Expanded(
           child: SafeArea(
             top: false,

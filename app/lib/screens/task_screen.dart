@@ -74,8 +74,11 @@ class TaskEditor extends StatefulWidget {
 class TaskEditorState extends State<TaskEditor> {
   final _form = GlobalKey<TaskFormState>();
 
-  /// Ignores more taps while a save or a deletion is under way.
   bool _busy = false;
+
+  /// Whether a save or a deletion is under way. The editor closes by itself
+  /// when it ends well, and must stay open until then.
+  bool get isBusy => _busy;
 
   /// See [TaskFormState.confirmLeave].
   Future<bool> confirmLeave() async =>
@@ -83,7 +86,7 @@ class TaskEditorState extends State<TaskEditor> {
 
   Future<void> _run(String failure, Future<void> Function() action) async {
     if (_busy) return;
-    _busy = true;
+    setState(() => _busy = true);
     try {
       await action();
     } on Exception {
@@ -97,14 +100,21 @@ class TaskEditorState extends State<TaskEditor> {
         ),
       );
     } finally {
-      _busy = false;
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   void _close([Task? saved]) {
     if (!mounted) return;
     final onClose = widget.onClose;
-    onClose == null ? Navigator.pop(context, saved) : onClose();
+    if (onClose != null) return onClose();
+    // Only this page, whatever is on top of it.
+    final page = ModalRoute.of(context)!;
+    if (page.isCurrent) {
+      Navigator.pop(context, saved);
+    } else if (page.isActive) {
+      Navigator.removeRoute(context, page, saved);
+    }
   }
 
   Future<void> _save(Task task) => _run('The task was not saved', () async {
@@ -140,6 +150,7 @@ class TaskEditorState extends State<TaskEditor> {
     key: _form,
     initial: widget.task,
     header: widget.header,
+    busy: _busy,
     onSave: _save,
     onCancel: widget.onClose,
     onDelete: widget.inLibrary ? () => _delete(widget.task!) : null,

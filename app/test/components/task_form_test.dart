@@ -244,6 +244,14 @@ void main() {
     ]);
   });
 
+  testWidgets('a pasted line break becomes a space', (tester) async {
+    final saved = await pumpForm(tester, initial: gym);
+    await type(tester, 'Step 1', 'warm up\nsquats\r\nlunges');
+    expect(textIn(tester, 'Step 1'), 'warm up squats lunges');
+    await save(tester);
+    expect(saved.single.steps.first, 'warm up squats lunges');
+  });
+
   testWidgets('a message can be removed', (tester) async {
     final saved = await pumpForm(tester, initial: gym);
     await tapOn(tester, find.bySemanticsLabel('Remove message 1'));
