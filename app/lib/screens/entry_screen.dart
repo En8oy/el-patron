@@ -9,6 +9,7 @@ import '../components/edit_form.dart';
 import '../components/entry_problem.dart';
 import '../components/frequency_picker.dart';
 import '../components/growing_button.dart';
+import '../components/note.dart';
 import '../components/problem_notice.dart';
 import '../components/schedule_editor.dart';
 import '../components/schedule_text.dart';
@@ -461,6 +462,8 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
           value: block?.id,
           onChanged: (id) => _move(draft, block?.baseSchedule, id),
         ),
+        if (block != null && routine.alertsOutsideBlock(draft))
+          Note("Some alerts fall outside ${block.task.name}'s days or hours."),
         if (block != null &&
             block.isBlock &&
             borrowing != null &&

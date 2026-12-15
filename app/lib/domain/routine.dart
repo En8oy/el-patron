@@ -79,6 +79,20 @@ class Routine {
   Schedule? scheduleOf(RoutineEntry entry) =>
       entry.baseSchedule?.within(blockOf(entry)?.baseSchedule);
 
+  /// Whether [entry] sits in a block and alerts on a day that the block does
+  /// not have, or before it starts or after it ends.
+  bool alertsOutsideBlock(RoutineEntry entry) {
+    final block = blockOf(entry)?.baseSchedule;
+    final schedule = scheduleOf(entry);
+    if (block == null || schedule == null || entry.isBlock) return false;
+    final frequency = block.frequency;
+    if (frequency is! Block || validate(schedule).isNotEmpty) return false;
+    final Window(:from, :to) = frequency.window;
+    return !block.weekdays.containsAll(schedule.weekdays) ||
+        timesFor(schedule.frequency)
+            .any((t) => t.compareTo(from) < 0 || t.compareTo(to) > 0);
+  }
+
   @override
   bool operator ==(Object other) =>
       other is Routine &&

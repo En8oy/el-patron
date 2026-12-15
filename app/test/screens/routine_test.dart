@@ -78,6 +78,7 @@ const onlyHere = 'Only in this routine';
 const everywhere = 'Everywhere it is inherited';
 const backToUsual = 'Go back to the usual schedule';
 const borrow = "Use Work's days and hours";
+const outside = "Some alerts fall outside Work's days or hours.";
 const remove = 'Take out of the routine';
 const routineGone = 'This routine no longer exists.';
 const leaveQuestion = 'Leave without saving?';
@@ -419,6 +420,89 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testRoutine(
+      'alerts outside the hours of the block are pointed out, not refused',
+      entries: [workEntry],
+      (tester) async {
+        await add(tester, 'Press-ups');
+        expect(find.text(outside), findsNothing);
+        await tapOn(tester, choice('Work, 08:00 to 16:00'));
+        expect(find.text(outside), findsOneWidget);
+        await tapText(tester, borrow);
+        expect(find.text(outside), findsNothing);
+        await tapText(tester, backToUsual);
+        expect(find.text(outside), findsOneWidget);
+        expect(find.byType(ProblemNotice), findsNothing);
+
+        await tapText(tester, 'Save');
+        expect(find.byType(RoutineScreen), findsOneWidget);
+        expect((await storedEntry(tester, 'push-ups')).inherits, isTrue);
+        final plan = planFor(
+          (await storedRoutines(tester)).single,
+          DateTime(2026, 12, 15),
+        );
+        expect(plan.last.at, DateTime(2026, 12, 15, 17));
+      },
+    );
+
+    for (final (what, schedule, pointedOut) in [
+      (
+        'a day that the block does not have',
+        const Schedule(
+          weekdays: {5, 6},
+          frequency: ExactTimes([ClockTime(12, 0)]),
+        ),
+        true,
+      ),
+      (
+        'a time before the block',
+        const Schedule(
+          weekdays: {},
+          frequency: ExactTimes([ClockTime(7, 59), ClockTime(12, 0)]),
+        ),
+        true,
+      ),
+      (
+        'alerts from its start to its end',
+        const Schedule(
+          weekdays: {1, 5},
+          frequency: ExactTimes([ClockTime(8, 0), ClockTime(16, 0)]),
+        ),
+        false,
+      ),
+      (
+        'a window that ends later, but no alert outside',
+        const Schedule(
+          weekdays: workdays,
+          frequency: Every(
+            60,
+            window: Window(ClockTime(9, 0), ClockTime(16, 30)),
+          ),
+        ),
+        false,
+      ),
+    ]) {
+      testRoutine(
+        '$what ${pointedOut ? 'is' : 'are not'} pointed out',
+        entries: [
+          workEntry,
+          RoutineEntry(
+            id: 'e-gym',
+            task: gym,
+            blockEntryId: 'e-work',
+            ownSchedule: schedule,
+          ),
+        ],
+        (tester) async {
+          await tapText(tester, 'Gym');
+          expect(
+            find.text(outside),
+            pointedOut ? findsOneWidget : findsNothing,
+          );
+        },
+      );
+    }
 
     testRoutine(
       'an entry placed inside with its own days and hours still inherits',
@@ -1187,6 +1271,10 @@ void main() {
         await expectReachableControls(tester);
         await tapText(tester, 'Keep it');
         await tapText(tester, backToUsual);
+        expect(
+          find.textContaining('outside $longName\'s days or hours'),
+          findsOneWidget,
+        );
         await tapText(tester, 'Tu');
         await tapText(tester, 'Save');
         await expectReachableControls(tester);
