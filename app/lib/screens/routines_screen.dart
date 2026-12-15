@@ -65,11 +65,11 @@ class RoutinesScreenState extends State<RoutinesScreen>
   }
 
   Future<void> _create() async {
-    final id = await write('The routine was not created', () async {
+    final id = await write(context.texts.routineNotCreated, () async {
       final name = await askName(
         context,
-        title: 'Name your routine',
-        action: 'Create',
+        title: context.texts.nameRoutine,
+        action: context.texts.create,
       );
       if (name == null) return null;
       final routine = Routine(id: newId(), name: name, entries: const []);
@@ -80,12 +80,12 @@ class RoutinesScreenState extends State<RoutinesScreen>
   }
 
   Future<void> _duplicate(Routine routine) async {
-    final id = await write('The routine was not duplicated', () async {
+    final id = await write(context.texts.routineNotDuplicated, () async {
       final name = await askName(
         context,
-        title: 'Name the copy',
-        initial: '${routine.name} copy',
-        action: 'Duplicate',
+        title: context.texts.nameCopy,
+        initial: context.texts.copyOf(routine.name),
+        action: context.texts.duplicate,
       );
       if (name == null) return null;
       return widget.routines.duplicate(routine.id, name: name);
@@ -94,7 +94,8 @@ class RoutinesScreenState extends State<RoutinesScreen>
   }
 
   Future<void> _delete(Routine routine, PlayingNow data) =>
-      write('The routine was not deleted', () async {
+      write(context.texts.routineNotDeleted, () async {
+        final texts = context.texts;
         final now = widget.now();
         final plays = activeAt(data.history, now)?.routineId == routine.id;
         final next = returnAfter(data.history, [
@@ -103,14 +104,13 @@ class RoutinesScreenState extends State<RoutinesScreen>
         ], now);
         final confirmed = await confirm(
           context,
-          title: 'Delete ${routine.name}?',
+          title: texts.deleteQuestion(routine.name),
           message: [
-            if (plays)
-              deletingPlayingText(routine, next, now: now, t: context.texts),
-            'The plan will be gone. Its tasks stay in your library.',
+            if (plays) deletingPlayingText(routine, next, now: now, t: texts),
+            texts.deletingRoutine,
           ].join('\n\n'),
-          action: 'Delete',
-          cancel: 'Keep it',
+          action: texts.delete,
+          cancel: texts.keepIt,
         );
         if (confirmed) await widget.routines.delete(routine.id);
       });
@@ -124,17 +124,12 @@ class RoutinesScreenState extends State<RoutinesScreen>
       builder: (context, snapshot) {
         final data = snapshot.data;
         if (snapshot.hasError) {
-          return _page(
-            const ProblemNotice(
-              'Your routines could not be opened. Close the app and open it '
-              'again.',
-            ),
-          );
+          return _page(ProblemNotice(context.texts.routinesNotOpened));
         }
         if (data == null) {
           return _page(
             Text(
-              'Opening your routines',
+              context.texts.openingRoutines,
               style: ShadTheme.of(context).textTheme.p,
             ),
           );
@@ -143,11 +138,9 @@ class RoutinesScreenState extends State<RoutinesScreen>
         if (routines.isEmpty) {
           return _page(
             EmptyState(
-              title: 'The boss wants a plan',
-              message:
-                  'A routine is a plan for your whole week, made of tasks and '
-                  'when to do them. Make one for work, another for vacation.',
-              action: 'Create a routine',
+              title: context.texts.bossWantsAPlan,
+              message: context.texts.bossWantsAPlanHint,
+              action: context.texts.createRoutine,
               onAction: _create,
             ),
           );
@@ -172,7 +165,11 @@ class RoutinesScreenState extends State<RoutinesScreen>
             ],
           ),
           actions: [
-            (label: 'New routine', icon: LucideIcons.plus, onPressed: _create),
+            (
+              label: context.texts.newRoutine,
+              icon: LucideIcons.plus,
+              onPressed: _create,
+            ),
           ],
           overhang: TaskRow.overhang,
         );
@@ -185,7 +182,7 @@ class RoutinesScreenState extends State<RoutinesScreen>
     List<BandAction> actions = const [],
     double overhang = 0,
   }) => BandPage(
-    title: 'Routines',
+    title: context.texts.routines,
     actions: actions,
     overhang: overhang,
     child: child,
@@ -218,7 +215,9 @@ class _RoutineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
+    final texts = context.texts;
     final playing = this.playing;
+    final tasks = texts.taskCount(routine.entries.length);
     const inset = EdgeInsets.symmetric(horizontal: TaskRow.overhang);
     return Container(
       padding: EdgeInsets.only(top: playing == null ? 0 : 12, bottom: 8),
@@ -230,22 +229,17 @@ class _RoutineRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (playing != null)
-            const Padding(
+            Padding(
               padding: inset,
-              child: Tag('Playing', icon: LucideIcons.volume2),
+              child: Tag(texts.playing, icon: LucideIcons.volume2),
             ),
           SizedBox(
             width: double.infinity,
             child: TaskRow(
               name: routine.name,
-              detail: [
-                switch (routine.entries.length) {
-                  0 => 'No tasks yet',
-                  1 => '1 task',
-                  final count => '$count tasks',
-                },
-                ?playing,
-              ].join('. '),
+              detail: playing == null
+                  ? tasks
+                  : texts.taskCountAndDuration(tasks, playing),
               onPressed: onOpen,
             ),
           ),
@@ -257,23 +251,27 @@ class _RoutineRow extends StatelessWidget {
               children: [
                 playing == null
                     ? GrowingButton(
-                        label: 'Play',
-                        spokenLabel: 'Play ${routine.name}',
+                        label: texts.play,
+                        spokenLabel: texts.playRoutine(routine.name),
                         icon: LucideIcons.play,
                         onPressed: onPlay,
                       )
                     : GrowingButton(
-                        label: 'Pause',
-                        spokenLabel: 'Pause ${routine.name}',
+                        label: texts.pause,
+                        spokenLabel: texts.pauseRoutine(routine.name),
                         icon: LucideIcons.pause,
                         onPressed: onPause,
                       ),
                 _action(
                   LucideIcons.copy,
-                  'Duplicate ${routine.name}',
+                  texts.duplicateRoutine(routine.name),
                   onDuplicate,
                 ),
-                _action(LucideIcons.trash2, 'Delete ${routine.name}', onDelete),
+                _action(
+                  LucideIcons.trash2,
+                  texts.deleteNamed(routine.name),
+                  onDelete,
+                ),
               ],
             ),
           ),

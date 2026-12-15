@@ -44,23 +44,27 @@ class _TaskPickerScreenState extends State<TaskPickerScreen> {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: ShadTheme.of(context).colorScheme.background,
     body: BandPage(
-      title: 'Add a task',
+      title: context.texts.addTask,
       onBack: () => Navigator.pop(context),
       actions: [
-        (label: 'New task', icon: LucideIcons.plus, onPressed: _create),
+        (
+          label: context.texts.newTask,
+          icon: LucideIcons.plus,
+          onPressed: _create,
+        ),
       ],
       overhang: TaskRow.overhang,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _Inset(child: Heading('Your library')),
+          _Inset(child: Heading(context.texts.yourLibrary)),
           const SizedBox(height: 8),
           StreamBuilder(
             stream: _library,
             builder: (context, snapshot) => _tasks(context, snapshot),
           ),
           const SizedBox(height: 24),
-          const _Inset(child: Heading('Task bank')),
+          _Inset(child: Heading(context.texts.taskBank)),
           const SizedBox(height: 8),
           BankList(onPicked: (task) => _create(copyFromBank(task))),
         ],
@@ -71,17 +75,14 @@ class _TaskPickerScreenState extends State<TaskPickerScreen> {
   Widget _tasks(BuildContext context, AsyncSnapshot<List<Task>> snapshot) {
     final tasks = snapshot.data;
     if (snapshot.hasError) {
-      return const _Inset(
-        child: ProblemNotice('Your library could not be opened.'),
-      );
+      return _Inset(child: ProblemNotice(context.texts.libraryNotRead));
     }
     if (tasks == null || tasks.isEmpty) {
       return _Inset(
         child: Text(
           tasks == null
-              ? 'Opening your library'
-              : 'Your library is empty. Take a task from the bank, or create '
-                    'a new one.',
+              ? context.texts.openingLibrary
+              : context.texts.libraryEmpty,
           style: ShadTheme.of(context).textTheme.p,
         ),
       );

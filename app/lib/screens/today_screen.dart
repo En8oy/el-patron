@@ -78,10 +78,7 @@ class TodayScreen extends StatelessWidget {
           return BandPage(
             title: context.texts.today,
             actions: [_settingsAction(context)],
-            child: const ProblemNotice(
-              'Your tasks could not be opened. Close the app and open it '
-              'again.',
-            ),
+            child: ProblemNotice(context.texts.tasksNotOpened),
           );
         }
         final data = snapshot.data;
@@ -90,7 +87,7 @@ class TodayScreen extends StatelessWidget {
             title: context.texts.today,
             actions: [_settingsAction(context)],
             child: Text(
-              'Opening your day',
+              context.texts.openingDay,
               style: ShadTheme.of(context).textTheme.p,
             ),
           );
@@ -109,11 +106,9 @@ class TodayScreen extends StatelessWidget {
     subtitle: dayText(now, now: now, t: context.texts).capitalized,
     actions: [_settingsAction(context)],
     child: EmptyState(
-      title: 'The boss is quiet',
-      message:
-          'He does not like it. Play a routine, and its tasks of the day show '
-          'up here.',
-      action: 'Choose a routine',
+      title: context.texts.bossIsQuiet,
+      message: context.texts.bossIsQuietHint,
+      action: context.texts.chooseRoutine,
       actionIcon: LucideIcons.play,
       onAction: onChooseRoutine,
     ),
@@ -141,23 +136,15 @@ class TodayScreen extends StatelessWidget {
 
     final plan = [
       if (day.isEmpty)
-        Text(
-          '${routine.name} has no alerts on ${weekdayName(now.weekday, texts)}s.',
-          style: text,
-        ),
+        Text(texts.noAlertsOnDay(routine.name, '${now.weekday}'), style: text),
       for (final task in day) _task(routine, task, next, now, texts),
     ];
     final silent = routine.entries.where((e) => !routine.canAlert(e)).length;
     final problem = silent == 0
         ? null
-        : ProblemNotice(
-            silent == 1
-                ? '1 task will not alert. Open the routine to fix its schedule.'
-                : '$silent tasks will not alert. Open the routine to fix '
-                      'their schedules.',
-          );
+        : ProblemNotice(texts.tasksWithoutAlerts(silent));
     final open = GrowingButton(
-      label: 'Open ${routine.name}',
+      label: texts.openRoutine(routine.name),
       icon: LucideIcons.calendarDays,
       onPressed: () => _openRoutine(context, routine),
     );

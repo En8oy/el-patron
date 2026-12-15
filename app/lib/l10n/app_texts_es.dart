@@ -455,7 +455,7 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get requiredNoteHint =>
-      'Escribes lo que hiciste. Sin nota, no terminas.';
+      'Escribes lo que hiciste. Sin nota no terminas.';
 
   @override
   String get optionalNote => 'Nota si quieres';
@@ -528,4 +528,403 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get deleteTask => 'Borrar tarea';
+
+  @override
+  String get taskBank => 'Banco de tareas';
+
+  @override
+  String get delete => 'Borrar';
+
+  @override
+  String deleteNamed(String name) {
+    return 'Borrar $name';
+  }
+
+  @override
+  String deleteQuestion(String name) {
+    return '¿Borrar $name?';
+  }
+
+  @override
+  String get keepIt => 'Conservarla';
+
+  @override
+  String get pause => 'Pausar';
+
+  @override
+  String pauseRoutine(String routine) {
+    return 'Pausar $routine';
+  }
+
+  @override
+  String get playing => 'Activa';
+
+  @override
+  String get routineNotPlayed => 'La rutina no se activó';
+
+  @override
+  String get routineNotPaused => 'La rutina no se pausó';
+
+  @override
+  String get tasksNotOpened =>
+      'No se pudieron abrir tus tareas. Cierra la app y vuelve a abrirla.';
+
+  @override
+  String get openingDay => 'Abriendo tu día';
+
+  @override
+  String get bossIsQuiet => 'El patrón está callado';
+
+  @override
+  String get bossIsQuietHint =>
+      'Y no le gusta. Activa una rutina y aquí verás sus tareas del día.';
+
+  @override
+  String get chooseRoutine => 'Elegir una rutina';
+
+  @override
+  String noAlertsOnDay(String routine, String weekday) {
+    String _temp0 = intl.Intl.selectLogic(weekday, {
+      '1': '$routine no tiene alertas los lunes.',
+      '2': '$routine no tiene alertas los martes.',
+      '3': '$routine no tiene alertas los miércoles.',
+      '4': '$routine no tiene alertas los jueves.',
+      '5': '$routine no tiene alertas los viernes.',
+      '6': '$routine no tiene alertas los sábados.',
+      'other': '$routine no tiene alertas los domingos.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String tasksWithoutAlerts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count tareas no tendrán alertas. Abre la rutina para corregir sus horarios.',
+      one:
+          '1 tarea no tendrá alertas. Abre la rutina para corregir su horario.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String openRoutine(String routine) {
+    return 'Abrir $routine';
+  }
+
+  @override
+  String get routinesNotOpened =>
+      'No se pudieron abrir tus rutinas. Cierra la app y vuelve a abrirla.';
+
+  @override
+  String get openingRoutines => 'Abriendo tus rutinas';
+
+  @override
+  String get bossWantsAPlan => 'El patrón quiere un plan';
+
+  @override
+  String get bossWantsAPlanHint =>
+      'Una rutina es el plan de toda tu semana: qué tareas y a qué hora. Haz una para el trabajo y otra para las vacaciones.';
+
+  @override
+  String get createRoutine => 'Crear una rutina';
+
+  @override
+  String get newRoutine => 'Nueva rutina';
+
+  @override
+  String get nameRoutine => 'Ponle un nombre a tu rutina';
+
+  @override
+  String get create => 'Crear';
+
+  @override
+  String get routineNotCreated => 'La rutina no se creó';
+
+  @override
+  String get nameCopy => 'Ponle un nombre a la copia';
+
+  @override
+  String copyOf(String routine) {
+    return 'Copia de $routine';
+  }
+
+  @override
+  String get duplicate => 'Duplicar';
+
+  @override
+  String duplicateRoutine(String routine) {
+    return 'Duplicar $routine';
+  }
+
+  @override
+  String get routineNotDuplicated => 'La rutina no se duplicó';
+
+  @override
+  String get routineNotDeleted => 'La rutina no se borró';
+
+  @override
+  String get deletingRoutine =>
+      'El plan desaparecerá. Sus tareas se quedan en tu biblioteca.';
+
+  @override
+  String taskCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tareas',
+      one: '1 tarea',
+      zero: 'Sin tareas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String taskCountAndDuration(String tasks, String duration) {
+    return '$tasks. $duration';
+  }
+
+  @override
+  String get routine => 'Rutina';
+
+  @override
+  String get routineNotOpened =>
+      'No se pudo abrir esta rutina. Cierra la app y vuelve a abrirla.';
+
+  @override
+  String get openingRoutine => 'Abriendo la rutina';
+
+  @override
+  String get routineDeleted => 'Esta rutina se borró.';
+
+  @override
+  String get routineEmpty => 'Aún no hay nada planeado';
+
+  @override
+  String get routineEmptyHint =>
+      'Agrega las tareas de tu semana. Un bloque de tiempo, como Trabajo de 08:00 a 16:00, puede tener otras tareas dentro.';
+
+  @override
+  String get addTask => 'Agregar una tarea';
+
+  @override
+  String get playingNotRead =>
+      'No se pudo leer qué rutina está activa, así que esta no se puede activar ni pausar. Cierra la app y vuelve a abrirla.';
+
+  @override
+  String get rename => 'Cambiar nombre';
+
+  @override
+  String get renameRoutine => 'Cambia el nombre de la rutina';
+
+  @override
+  String get routineNotRenamed => 'El nombre de la rutina no se cambió';
+
+  @override
+  String get blockEmpty =>
+      'Aún no tiene nada dentro. Abre otra tarea para ponerla aquí.';
+
+  @override
+  String get noSchedule => 'Sin horario';
+
+  @override
+  String get schedule => 'Horario';
+
+  @override
+  String taskInRoutine(String task, String routine) {
+    return '$task en $routine';
+  }
+
+  @override
+  String get scheduleNotSaved => 'El horario no se guardó';
+
+  @override
+  String get scheduleChangesLost => 'Se perderán tus cambios en este horario.';
+
+  @override
+  String get taskNotRead =>
+      'No se pudo leer esta tarea. Tus cambios siguen aquí.';
+
+  @override
+  String get taskNotOpened =>
+      'No se pudo abrir esta tarea. Cierra la app y vuelve a abrirla.';
+
+  @override
+  String get openingTask => 'Abriendo la tarea';
+
+  @override
+  String get taskGone =>
+      'Esta tarea ya no está. Se borró o se sacó de la rutina.';
+
+  @override
+  String get whereItApplies => '¿Dónde se aplica?';
+
+  @override
+  String whereItAppliesHint(String task) {
+    return 'El horario puede cambiar solo aquí o ser el nuevo horario habitual de $task en todas las rutinas que lo usan.';
+  }
+
+  @override
+  String scheduleNeedsBlock(String block) {
+    return 'El horario toma sus días u horas de $block, así que solo funciona en esta rutina.';
+  }
+
+  @override
+  String get scheduleOnlyHere =>
+      'Este horario solo puede aplicarse en esta rutina.';
+
+  @override
+  String get onlyInThisRoutine => 'Solo en esta rutina';
+
+  @override
+  String get everywhereInherited => 'En todas las rutinas que lo usan';
+
+  @override
+  String get takeOut => 'Sacar';
+
+  @override
+  String get takeOutOfRoutine => 'Sacar de la rutina';
+
+  @override
+  String takeOutQuestion(String task) {
+    return '¿Sacar $task de la rutina?';
+  }
+
+  @override
+  String takingOut(String routine) {
+    return 'Sale de $routine, pero se queda en tu biblioteca.';
+  }
+
+  @override
+  String get takingOutBlock =>
+      'Las tareas que tiene dentro se quedan y conservan sus días y horas.';
+
+  @override
+  String get taskNotTakenOut => 'La tarea no se sacó de la rutina';
+
+  @override
+  String sayWhen(String task) {
+    return 'Di cuándo toca $task en esta rutina.';
+  }
+
+  @override
+  String get theUsualSchedule => 'El horario habitual';
+
+  @override
+  String get theUsualScheduleHint =>
+      'Sigue los cambios que le hagas en otros lugares.';
+
+  @override
+  String get newSchedule => 'Un horario nuevo';
+
+  @override
+  String get newScheduleHint => 'Al guardar eliges dónde se aplica.';
+
+  @override
+  String get onlyInThisRoutineHint =>
+      'No sigue el horario habitual de la tarea.';
+
+  @override
+  String get backToUsualSchedule => 'Volver al horario habitual';
+
+  @override
+  String get isABlock =>
+      'Un bloque de tiempo. Otras tareas de la rutina pueden ir dentro.';
+
+  @override
+  String get placeInRoutine => 'Lugar en la rutina';
+
+  @override
+  String get notInABlock => 'Sin bloque';
+
+  @override
+  String alertsOutsideBlock(String block) {
+    return 'Algunas alertas quedan fuera de los días u horas de $block.';
+  }
+
+  @override
+  String useDaysAndHoursOf(String block) {
+    return 'Usar los días y horas de $block';
+  }
+
+  @override
+  String get libraryNotOpened =>
+      'No se pudo abrir tu biblioteca. Cierra la app y vuelve a abrirla.';
+
+  @override
+  String get openingLibrary => 'Abriendo tu biblioteca';
+
+  @override
+  String get bossHasNothing => 'El patrón no tiene por qué gritar';
+
+  @override
+  String get bossHasNothingHint =>
+      'Dale una tarea: algo que quieras hacer, como ir al gimnasio o estudiar inglés. Crea la tuya o toma una del banco.';
+
+  @override
+  String get createTask => 'Crear una tarea';
+
+  @override
+  String get openTaskBank => 'Abrir el banco de tareas';
+
+  @override
+  String get newTask => 'Nueva tarea';
+
+  @override
+  String inRoutines(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'en $count rutinas',
+      one: 'en 1 rutina',
+      zero: 'aún sin rutina',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pickTask => 'Elige una tarea para cambiarla.';
+
+  @override
+  String get taskNotSaved => 'La tarea no se guardó';
+
+  @override
+  String get taskNotDeleted => 'La tarea no se borró';
+
+  @override
+  String deletingTask(String task, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$task se usa en $count rutinas. También se sacará de ellas.',
+      one: '$task se usa en 1 rutina. También se sacará de ella.',
+      zero: 'Desaparecerá de tu biblioteca.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bankHint =>
+      'Elige una tarea lista para usar y cambia lo que quieras.';
+
+  @override
+  String get subjectLanguages => 'Idiomas';
+
+  @override
+  String get subjectWork => 'Trabajo';
+
+  @override
+  String get subjectHealthyHabits => 'Hábitos saludables';
+
+  @override
+  String get yourLibrary => 'Tu biblioteca';
+
+  @override
+  String get libraryNotRead => 'No se pudo abrir tu biblioteca.';
+
+  @override
+  String get libraryEmpty =>
+      'Tu biblioteca está vacía. Toma una tarea del banco o crea una nueva.';
 }

@@ -526,4 +526,402 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get deleteTask => 'Delete task';
+
+  @override
+  String get taskBank => 'Task bank';
+
+  @override
+  String get delete => 'Delete';
+
+  @override
+  String deleteNamed(String name) {
+    return 'Delete $name';
+  }
+
+  @override
+  String deleteQuestion(String name) {
+    return 'Delete $name?';
+  }
+
+  @override
+  String get keepIt => 'Keep it';
+
+  @override
+  String get pause => 'Pause';
+
+  @override
+  String pauseRoutine(String routine) {
+    return 'Pause $routine';
+  }
+
+  @override
+  String get playing => 'Playing';
+
+  @override
+  String get routineNotPlayed => 'The routine was not played';
+
+  @override
+  String get routineNotPaused => 'The routine was not paused';
+
+  @override
+  String get tasksNotOpened =>
+      'Your tasks could not be opened. Close the app and open it again.';
+
+  @override
+  String get openingDay => 'Opening your day';
+
+  @override
+  String get bossIsQuiet => 'The boss is quiet';
+
+  @override
+  String get bossIsQuietHint =>
+      'He does not like it. Play a routine, and its tasks of the day show up here.';
+
+  @override
+  String get chooseRoutine => 'Choose a routine';
+
+  @override
+  String noAlertsOnDay(String routine, String weekday) {
+    String _temp0 = intl.Intl.selectLogic(weekday, {
+      '1': '$routine has no alerts on Mondays.',
+      '2': '$routine has no alerts on Tuesdays.',
+      '3': '$routine has no alerts on Wednesdays.',
+      '4': '$routine has no alerts on Thursdays.',
+      '5': '$routine has no alerts on Fridays.',
+      '6': '$routine has no alerts on Saturdays.',
+      'other': '$routine has no alerts on Sundays.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String tasksWithoutAlerts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count tasks will not alert. Open the routine to fix their schedules.',
+      one: '1 task will not alert. Open the routine to fix its schedule.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String openRoutine(String routine) {
+    return 'Open $routine';
+  }
+
+  @override
+  String get routinesNotOpened =>
+      'Your routines could not be opened. Close the app and open it again.';
+
+  @override
+  String get openingRoutines => 'Opening your routines';
+
+  @override
+  String get bossWantsAPlan => 'The boss wants a plan';
+
+  @override
+  String get bossWantsAPlanHint =>
+      'A routine is a plan for your whole week, made of tasks and when to do them. Make one for work, another for vacation.';
+
+  @override
+  String get createRoutine => 'Create a routine';
+
+  @override
+  String get newRoutine => 'New routine';
+
+  @override
+  String get nameRoutine => 'Name your routine';
+
+  @override
+  String get create => 'Create';
+
+  @override
+  String get routineNotCreated => 'The routine was not created';
+
+  @override
+  String get nameCopy => 'Name the copy';
+
+  @override
+  String copyOf(String routine) {
+    return '$routine copy';
+  }
+
+  @override
+  String get duplicate => 'Duplicate';
+
+  @override
+  String duplicateRoutine(String routine) {
+    return 'Duplicate $routine';
+  }
+
+  @override
+  String get routineNotDuplicated => 'The routine was not duplicated';
+
+  @override
+  String get routineNotDeleted => 'The routine was not deleted';
+
+  @override
+  String get deletingRoutine =>
+      'The plan will be gone. Its tasks stay in your library.';
+
+  @override
+  String taskCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks',
+      one: '1 task',
+      zero: 'No tasks yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String taskCountAndDuration(String tasks, String duration) {
+    return '$tasks. $duration';
+  }
+
+  @override
+  String get routine => 'Routine';
+
+  @override
+  String get routineNotOpened =>
+      'This routine could not be opened. Close the app and open it again.';
+
+  @override
+  String get openingRoutine => 'Opening the routine';
+
+  @override
+  String get routineDeleted => 'This routine was deleted.';
+
+  @override
+  String get routineEmpty => 'Nothing planned yet';
+
+  @override
+  String get routineEmptyHint =>
+      'Add the tasks of your week. A time block, such as Work from 08:00 to 16:00, can have other tasks inside.';
+
+  @override
+  String get addTask => 'Add a task';
+
+  @override
+  String get playingNotRead =>
+      'What is playing could not be read, so this routine cannot be played or paused. Close the app and open it again.';
+
+  @override
+  String get rename => 'Rename';
+
+  @override
+  String get renameRoutine => 'Rename the routine';
+
+  @override
+  String get routineNotRenamed => 'The routine was not renamed';
+
+  @override
+  String get blockEmpty =>
+      'Nothing inside yet. Open another task to place it here.';
+
+  @override
+  String get noSchedule => 'No schedule';
+
+  @override
+  String get schedule => 'Schedule';
+
+  @override
+  String taskInRoutine(String task, String routine) {
+    return '$task in $routine';
+  }
+
+  @override
+  String get scheduleNotSaved => 'The schedule was not saved';
+
+  @override
+  String get scheduleChangesLost =>
+      'Your changes to this schedule will be lost.';
+
+  @override
+  String get taskNotRead =>
+      'This task could not be read. Your changes are still here.';
+
+  @override
+  String get taskNotOpened =>
+      'This task could not be opened. Close the app and open it again.';
+
+  @override
+  String get openingTask => 'Opening the task';
+
+  @override
+  String get taskGone =>
+      'This task is gone. It was deleted, or taken out of the routine.';
+
+  @override
+  String get whereItApplies => 'Where does it apply?';
+
+  @override
+  String whereItAppliesHint(String task) {
+    return 'The schedule can change only here, or be the new usual schedule of $task in every routine that inherits it.';
+  }
+
+  @override
+  String scheduleNeedsBlock(String block) {
+    return 'The schedule takes its days or hours from $block, so it only works in this routine.';
+  }
+
+  @override
+  String get scheduleOnlyHere => 'This one can only apply in this routine.';
+
+  @override
+  String get onlyInThisRoutine => 'Only in this routine';
+
+  @override
+  String get everywhereInherited => 'Everywhere it is inherited';
+
+  @override
+  String get takeOut => 'Take out';
+
+  @override
+  String get takeOutOfRoutine => 'Take out of the routine';
+
+  @override
+  String takeOutQuestion(String task) {
+    return 'Take $task out?';
+  }
+
+  @override
+  String takingOut(String routine) {
+    return 'It leaves $routine, but stays in your library.';
+  }
+
+  @override
+  String get takingOutBlock =>
+      'The tasks inside stay and keep their days and hours.';
+
+  @override
+  String get taskNotTakenOut => 'The task was not taken out';
+
+  @override
+  String sayWhen(String task) {
+    return 'Say when $task happens in this routine.';
+  }
+
+  @override
+  String get theUsualSchedule => 'The usual schedule';
+
+  @override
+  String get theUsualScheduleHint =>
+      'It follows the changes you make to it in other places.';
+
+  @override
+  String get newSchedule => 'A new schedule';
+
+  @override
+  String get newScheduleHint => 'Where it applies is asked when you save.';
+
+  @override
+  String get onlyInThisRoutineHint =>
+      'It does not follow the usual schedule of the task.';
+
+  @override
+  String get backToUsualSchedule => 'Go back to the usual schedule';
+
+  @override
+  String get isABlock =>
+      'A time block. Other tasks of the routine can go inside it.';
+
+  @override
+  String get placeInRoutine => 'Place in the routine';
+
+  @override
+  String get notInABlock => 'Not in a block';
+
+  @override
+  String alertsOutsideBlock(String block) {
+    return 'Some alerts fall outside $block\'s days or hours.';
+  }
+
+  @override
+  String useDaysAndHoursOf(String block) {
+    return 'Use $block\'s days and hours';
+  }
+
+  @override
+  String get libraryNotOpened =>
+      'Your library could not be opened. Close the app and open it again.';
+
+  @override
+  String get openingLibrary => 'Opening your library';
+
+  @override
+  String get bossHasNothing => 'The boss has nothing to shout about';
+
+  @override
+  String get bossHasNothingHint =>
+      'Give him a task: something you want to do, like going to the gym or studying English. Create your own, or take one from the bank.';
+
+  @override
+  String get createTask => 'Create a task';
+
+  @override
+  String get openTaskBank => 'Open the task bank';
+
+  @override
+  String get newTask => 'New task';
+
+  @override
+  String inRoutines(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'in $count routines',
+      one: 'in 1 routine',
+      zero: 'not in a routine yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pickTask => 'Pick a task to change it.';
+
+  @override
+  String get taskNotSaved => 'The task was not saved';
+
+  @override
+  String get taskNotDeleted => 'The task was not deleted';
+
+  @override
+  String deletingTask(String task, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$task is used in $count routines. It will be taken out of them too.',
+      one: '$task is used in 1 routine. It will be taken out of it too.',
+      zero: 'It will be gone from your library.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get bankHint => 'Pick a ready-made task and change what you like.';
+
+  @override
+  String get subjectLanguages => 'Languages';
+
+  @override
+  String get subjectWork => 'Work';
+
+  @override
+  String get subjectHealthyHabits => 'Healthy habits';
+
+  @override
+  String get yourLibrary => 'Your library';
+
+  @override
+  String get libraryNotRead => 'Your library could not be opened.';
+
+  @override
+  String get libraryEmpty =>
+      'Your library is empty. Take a task from the bank, or create a new one.';
 }

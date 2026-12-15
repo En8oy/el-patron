@@ -909,6 +909,606 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Delete task'**
   String get deleteTask;
+
+  /// No description provided for @taskBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Task bank'**
+  String get taskBank;
+
+  /// No description provided for @delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get delete;
+
+  /// The button, for screen readers. The name of a routine
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}'**
+  String deleteNamed(String name);
+
+  /// The name of a routine or a task
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String deleteQuestion(String name);
+
+  /// The button that does not delete a routine or a task, or take a task out
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get keepIt;
+
+  /// No description provided for @pause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get pause;
+
+  /// No description provided for @pauseRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause {routine}'**
+  String pauseRoutine(String routine);
+
+  /// Marks the routine that plays
+  ///
+  /// In en, this message translates to:
+  /// **'Playing'**
+  String get playing;
+
+  /// No description provided for @routineNotPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'The routine was not played'**
+  String get routineNotPlayed;
+
+  /// No description provided for @routineNotPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'The routine was not paused'**
+  String get routineNotPaused;
+
+  /// No description provided for @tasksNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Your tasks could not be opened. Close the app and open it again.'**
+  String get tasksNotOpened;
+
+  /// No description provided for @openingDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening your day'**
+  String get openingDay;
+
+  /// No description provided for @bossIsQuiet.
+  ///
+  /// In en, this message translates to:
+  /// **'The boss is quiet'**
+  String get bossIsQuiet;
+
+  /// No description provided for @bossIsQuietHint.
+  ///
+  /// In en, this message translates to:
+  /// **'He does not like it. Play a routine, and its tasks of the day show up here.'**
+  String get bossIsQuietHint;
+
+  /// No description provided for @chooseRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a routine'**
+  String get chooseRoutine;
+
+  /// The weekday is a number from 1, Monday, to 7, Sunday, which is the last case
+  ///
+  /// In en, this message translates to:
+  /// **'{weekday, select, 1{{routine} has no alerts on Mondays.} 2{{routine} has no alerts on Tuesdays.} 3{{routine} has no alerts on Wednesdays.} 4{{routine} has no alerts on Thursdays.} 5{{routine} has no alerts on Fridays.} 6{{routine} has no alerts on Saturdays.} other{{routine} has no alerts on Sundays.}}'**
+  String noAlertsOnDay(String routine, String weekday);
+
+  /// No description provided for @tasksWithoutAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task will not alert. Open the routine to fix its schedule.} other{{count} tasks will not alert. Open the routine to fix their schedules.}}'**
+  String tasksWithoutAlerts(int count);
+
+  /// No description provided for @openRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {routine}'**
+  String openRoutine(String routine);
+
+  /// No description provided for @routinesNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Your routines could not be opened. Close the app and open it again.'**
+  String get routinesNotOpened;
+
+  /// No description provided for @openingRoutines.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening your routines'**
+  String get openingRoutines;
+
+  /// No description provided for @bossWantsAPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'The boss wants a plan'**
+  String get bossWantsAPlan;
+
+  /// No description provided for @bossWantsAPlanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A routine is a plan for your whole week, made of tasks and when to do them. Make one for work, another for vacation.'**
+  String get bossWantsAPlanHint;
+
+  /// No description provided for @createRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a routine'**
+  String get createRoutine;
+
+  /// No description provided for @newRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'New routine'**
+  String get newRoutine;
+
+  /// No description provided for @nameRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Name your routine'**
+  String get nameRoutine;
+
+  /// No description provided for @create.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get create;
+
+  /// No description provided for @routineNotCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'The routine was not created'**
+  String get routineNotCreated;
+
+  /// No description provided for @nameCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Name the copy'**
+  String get nameCopy;
+
+  /// The name suggested for the copy of a routine
+  ///
+  /// In en, this message translates to:
+  /// **'{routine} copy'**
+  String copyOf(String routine);
+
+  /// No description provided for @duplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get duplicate;
+
+  /// No description provided for @duplicateRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate {routine}'**
+  String duplicateRoutine(String routine);
+
+  /// No description provided for @routineNotDuplicated.
+  ///
+  /// In en, this message translates to:
+  /// **'The routine was not duplicated'**
+  String get routineNotDuplicated;
+
+  /// No description provided for @routineNotDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The routine was not deleted'**
+  String get routineNotDeleted;
+
+  /// No description provided for @deletingRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'The plan will be gone. Its tasks stay in your library.'**
+  String get deletingRoutine;
+
+  /// How many tasks a routine has
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No tasks yet} =1{1 task} other{{count} tasks}}'**
+  String taskCount(int count);
+
+  /// How many tasks a routine has, and a sentence about how long it plays
+  ///
+  /// In en, this message translates to:
+  /// **'{tasks}. {duration}'**
+  String taskCountAndDuration(String tasks, String duration);
+
+  /// No description provided for @routine.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine'**
+  String get routine;
+
+  /// No description provided for @routineNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine could not be opened. Close the app and open it again.'**
+  String get routineNotOpened;
+
+  /// No description provided for @openingRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the routine'**
+  String get openingRoutine;
+
+  /// No description provided for @routineDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This routine was deleted.'**
+  String get routineDeleted;
+
+  /// No description provided for @routineEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing planned yet'**
+  String get routineEmpty;
+
+  /// No description provided for @routineEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the tasks of your week. A time block, such as Work from 08:00 to 16:00, can have other tasks inside.'**
+  String get routineEmptyHint;
+
+  /// No description provided for @addTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a task'**
+  String get addTask;
+
+  /// No description provided for @playingNotRead.
+  ///
+  /// In en, this message translates to:
+  /// **'What is playing could not be read, so this routine cannot be played or paused. Close the app and open it again.'**
+  String get playingNotRead;
+
+  /// No description provided for @rename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get rename;
+
+  /// The title of the dialog that asks for the new name
+  ///
+  /// In en, this message translates to:
+  /// **'Rename the routine'**
+  String get renameRoutine;
+
+  /// No description provided for @routineNotRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'The routine was not renamed'**
+  String get routineNotRenamed;
+
+  /// No description provided for @blockEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing inside yet. Open another task to place it here.'**
+  String get blockEmpty;
+
+  /// No description provided for @noSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'No schedule'**
+  String get noSchedule;
+
+  /// No description provided for @schedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get schedule;
+
+  /// A title
+  ///
+  /// In en, this message translates to:
+  /// **'{task} in {routine}'**
+  String taskInRoutine(String task, String routine);
+
+  /// No description provided for @scheduleNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The schedule was not saved'**
+  String get scheduleNotSaved;
+
+  /// No description provided for @scheduleChangesLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Your changes to this schedule will be lost.'**
+  String get scheduleChangesLost;
+
+  /// No description provided for @taskNotRead.
+  ///
+  /// In en, this message translates to:
+  /// **'This task could not be read. Your changes are still here.'**
+  String get taskNotRead;
+
+  /// No description provided for @taskNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'This task could not be opened. Close the app and open it again.'**
+  String get taskNotOpened;
+
+  /// No description provided for @openingTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the task'**
+  String get openingTask;
+
+  /// No description provided for @taskGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This task is gone. It was deleted, or taken out of the routine.'**
+  String get taskGone;
+
+  /// Asks about a changed schedule
+  ///
+  /// In en, this message translates to:
+  /// **'Where does it apply?'**
+  String get whereItApplies;
+
+  /// No description provided for @whereItAppliesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The schedule can change only here, or be the new usual schedule of {task} in every routine that inherits it.'**
+  String whereItAppliesHint(String task);
+
+  /// No description provided for @scheduleNeedsBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'The schedule takes its days or hours from {block}, so it only works in this routine.'**
+  String scheduleNeedsBlock(String block);
+
+  /// A sentence about the new schedule, after blockInUse
+  ///
+  /// In en, this message translates to:
+  /// **'This one can only apply in this routine.'**
+  String get scheduleOnlyHere;
+
+  /// No description provided for @onlyInThisRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Only in this routine'**
+  String get onlyInThisRoutine;
+
+  /// Where a new usual schedule applies
+  ///
+  /// In en, this message translates to:
+  /// **'Everywhere it is inherited'**
+  String get everywhereInherited;
+
+  /// No description provided for @takeOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Take out'**
+  String get takeOut;
+
+  /// No description provided for @takeOutOfRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Take out of the routine'**
+  String get takeOutOfRoutine;
+
+  /// No description provided for @takeOutQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Take {task} out?'**
+  String takeOutQuestion(String task);
+
+  /// No description provided for @takingOut.
+  ///
+  /// In en, this message translates to:
+  /// **'It leaves {routine}, but stays in your library.'**
+  String takingOut(String routine);
+
+  /// After takingOut, for a time block
+  ///
+  /// In en, this message translates to:
+  /// **'The tasks inside stay and keep their days and hours.'**
+  String get takingOutBlock;
+
+  /// No description provided for @taskNotTakenOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The task was not taken out'**
+  String get taskNotTakenOut;
+
+  /// No description provided for @sayWhen.
+  ///
+  /// In en, this message translates to:
+  /// **'Say when {task} happens in this routine.'**
+  String sayWhen(String task);
+
+  /// Says which schedule a task follows in a routine
+  ///
+  /// In en, this message translates to:
+  /// **'The usual schedule'**
+  String get theUsualSchedule;
+
+  /// No description provided for @theUsualScheduleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It follows the changes you make to it in other places.'**
+  String get theUsualScheduleHint;
+
+  /// No description provided for @newSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'A new schedule'**
+  String get newSchedule;
+
+  /// No description provided for @newScheduleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Where it applies is asked when you save.'**
+  String get newScheduleHint;
+
+  /// No description provided for @onlyInThisRoutineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It does not follow the usual schedule of the task.'**
+  String get onlyInThisRoutineHint;
+
+  /// No description provided for @backToUsualSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to the usual schedule'**
+  String get backToUsualSchedule;
+
+  /// No description provided for @isABlock.
+  ///
+  /// In en, this message translates to:
+  /// **'A time block. Other tasks of the routine can go inside it.'**
+  String get isABlock;
+
+  /// The label of the choice of a time block
+  ///
+  /// In en, this message translates to:
+  /// **'Place in the routine'**
+  String get placeInRoutine;
+
+  /// No description provided for @notInABlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in a block'**
+  String get notInABlock;
+
+  /// No description provided for @alertsOutsideBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Some alerts fall outside {block}\'s days or hours.'**
+  String alertsOutsideBlock(String block);
+
+  /// No description provided for @useDaysAndHoursOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {block}\'s days and hours'**
+  String useDaysAndHoursOf(String block);
+
+  /// No description provided for @libraryNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library could not be opened. Close the app and open it again.'**
+  String get libraryNotOpened;
+
+  /// No description provided for @openingLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening your library'**
+  String get openingLibrary;
+
+  /// No description provided for @bossHasNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'The boss has nothing to shout about'**
+  String get bossHasNothing;
+
+  /// No description provided for @bossHasNothingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Give him a task: something you want to do, like going to the gym or studying English. Create your own, or take one from the bank.'**
+  String get bossHasNothingHint;
+
+  /// No description provided for @createTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a task'**
+  String get createTask;
+
+  /// No description provided for @openTaskBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the task bank'**
+  String get openTaskBank;
+
+  /// No description provided for @newTask.
+  ///
+  /// In en, this message translates to:
+  /// **'New task'**
+  String get newTask;
+
+  /// Part of what a task is about, in a list
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{not in a routine yet} =1{in 1 routine} other{in {count} routines}}'**
+  String inRoutines(int count);
+
+  /// No description provided for @pickTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a task to change it.'**
+  String get pickTask;
+
+  /// No description provided for @taskNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The task was not saved'**
+  String get taskNotSaved;
+
+  /// No description provided for @taskNotDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The task was not deleted'**
+  String get taskNotDeleted;
+
+  /// The count is of the routines that use the task
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{It will be gone from your library.} =1{{task} is used in 1 routine. It will be taken out of it too.} other{{task} is used in {count} routines. It will be taken out of them too.}}'**
+  String deletingTask(String task, int count);
+
+  /// No description provided for @bankHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a ready-made task and change what you like.'**
+  String get bankHint;
+
+  /// A group of tasks to practice them
+  ///
+  /// In en, this message translates to:
+  /// **'Languages'**
+  String get subjectLanguages;
+
+  /// A group of tasks of the bank
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get subjectWork;
+
+  /// A group of tasks of the bank
+  ///
+  /// In en, this message translates to:
+  /// **'Healthy habits'**
+  String get subjectHealthyHabits;
+
+  /// No description provided for @yourLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library'**
+  String get yourLibrary;
+
+  /// No description provided for @libraryNotRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library could not be opened.'**
+  String get libraryNotRead;
+
+  /// No description provided for @libraryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library is empty. Take a task from the bank, or create a new one.'**
+  String get libraryEmpty;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

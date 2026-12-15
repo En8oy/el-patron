@@ -43,7 +43,7 @@ class TaskScreen extends StatelessWidget {
         task: task,
         inLibrary: inLibrary,
         header: ScreenBand(
-          title: inLibrary ? task!.name : 'New task',
+          title: inLibrary ? task!.name : context.texts.newTask,
           maxWidth: editFormWidth(MediaQuery.widthOf(context)),
         ),
       ),
@@ -79,8 +79,9 @@ class TaskEditor extends StatefulWidget {
 class TaskEditorState extends State<TaskEditor> with SingleWrite {
   final _form = GlobalKey<TaskFormState>();
 
-  /// See [TaskForm.blockProblem].
-  String? _blockProblem;
+  /// Why the last save was refused. Its text is made in [build], so that it
+  /// follows the language.
+  BlockInUse? _refusal;
 
   /// See [EditFormState.confirmLeave].
   Future<bool> confirmLeave() async =>
@@ -92,42 +93,29 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
     onClose == null ? closePage(saved) : onClose();
   }
 
-  Future<void> _save(Task task) => write('The task was not saved', () async {
-    setState(() => _blockProblem = null);
+  Future<void> _save(Task task) => write(context.texts.taskNotSaved, () async {
+    setState(() => _refusal = null);
     try {
       await widget.tasks.save(task);
     } on BlockInUse catch (refusal) {
       if (!mounted) return;
-      setState(
-        () => _blockProblem = blockInUseText(
-          refusal.taskName,
-          refusal.routines,
-          context.texts,
-        ),
-      );
+      setState(() => _refusal = refusal);
       return;
     }
     _close(task);
   });
 
   Future<void> _delete(Task task) =>
-      write('The task was not deleted', () async {
+      write(context.texts.taskNotDeleted, () async {
         final routines = await widget.tasks.routinesUsing(task.id);
         if (!mounted) return;
+        final texts = context.texts;
         final confirmed = await confirm(
           context,
-          title: 'Delete ${task.name}?',
-          message: switch (routines) {
-            0 => 'It will be gone from your library.',
-            1 =>
-              '${task.name} is used in 1 routine. It will be taken out of it '
-                  'too.',
-            _ =>
-              '${task.name} is used in $routines routines. It will be taken '
-                  'out of them too.',
-          },
-          action: 'Delete',
-          cancel: 'Keep it',
+          title: texts.deleteQuestion(task.name),
+          message: texts.deletingTask(task.name, routines),
+          action: texts.delete,
+          cancel: texts.keepIt,
         );
         if (!confirmed) return;
         await widget.tasks.delete(task.id);
@@ -141,7 +129,14 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
     inLibrary: widget.inLibrary,
     header: widget.header,
     busy: isBusy,
-    blockProblem: _blockProblem,
+    blockProblem: switch (_refusal) {
+      null => null,
+      BlockInUse(:final taskName, :final routines) => blockInUseText(
+        taskName,
+        routines,
+        context.texts,
+      ),
+    },
     onSave: _save,
     onCancel: widget.onClose,
     onDelete: widget.inLibrary ? () => _delete(widget.task!) : null,

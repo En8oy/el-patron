@@ -194,7 +194,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Hoy'), findsNWidgets(2));
     expect(
-      find.textContaining('Your tasks could not be opened'),
+      find.textContaining('No se pudieron abrir tus tareas'),
       findsOneWidget,
     );
 

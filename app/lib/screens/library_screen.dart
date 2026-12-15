@@ -98,18 +98,15 @@ class LibraryScreenState extends State<LibraryScreen> {
         stream: _routines,
         builder: (context, routines) {
           if (tasks.hasError || routines.hasError) {
-            const notice = ProblemNotice(
-              'Your library could not be opened. Close the app and open it '
-              'again.',
-            );
+            final notice = ProblemNotice(context.texts.libraryNotOpened);
             // An open form stays, with what was typed in it.
             return _open == null
                 ? _page(notice)
                 : _besideEditor(
                     context,
-                    const SingleChildScrollView(
+                    SingleChildScrollView(
                       primary: false,
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: notice,
                     ),
                   );
@@ -117,7 +114,7 @@ class LibraryScreenState extends State<LibraryScreen> {
           if (!tasks.hasData || !routines.hasData) {
             return _page(
               Text(
-                'Opening your library',
+                context.texts.openingLibrary,
                 style: ShadTheme.of(context).textTheme.p,
               ),
             );
@@ -129,7 +126,8 @@ class LibraryScreenState extends State<LibraryScreen> {
   );
 
   /// The band with a single thing under it.
-  Widget _page(Widget child) => BandPage(title: 'Library', child: child);
+  Widget _page(Widget child) =>
+      BandPage(title: context.texts.library, child: child);
 
   Widget _library(
     BuildContext context,
@@ -141,15 +139,12 @@ class LibraryScreenState extends State<LibraryScreen> {
     if (tasks.isEmpty && open == null) {
       return _page(
         EmptyState(
-          title: 'The boss has nothing to shout about',
-          message:
-              'Give him a task: something you want to do, like going to the '
-              'gym or studying English. Create your own, or take one from the '
-              'bank.',
-          action: 'Create a task',
+          title: context.texts.bossHasNothing,
+          message: context.texts.bossHasNothingHint,
+          action: context.texts.createTask,
           onAction: () => _edit(null),
           more: GrowingButton(
-            label: 'Open the task bank',
+            label: context.texts.openTaskBank,
             icon: LucideIcons.libraryBig,
             large: true,
             onPressed: _openBank,
@@ -191,10 +186,18 @@ class LibraryScreenState extends State<LibraryScreen> {
   }
 
   Widget _band() => ScreenBand(
-    title: 'Library',
+    title: context.texts.library,
     actions: [
-      (label: 'New task', icon: LucideIcons.plus, onPressed: () => _edit(null)),
-      (label: 'Task bank', icon: LucideIcons.libraryBig, onPressed: _openBank),
+      (
+        label: context.texts.newTask,
+        icon: LucideIcons.plus,
+        onPressed: () => _edit(null),
+      ),
+      (
+        label: context.texts.taskBank,
+        icon: LucideIcons.libraryBig,
+        onPressed: _openBank,
+      ),
     ],
   );
 
@@ -251,7 +254,7 @@ class LibraryScreenState extends State<LibraryScreen> {
   }
 
   Widget _editor(_Open open, bool wide) {
-    final title = open.task?.name ?? 'New task';
+    final title = open.task?.name ?? context.texts.newTask;
     return TaskEditor(
       key: open.editor,
       tasks: widget.tasks,
@@ -267,12 +270,10 @@ String _detail(Task task, List<Routine> routines, AppTexts texts) {
   final count = routines
       .where((r) => r.entries.any((e) => e.task.id == task.id))
       .length;
-  final usage = switch (count) {
-    0 => 'not in a routine yet',
-    1 => 'in 1 routine',
-    _ => 'in $count routines',
-  };
-  return [?task.goal?.textIn(texts), usage].join(', ').capitalized;
+  return [
+    ?task.goal?.textIn(texts),
+    texts.inRoutines(count),
+  ].join(', ').capitalized;
 }
 
 class _PaneTitle extends StatelessWidget {
@@ -295,7 +296,7 @@ class _NothingOpen extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(24),
     child: Text(
-      'Pick a task to change it.',
+      context.texts.pickTask,
       style: ShadTheme.of(context).textTheme.muted,
     ),
   );

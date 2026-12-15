@@ -77,12 +77,12 @@ class _RoutineScreenState extends State<RoutineScreen>
   );
 
   Future<void> _rename(String current) =>
-      write('The routine was not renamed', () async {
+      write(context.texts.routineNotRenamed, () async {
         final name = await askName(
           context,
-          title: 'Rename the routine',
+          title: context.texts.renameRoutine,
           initial: current,
-          action: 'Rename',
+          action: context.texts.rename,
         );
         if (name == null) return;
         await widget.routines.update(
@@ -103,30 +103,24 @@ class _RoutineScreenState extends State<RoutineScreen>
         builder: (context, playing) => StreamBuilder(
           stream: _routine,
           builder: (context, snapshot) {
+            final texts = context.texts;
             final routine = snapshot.data;
             if (snapshot.hasError) {
-              return _page(
-                const ProblemNotice(
-                  'This routine could not be opened. Close the app and open it '
-                  'again.',
-                ),
-              );
+              return _page(ProblemNotice(texts.routineNotOpened));
             }
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return _message('Opening the routine');
+              return _message(texts.openingRoutine);
             }
             if (routine == null) {
-              return _message('This routine was deleted.');
+              return _message(texts.routineDeleted);
             }
             final current = playing.data?.playing;
             final plays = current?.routine.id == routine.id;
             final content = routine.entries.isEmpty
                 ? EmptyState(
-                    title: 'Nothing planned yet',
-                    message:
-                        'Add the tasks of your week. A time block, such as Work '
-                        'from 08:00 to 16:00, can have other tasks inside.',
-                    action: 'Add a task',
+                    title: texts.routineEmpty,
+                    message: texts.routineEmptyHint,
+                    action: texts.addTask,
                     onAction: _add,
                   )
                 : _week(context, routine);
@@ -139,33 +133,33 @@ class _RoutineScreenState extends State<RoutineScreen>
                       children: [
                         Padding(
                           padding: EdgeInsets.symmetric(horizontal: overhang),
-                          child: const ProblemNotice(
-                            'What is playing could not be read, so this routine '
-                            'cannot be played or paused. Close the app and open '
-                            'it again.',
-                          ),
+                          child: ProblemNotice(texts.playingNotRead),
                         ),
                         content,
                       ],
                     )
                   : content,
               title: routine.name,
-              status: plays ? 'Playing' : null,
+              status: plays ? texts.playing : null,
               subtitle: plays
-                  ? current!.duration(playing.data!.now, context.texts)
+                  ? current!.duration(playing.data!.now, texts)
                   : null,
               actions: [
                 // Left out until it is known which one it is.
                 if (plays)
-                  (label: 'Pause', icon: LucideIcons.pause, onPressed: pause)
+                  (
+                    label: texts.pause,
+                    icon: LucideIcons.pause,
+                    onPressed: pause,
+                  )
                 else if (playing.hasData)
                   (
-                    label: 'Play',
+                    label: texts.play,
                     icon: LucideIcons.play,
                     onPressed: () => play(routine),
                   ),
                 (
-                  label: 'Rename',
+                  label: texts.rename,
                   icon: LucideIcons.pencil,
                   onPressed: () => _rename(routine.name),
                 ),
@@ -180,13 +174,13 @@ class _RoutineScreenState extends State<RoutineScreen>
 
   Widget _page(
     Widget child, {
-    String title = 'Routine',
+    String? title,
     String? status,
     String? subtitle,
     List<BandAction> actions = const [],
     double overhang = 0,
   }) => BandPage(
-    title: title,
+    title: title ?? context.texts.routine,
     status: status,
     subtitle: subtitle,
     // Unlike pop, it obeys the PopScope.
@@ -236,7 +230,7 @@ class _RoutineScreenState extends State<RoutineScreen>
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: TaskRow.overhang),
           child: GrowingButton(
-            label: 'Add a task',
+            label: context.texts.addTask,
             icon: LucideIcons.plus,
             large: true,
             fills: true,
@@ -270,7 +264,7 @@ class _RoutineScreenState extends State<RoutineScreen>
                 8,
               ),
               child: Text(
-                'Nothing inside yet. Open another task to place it here.',
+                context.texts.blockEmpty,
                 style: theme.textTheme.muted,
               ),
             ),
@@ -281,15 +275,15 @@ class _RoutineScreenState extends State<RoutineScreen>
 
   /// An entry, with what is wrong with it under its name.
   Widget _row(Routine routine, RoutineEntry entry, {bool isBlock = false}) {
-    final warning = routine.warningFor(entry, context.texts);
+    final texts = context.texts;
+    final warning = routine.warningFor(entry, texts);
     return Column(
       key: ValueKey(entry.id),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TaskRow(
           name: entry.task.name,
-          detail:
-              routine.scheduleOf(entry)?.textIn(context.texts) ?? 'No schedule',
+          detail: routine.scheduleOf(entry)?.textIn(texts) ?? texts.noSchedule,
           time: isBlock ? null : '${_startOf(routine, entry) ?? ''}',
           isBlock: isBlock,
           onPressed: () => _openEntry(EntryToOpen.existing(entry.id)),

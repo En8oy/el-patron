@@ -366,5 +366,254 @@
   "routinesKeepSchedule": "Routines that already use the schedule keep it.",
   "removeUsualSchedule": "Remove the usual schedule",
   "addUsualSchedule": "Add a usual schedule",
-  "deleteTask": "Delete task"
+  "deleteTask": "Delete task",
+  "taskBank": "Task bank",
+  "delete": "Delete",
+  "deleteNamed": "Delete {name}",
+  "@deleteNamed": {
+    "description": "The button, for screen readers. The name of a routine",
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "deleteQuestion": "Delete {name}?",
+  "@deleteQuestion": {
+    "description": "The name of a routine or a task",
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "keepIt": "Keep it",
+  "@keepIt": {
+    "description": "The button that does not delete a routine or a task, or take a task out"
+  },
+  "pause": "Pause",
+  "pauseRoutine": "Pause {routine}",
+  "@pauseRoutine": {
+    "placeholders": {
+      "routine": {"type": "String"}
+    }
+  },
+  "playing": "Playing",
+  "@playing": {
+    "description": "Marks the routine that plays"
+  },
+  "routineNotPlayed": "The routine was not played",
+  "routineNotPaused": "The routine was not paused",
+  "tasksNotOpened": "Your tasks could not be opened. Close the app and open it again.",
+  "openingDay": "Opening your day",
+  "bossIsQuiet": "The boss is quiet",
+  "bossIsQuietHint": "He does not like it. Play a routine, and its tasks of the day show up here.",
+  "chooseRoutine": "Choose a routine",
+  "noAlertsOnDay": "{weekday, select, 1{{routine} has no alerts on Mondays.} 2{{routine} has no alerts on Tuesdays.} 3{{routine} has no alerts on Wednesdays.} 4{{routine} has no alerts on Thursdays.} 5{{routine} has no alerts on Fridays.} 6{{routine} has no alerts on Saturdays.} other{{routine} has no alerts on Sundays.}}",
+  "@noAlertsOnDay": {
+    "description": "The weekday is a number from 1, Monday, to 7, Sunday, which is the last case",
+    "placeholders": {
+      "routine": {"type": "String"},
+      "weekday": {"type": "String"}
+    }
+  },
+  "tasksWithoutAlerts": "{count, plural, =1{1 task will not alert. Open the routine to fix its schedule.} other{{count} tasks will not alert. Open the routine to fix their schedules.}}",
+  "@tasksWithoutAlerts": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "openRoutine": "Open {routine}",
+  "@openRoutine": {
+    "placeholders": {
+      "routine": {"type": "String"}
+    }
+  },
+  "routinesNotOpened": "Your routines could not be opened. Close the app and open it again.",
+  "openingRoutines": "Opening your routines",
+  "bossWantsAPlan": "The boss wants a plan",
+  "bossWantsAPlanHint": "A routine is a plan for your whole week, made of tasks and when to do them. Make one for work, another for vacation.",
+  "createRoutine": "Create a routine",
+  "newRoutine": "New routine",
+  "nameRoutine": "Name your routine",
+  "create": "Create",
+  "routineNotCreated": "The routine was not created",
+  "nameCopy": "Name the copy",
+  "copyOf": "{routine} copy",
+  "@copyOf": {
+    "description": "The name suggested for the copy of a routine",
+    "placeholders": {
+      "routine": {"type": "String"}
+    }
+  },
+  "duplicate": "Duplicate",
+  "duplicateRoutine": "Duplicate {routine}",
+  "@duplicateRoutine": {
+    "placeholders": {
+      "routine": {"type": "String"}
+    }
+  },
+  "routineNotDuplicated": "The routine was not duplicated",
+  "routineNotDeleted": "The routine was not deleted",
+  "deletingRoutine": "The plan will be gone. Its tasks stay in your library.",
+  "taskCount": "{count, plural, =0{No tasks yet} =1{1 task} other{{count} tasks}}",
+  "@taskCount": {
+    "description": "How many tasks a routine has",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "taskCountAndDuration": "{tasks}. {duration}",
+  "@taskCountAndDuration": {
+    "description": "How many tasks a routine has, and a sentence about how long it plays",
+    "placeholders": {
+      "tasks": {"type": "String"},
+      "duration": {"type": "String"}
+    }
+  },
+  "routine": "Routine",
+  "routineNotOpened": "This routine could not be opened. Close the app and open it again.",
+  "openingRoutine": "Opening the routine",
+  "routineDeleted": "This routine was deleted.",
+  "routineEmpty": "Nothing planned yet",
+  "routineEmptyHint": "Add the tasks of your week. A time block, such as Work from 08:00 to 16:00, can have other tasks inside.",
+  "addTask": "Add a task",
+  "playingNotRead": "What is playing could not be read, so this routine cannot be played or paused. Close the app and open it again.",
+  "rename": "Rename",
+  "renameRoutine": "Rename the routine",
+  "@renameRoutine": {
+    "description": "The title of the dialog that asks for the new name"
+  },
+  "routineNotRenamed": "The routine was not renamed",
+  "blockEmpty": "Nothing inside yet. Open another task to place it here.",
+  "noSchedule": "No schedule",
+  "schedule": "Schedule",
+  "taskInRoutine": "{task} in {routine}",
+  "@taskInRoutine": {
+    "description": "A title",
+    "placeholders": {
+      "task": {"type": "String"},
+      "routine": {"type": "String"}
+    }
+  },
+  "scheduleNotSaved": "The schedule was not saved",
+  "scheduleChangesLost": "Your changes to this schedule will be lost.",
+  "taskNotRead": "This task could not be read. Your changes are still here.",
+  "taskNotOpened": "This task could not be opened. Close the app and open it again.",
+  "openingTask": "Opening the task",
+  "taskGone": "This task is gone. It was deleted, or taken out of the routine.",
+  "whereItApplies": "Where does it apply?",
+  "@whereItApplies": {
+    "description": "Asks about a changed schedule"
+  },
+  "whereItAppliesHint": "The schedule can change only here, or be the new usual schedule of {task} in every routine that inherits it.",
+  "@whereItAppliesHint": {
+    "placeholders": {
+      "task": {"type": "String"}
+    }
+  },
+  "scheduleNeedsBlock": "The schedule takes its days or hours from {block}, so it only works in this routine.",
+  "@scheduleNeedsBlock": {
+    "placeholders": {
+      "block": {"type": "String"}
+    }
+  },
+  "scheduleOnlyHere": "This one can only apply in this routine.",
+  "@scheduleOnlyHere": {
+    "description": "A sentence about the new schedule, after blockInUse"
+  },
+  "onlyInThisRoutine": "Only in this routine",
+  "everywhereInherited": "Everywhere it is inherited",
+  "@everywhereInherited": {
+    "description": "Where a new usual schedule applies"
+  },
+  "takeOut": "Take out",
+  "takeOutOfRoutine": "Take out of the routine",
+  "takeOutQuestion": "Take {task} out?",
+  "@takeOutQuestion": {
+    "placeholders": {
+      "task": {"type": "String"}
+    }
+  },
+  "takingOut": "It leaves {routine}, but stays in your library.",
+  "@takingOut": {
+    "placeholders": {
+      "routine": {"type": "String"}
+    }
+  },
+  "takingOutBlock": "The tasks inside stay and keep their days and hours.",
+  "@takingOutBlock": {
+    "description": "After takingOut, for a time block"
+  },
+  "taskNotTakenOut": "The task was not taken out",
+  "sayWhen": "Say when {task} happens in this routine.",
+  "@sayWhen": {
+    "placeholders": {
+      "task": {"type": "String"}
+    }
+  },
+  "theUsualSchedule": "The usual schedule",
+  "@theUsualSchedule": {
+    "description": "Says which schedule a task follows in a routine"
+  },
+  "theUsualScheduleHint": "It follows the changes you make to it in other places.",
+  "newSchedule": "A new schedule",
+  "newScheduleHint": "Where it applies is asked when you save.",
+  "onlyInThisRoutineHint": "It does not follow the usual schedule of the task.",
+  "backToUsualSchedule": "Go back to the usual schedule",
+  "isABlock": "A time block. Other tasks of the routine can go inside it.",
+  "placeInRoutine": "Place in the routine",
+  "@placeInRoutine": {
+    "description": "The label of the choice of a time block"
+  },
+  "notInABlock": "Not in a block",
+  "alertsOutsideBlock": "Some alerts fall outside {block}'s days or hours.",
+  "@alertsOutsideBlock": {
+    "placeholders": {
+      "block": {"type": "String"}
+    }
+  },
+  "useDaysAndHoursOf": "Use {block}'s days and hours",
+  "@useDaysAndHoursOf": {
+    "placeholders": {
+      "block": {"type": "String"}
+    }
+  },
+  "libraryNotOpened": "Your library could not be opened. Close the app and open it again.",
+  "openingLibrary": "Opening your library",
+  "bossHasNothing": "The boss has nothing to shout about",
+  "bossHasNothingHint": "Give him a task: something you want to do, like going to the gym or studying English. Create your own, or take one from the bank.",
+  "createTask": "Create a task",
+  "openTaskBank": "Open the task bank",
+  "newTask": "New task",
+  "inRoutines": "{count, plural, =0{not in a routine yet} =1{in 1 routine} other{in {count} routines}}",
+  "@inRoutines": {
+    "description": "Part of what a task is about, in a list",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "pickTask": "Pick a task to change it.",
+  "taskNotSaved": "The task was not saved",
+  "taskNotDeleted": "The task was not deleted",
+  "deletingTask": "{count, plural, =0{It will be gone from your library.} =1{{task} is used in 1 routine. It will be taken out of it too.} other{{task} is used in {count} routines. It will be taken out of them too.}}",
+  "@deletingTask": {
+    "description": "The count is of the routines that use the task",
+    "placeholders": {
+      "task": {"type": "String"},
+      "count": {"type": "int"}
+    }
+  },
+  "bankHint": "Pick a ready-made task and change what you like.",
+  "subjectLanguages": "Languages",
+  "@subjectLanguages": {
+    "description": "A group of tasks to practice them"
+  },
+  "subjectWork": "Work",
+  "@subjectWork": {
+    "description": "A group of tasks of the bank"
+  },
+  "subjectHealthyHabits": "Healthy habits",
+  "@subjectHealthyHabits": {
+    "description": "A group of tasks of the bank"
+  },
+  "yourLibrary": "Your library",
+  "libraryNotRead": "Your library could not be opened.",
+  "libraryEmpty": "Your library is empty. Take a task from the bank, or create a new one."
 }

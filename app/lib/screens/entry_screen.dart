@@ -121,7 +121,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
       _form.currentState!.showFirstProblem();
       return Future.value();
     }
-    return write('The schedule was not saved', () async {
+    return write(context.texts.scheduleNotSaved, () async {
       var scope = _Scope.thisRoutine;
       if (_needsScope(stored, draft)) {
         final chosen = await _askScope(routine, draft);
@@ -162,10 +162,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
     final String? onlyHere;
     if (validate(draft.baseSchedule!).isNotEmpty) {
       // A usual schedule needs days and hours of its own.
-      onlyHere =
-          'The schedule takes its days or hours from '
-          '${routine.blockOf(draft)!.task.name}, so it only works in this '
-          'routine.';
+      onlyHere = texts.scheduleNeedsBlock(routine.blockOf(draft)!.task.name);
     } else if (!draft.isBlock) {
       final needing = await widget.routines.routinesNeedingBlock(
         draft.task.id,
@@ -173,33 +170,32 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
       );
       onlyHere = needing.isEmpty
           ? null
-          : '${blockInUseText(name, needing, texts)} This one can only apply '
-                'in this routine.';
+          : [
+              blockInUseText(name, needing, texts),
+              texts.scheduleOnlyHere,
+            ].join(' ');
     } else {
       onlyHere = null;
     }
     if (!mounted) return null;
-    const cancel = 'Keep editing';
+    final cancel = texts.keepEditing;
     return showAppDialog<_Scope>(
       context,
-      title: 'Where does it apply?',
-      message:
-          onlyHere ??
-          'The schedule can change only here, or be the new usual schedule of '
-              '$name in every routine that inherits it.',
+      title: texts.whereItApplies,
+      message: onlyHere ?? texts.whereItAppliesHint(name),
       cancel: cancel,
       builder: (context) => Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
           GrowingButton(
-            label: 'Only in this routine',
+            label: texts.onlyInThisRoutine,
             variant: ShadButtonVariant.primary,
             onPressed: () => Navigator.pop(context, _Scope.thisRoutine),
           ),
           if (onlyHere == null)
             GrowingButton(
-              label: 'Everywhere it is inherited',
+              label: texts.everywhereInherited,
               onPressed: () => Navigator.pop(context, _Scope.everywhere),
             ),
           GrowingButton(label: cancel, onPressed: () => Navigator.pop(context)),
@@ -209,19 +205,19 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
   }
 
   Future<void> _remove(_Stored stored) => write(
-    'The task was not taken out',
+    context.texts.taskNotTakenOut,
     () async {
+      final texts = context.texts;
       final hasTasksInside = stored.routine.entriesIn(stored.entry!).isNotEmpty;
       final confirmed = await confirm(
         context,
-        title: 'Take ${stored.task.name} out?',
+        title: texts.takeOutQuestion(stored.task.name),
         message: [
-          'It leaves ${stored.routine.name}, but stays in your library.',
-          if (hasTasksInside)
-            'The tasks inside stay and keep their days and hours.',
+          texts.takingOut(stored.routine.name),
+          if (hasTasksInside) texts.takingOutBlock,
         ].join(' '),
-        action: 'Take out',
-        cancel: 'Keep it',
+        action: texts.takeOut,
+        cancel: texts.keepIt,
       );
       if (!confirmed) return;
       await widget.routines.removeEntry(_id);
@@ -237,37 +233,25 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
       builder: (context, routine) => StreamBuilder(
         stream: _library,
         builder: (context, library) {
+          final texts = context.texts;
           final waiting = ConnectionState.waiting;
           if (routine.hasError || library.hasError) {
             // An open entry stays, with what was changed in it.
             if (_last case final last?) {
-              return _editor(
-                context,
-                last,
-                notice:
-                    'This task could not be read. Your changes are still here.',
-              );
+              return _editor(context, last, notice: texts.taskNotRead);
             }
-            return _page(
-              const ProblemNotice(
-                'This task could not be opened. Close the app and open it '
-                'again.',
-              ),
-            );
+            return _page(ProblemNotice(texts.taskNotOpened));
           }
           if (routine.connectionState == waiting ||
               library.connectionState == waiting) {
-            return _message('Opening the task');
+            return _message(texts.openingTask);
           }
           final closing = isBusy || !ModalRoute.of(context)!.isActive;
           final stored = _find(routine.data, library.data!);
           final shown = closing ? stored ?? _last : stored;
           if (shown == null) {
             return _message(
-              routine.data == null
-                  ? 'This routine was deleted.'
-                  : 'This task is gone. It was deleted, or taken out of the '
-                        'routine.',
+              routine.data == null ? texts.routineDeleted : texts.taskGone,
             );
           }
           _last = shown;
@@ -291,7 +275,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
   }
 
   Widget _page(Widget child) => BandPage(
-    title: 'Schedule',
+    title: context.texts.schedule,
     onBack: () => Navigator.pop(context),
     child: child,
   );
@@ -300,6 +284,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
       _page(Text(text, style: ShadTheme.of(context).textTheme.p));
 
   Widget _editor(BuildContext context, _Stored stored, {String? notice}) {
+    final texts = context.texts;
     final draft = _draft(stored);
     final entries = stored.routine.entries;
     // The routine as it would be after saving here.
@@ -309,7 +294,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
         if (stored.entry == null) draft,
       ],
     );
-    final problem = routine.fitProblemOf(draft, context.texts);
+    final problem = routine.fitProblemOf(draft, texts);
     final block = routine.blockOf(draft);
 
     return SafeArea(
@@ -319,14 +304,14 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
       child: EditForm(
         key: _form,
         header: ScreenBand(
-          title: '${stored.task.name} in ${stored.routine.name}',
+          title: texts.taskInRoutine(stored.task.name, stored.routine.name),
           maxWidth: editFormWidth(MediaQuery.widthOf(context)),
         ),
         notice: notice,
         hasChanges: stored.entry == null
             ? !draft.inherits || draft.blockEntryId != null
             : draft != stored.entry,
-        lossMessage: 'Your changes to this schedule will be lost.',
+        lossMessage: texts.scheduleChangesLost,
         busy: isBusy,
         onSave: () => _save(stored, routine, draft),
         child: Column(
@@ -351,7 +336,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
             ),
             if (stored.entry != null)
               GrowingButton(
-                label: 'Take out of the routine',
+                label: texts.takeOutOfRoutine,
                 icon: LucideIcons.trash2,
                 color: ShadTheme.of(context).colorScheme.destructive,
                 onPressed: () => _remove(stored),
@@ -365,23 +350,21 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
   /// Where the schedule comes from, and the way back to the usual one.
   Widget _source(BuildContext context, _Stored stored, RoutineEntry draft) {
     final theme = ShadTheme.of(context);
+    final texts = context.texts;
     final (title, detail) = switch (draft) {
       _ when draft.baseSchedule == null => (
-        'No usual schedule',
-        'Say when ${draft.task.name} happens in this routine.',
+        texts.noUsualSchedule.capitalized,
+        texts.sayWhen(draft.task.name),
       ),
       _ when draft.inherits => (
-        'The usual schedule',
-        'It follows the changes you make to it in other places.',
+        texts.theUsualSchedule,
+        texts.theUsualScheduleHint,
       ),
       _ when _needsScope(stored, draft) => (
-        'A new schedule',
-        'Where it applies is asked when you save.',
+        texts.newSchedule,
+        texts.newScheduleHint,
       ),
-      _ => (
-        'Only in this routine',
-        'It does not follow the usual schedule of the task.',
-      ),
+      _ => (texts.onlyInThisRoutine, texts.onlyInThisRoutineHint),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -401,7 +384,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
         ),
         if (!draft.inherits && draft.task.usualSchedule != null)
           GrowingButton(
-            label: 'Go back to the usual schedule',
+            label: texts.backToUsualSchedule,
             icon: LucideIcons.undo2,
             onPressed: () => setState(() {
               _edited = null;
@@ -420,11 +403,9 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
     RoutineEntry? block,
   ) {
     final theme = ShadTheme.of(context);
+    final texts = context.texts;
     if (block == null && draft.isBlock) {
-      return Text(
-        'A time block. Other tasks of the routine can go inside it.',
-        style: theme.textTheme.muted,
-      );
+      return Text(texts.isABlock, style: theme.textTheme.muted);
     }
     final blocks = [
       for (final other in routine.entries)
@@ -450,16 +431,16 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
       spacing: 8,
       children: [
         ChoicePicker<String?>(
-          label: 'Place in the routine',
+          label: texts.placeInRoutine,
           choices: [
-            const Choice(null, 'Not in a block'),
+            Choice(null, texts.notInABlock),
             for (final other in blocks)
               Choice(
                 other.id,
                 [
                   other.task.name,
                   if (other.isBlock)
-                    other.baseSchedule!.frequency.textIn(context.texts),
+                    other.baseSchedule!.frequency.textIn(texts),
                 ].join(', '),
               ),
           ],
@@ -467,13 +448,13 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
           onChanged: (id) => _move(draft, block?.baseSchedule, id),
         ),
         if (block != null && routine.alertsOutsideBlock(draft))
-          Note("Some alerts fall outside ${block.task.name}'s days or hours."),
+          Note(texts.alertsOutsideBlock(block.task.name)),
         if (block != null &&
             block.isBlock &&
             borrowing != null &&
             borrowing != schedule)
           GrowingButton(
-            label: "Use ${block.task.name}'s days and hours",
+            label: texts.useDaysAndHoursOf(block.task.name),
             icon: LucideIcons.calendarClock,
             onPressed: () => setState(() => _edited = borrowing),
           ),

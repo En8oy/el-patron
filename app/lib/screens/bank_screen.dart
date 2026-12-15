@@ -14,12 +14,12 @@ import '../l10n/texts.dart';
 import 'task_screen.dart';
 
 extension on BankSubject {
-  String get title => switch (this) {
-    BankSubject.exercise => 'Exercise',
-    BankSubject.languages => 'Languages',
-    BankSubject.study => 'Study',
-    BankSubject.work => 'Work',
-    BankSubject.healthyHabits => 'Healthy habits',
+  String titleIn(AppTexts t) => switch (this) {
+    BankSubject.exercise => t.typeExercise,
+    BankSubject.languages => t.subjectLanguages,
+    BankSubject.study => t.typeStudy,
+    BankSubject.work => t.subjectWork,
+    BankSubject.healthyHabits => t.subjectHealthyHabits,
   };
 }
 
@@ -44,8 +44,8 @@ class BankScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: ShadTheme.of(context).colorScheme.background,
     body: BandPage(
-      title: 'Task bank',
-      subtitle: 'Pick a ready-made task and change what you like.',
+      title: context.texts.taskBank,
+      subtitle: context.texts.bankHint,
       onBack: () => Navigator.pop(context),
       overhang: TaskRow.overhang,
       child: BankList(onPicked: (task) => _open(context, task)),
@@ -71,7 +71,7 @@ class BankList extends StatelessWidget {
                 horizontal: TaskRow.overhang,
                 vertical: 5,
               ),
-              child: Heading(subject.title, small: true),
+              child: Heading(subject.titleIn(context.texts), small: true),
             ),
             for (final task in tasks)
               TaskRow(

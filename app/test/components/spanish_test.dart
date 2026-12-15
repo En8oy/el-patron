@@ -103,7 +103,7 @@ void main() {
         'Minutos cada vez',
         'Al terminar',
         'Escribir una nota',
-        'Escribes lo que hiciste. Sin nota, no terminas.',
+        'Escribes lo que hiciste. Sin nota no terminas.',
         'Nota si quieres',
         'Puedes escribir una nota o terminar sin ella.',
         'Confirmar cuánto',
