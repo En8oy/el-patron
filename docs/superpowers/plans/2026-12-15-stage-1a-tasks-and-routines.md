@@ -6,7 +6,7 @@
 
 **Architecture:** Pure Dart rules in `lib/domain` decide schedules, the daily plan and the active routine. Drift stores the data in SQLite, and repositories return domain objects as streams. Screens are built from one component per concept, opened empty or filled in.
 
-**Tech Stack:** Flutter 3.50.3, Dart 3.14, material_ui 1.14, drift 2.36, drift_flutter 0.3, build_runner 2.17, uuid 4.7.
+**Tech Stack:** Flutter 3.50.3, Dart 3.14, shadcn_ui 0.61, drift 2.36, drift_flutter 0.3, build_runner 2.17, uuid 4.7.
 
 **Spec:** `docs/superpowers/specs/2026-12-15-el-patron-design.md` (sections 4.1, 4.2, 5.1, 5.2 and 9)
 
@@ -18,6 +18,7 @@
 - Everything is in English: code, app text, documentation and commits. Commits follow `CONTRIBUTING.md`.
 - `lib/domain` imports no Flutter and no Drift code.
 - Each concept has one component: `TaskForm`, `ScheduleEditor`, `WeekdayPicker`, `FrequencyPicker`, `TimeField`. No screen builds its own version.
+- The interface uses [`shadcn_ui`](https://pub.dev/packages/shadcn_ui) for every control. The shared components are built from its widgets. `material_ui` is imported only for what `shadcn_ui` does not offer, such as `ThemeMode`, with `show`.
 - Alert times are calculated only by `timesFor`. The preview uses it too.
 - Every table has `id` (UUID text), `updatedAt` and `deletedAt`. Deleting sets `deletedAt`; queries hide those rows.
 - Times are local to the device. Weekdays are 1 (Monday) to 7 (Sunday), as in `DateTime.weekday`.
@@ -73,7 +74,7 @@ All classes are immutable and compare by value.
 
 ```bash
 flutter create --platforms=android,linux,windows --org dev.elpatron --project-name el_patron app
-cd app && flutter pub add material_ui uuid drift drift_flutter && flutter pub add --dev drift_dev build_runner
+cd app && flutter pub add shadcn_ui material_ui uuid drift drift_flutter && flutter pub add --dev drift_dev build_runner
 ```
 
 Delete the sample test. Android `applicationId` and `namespace`: `dev.elpatron.app`. Visible name: `El Patrón`.
@@ -265,13 +266,13 @@ Expected: a file for version 1.
 
 - [ ] **Step 1: Make mockups with the frontend-design skill**
 
-Phone and desktop versions of: today, library, `TaskForm` with `ScheduleEditor`, and a routine with a block. Two directions that fit the character: an exaggerated, humorous boss.
+Phone and desktop versions of: today, library, `TaskForm` with `ScheduleEditor`, and a routine with a block. Two directions that fit the character, an exaggerated and humorous boss, both possible with `shadcn_ui` widgets and a custom color scheme.
 
 - [ ] **Step 2 [Person]: Choose a direction**
 
 Tasks 5 to 8 wait for this choice. Tasks 1 to 3 do not depend on it.
 
-- [ ] **Step 3: Record colors, type and spacing in `stage-1a.md`, implement them as `ThemeData patronTheme()`, and commit** as `feat(routines): add the app theme`
+- [ ] **Step 3: Record colors, type and spacing in `stage-1a.md`, implement them as `ShadThemeData patronTheme(Brightness brightness)`, and commit** as `feat(routines): add the app theme`
 
 ---
 
@@ -305,7 +306,7 @@ Tasks 5 to 8 wait for this choice. Tasks 1 to 3 do not depend on it.
 
 - [ ] **Step 3: Implement the components**
 
-They hold no data of their own beyond the text being typed: the parent owns the value. `ScheduleEditor` shows the first problem from `validate`.
+They hold no data of their own beyond the text being typed: the parent owns the value. `TimeField` wraps `ShadTimePicker`, and `FrequencyPicker` chooses the type with `ShadSelect`. `ScheduleEditor` shows the first problem from `validate`.
 
 - [ ] **Step 4: Check that they pass.** Run: `flutter test && flutter analyze`. Expected: PASS, no issues.
 

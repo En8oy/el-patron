@@ -169,7 +169,7 @@ If a permission or the extension is missing, the app says so and uses the best o
 
 ### 5.1 Shared components
 
-Each concept has one component and one set of rules, used everywhere it appears. Screens differ only in the data they pass in and what they do with the result. [User] The components are [Proposal]:
+Each concept has one component and one set of rules, used everywhere it appears. Screens differ only in the data they pass in and what they do with the result. [User] They are built from `shadcn_ui`, the library used for the whole interface. [User] The components are [Proposal]:
 
 | Component | Edits | Used to |
 |---|---|---|
