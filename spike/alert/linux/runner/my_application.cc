@@ -64,10 +64,73 @@ static void cover_monitor(GtkWindow* window, int index) {
                                   : GTK_LAYER_SHELL_KEYBOARD_MODE_ON_DEMAND);
 }
 
+// The desktop's identifier for our notification, or 0 when there is none.
+static guint32 notification_id = 0;
+
+static GVariant* call_notifications(const char* method, GVariant* parameters,
+                                    const GVariantType* reply_type,
+                                    GError** error) {
+  g_autoptr(GDBusConnection) bus =
+      g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, error);
+  if (bus == nullptr) {
+    g_variant_unref(g_variant_ref_sink(parameters));
+    return nullptr;
+  }
+  return g_dbus_connection_call_sync(
+      bus, "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+      "org.freedesktop.Notifications", method, parameters, reply_type,
+      G_DBUS_CALL_FLAGS_NONE, 2000, nullptr, error);
+}
+
+// Critical notifications stay until closed. Lock screens that list them show
+// the message where the alert itself cannot appear.
+static gboolean show_notification(const char* message, GError** error) {
+  GVariantBuilder hints;
+  g_variant_builder_init(&hints, G_VARIANT_TYPE("a{sv}"));
+  g_variant_builder_add(&hints, "{sv}", "urgency", g_variant_new_byte(2));
+  // The body allows markup, so the message must be escaped.
+  g_autofree char* body = g_markup_escape_text(message, -1);
+  g_autoptr(GVariant) reply = call_notifications(
+      "Notify",
+      g_variant_new("(susssasa{sv}i)", "El Patrón", notification_id,
+                    "alarm-symbolic", "El Patrón", body, nullptr, &hints, 0),
+      G_VARIANT_TYPE("(u)"), error);
+  if (reply == nullptr) {
+    return FALSE;
+  }
+  g_variant_get(reply, "(u)", &notification_id);
+  return TRUE;
+}
+
+static void clear_notification() {
+  if (notification_id == 0) {
+    return;
+  }
+  // It may already be gone, which is what we want.
+  g_autoptr(GVariant) reply = call_notifications(
+      "CloseNotification", g_variant_new("(u)", notification_id), nullptr,
+      nullptr);
+  notification_id = 0;
+}
+
 static void platform_call_cb(FlMethodChannel* channel, FlMethodCall* call,
                              gpointer user_data) {
   g_autoptr(FlMethodResponse) response = nullptr;
-  if (strcmp(fl_method_call_get_name(call), "monitorCount") == 0) {
+  const char* method = fl_method_call_get_name(call);
+  if (strcmp(method, "notify") == 0) {
+    g_autoptr(GError) error = nullptr;
+    FlValue* message =
+        fl_value_lookup_string(fl_method_call_get_args(call), "message");
+    if (show_notification(fl_value_get_string(message), &error)) {
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    } else {
+      response = FL_METHOD_RESPONSE(
+          fl_method_error_response_new("notify", error->message, nullptr));
+    }
+  } else if (strcmp(method, "clearNotification") == 0) {
+    clear_notification();
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(method, "monitorCount") == 0) {
     g_autoptr(FlValue) count =
         fl_value_new_int(gdk_display_get_n_monitors(gdk_display_get_default()));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(count));

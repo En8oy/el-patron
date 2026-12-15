@@ -12,6 +12,7 @@ Every case is `pass`, `fail` or `not tested`. Cases are listed in the
 | Android SDK | 36.0.0 |
 | Hyprland | 0.57.2 |
 | gtk-layer-shell | 0.10.1 |
+| Rust | 1.100.1 |
 
 ## Results
 
@@ -20,13 +21,14 @@ Every case is `pass`, `fail` or `not tested`. Cases are listed in the
 | Case | Result |
 |---|---|
 | Normal use | pass: a screenshot shows both monitors fully covered, including the bar |
-| Full-screen video | not tested |
-| Switching workspace | not tested |
-| `kill` on an alert process | not tested |
+| Full-screen video | pass (user) |
+| Switching workspace | pass (user) |
+| `kill` on an alert process | pass: back after 2.1 s |
 | Unplugging a monitor | not tested |
-| Locking and unlocking | not tested |
-| YES, PATRÓN on one monitor | not tested |
+| Locking and unlocking | the alert does not cover the Caelestia lock screen, as expected; its return after unlocking is not confirmed |
+| Notification on the lock screen | not tested: sent and removed correctly, but not yet seen while locked |
+| YES, PATRÓN on one monitor | pass (user) |
 
-### Android (Xiaomi 15T Pro)
+### Android (Xiaomi 15T, Android 16, HyperOS 3)
 
 The release `.apk` builds. No case has been tested on the phone yet.

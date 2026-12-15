@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'alert_args.dart';
@@ -12,7 +13,7 @@ void main(List<String> args) {
   final alert = AlertArgs.parse(args);
   _run(
     alert == null
-        ? const ControlPanel()
+        ? ControlPanel(fireOnOpen: args.contains('--fire'))
         : AlertScreen(
             message: alert.message,
             onAction: (action) => exit(action.code),
@@ -67,7 +68,10 @@ Future<AlertProcess> _launchAlert(AlertArgs args) async {
 
 /// Lets the tester fire an alert and see how it ended.
 class ControlPanel extends StatefulWidget {
-  const ControlPanel({super.key});
+  const ControlPanel({super.key, this.fireOnOpen = false});
+
+  /// Starts the test right away, for scripted checks.
+  final bool fireOnOpen;
 
   @override
   State<ControlPanel> createState() => _ControlPanelState();
@@ -88,6 +92,9 @@ class _ControlPanelState extends State<ControlPanel> {
     // Permissions change in system settings, so check again on return.
     _lifecycle = AppLifecycleListener(onResume: _checkPermissions);
     _checkPermissions();
+    if (widget.fireOnOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _test());
+    }
   }
 
   Future<void> _checkPermissions() async {
@@ -117,8 +124,11 @@ class _ControlPanelState extends State<ControlPanel> {
         status = 'Alert scheduled in ${delay.inSeconds} s';
       } else {
         await Future<void>.delayed(delay);
-        final action = await AlertSupervisor(_launchAlert)
-            .show(_message.text, monitorCount: await _platform.monitorCount());
+        final action = await _withNotification(
+          () async => AlertSupervisor(
+            _launchAlert,
+          ).show(_message.text, monitorCount: await _platform.monitorCount()),
+        );
         status = 'Last action: ${action?.name ?? 'the alert could not open'}';
       }
     } catch (error) {
@@ -129,6 +139,24 @@ class _ControlPanelState extends State<ControlPanel> {
       _busy = false;
       _status = status;
     });
+  }
+
+  /// Shows a notification for as long as [alert] runs. The alert matters more,
+  /// so a desktop without notifications must not stop it.
+  Future<AlertAction?> _withNotification(
+    Future<AlertAction?> Function() alert,
+  ) async {
+    if (!Platform.isLinux) return alert();
+    try {
+      await _platform.notify(_message.text);
+    } on PlatformException catch (error) {
+      debugPrint('No notification: ${error.message}');
+    }
+    try {
+      return await alert();
+    } finally {
+      await _platform.clearNotification();
+    }
   }
 
   @override

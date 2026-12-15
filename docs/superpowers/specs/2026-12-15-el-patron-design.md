@@ -55,6 +55,8 @@ On Android the alert turns the screen on even when locked and sounds like an ala
 
 If the device was off, or the PC was locked, the alert appears on login or unlock if the occurrence is still pending that day. Several pending alerts appear one at a time, oldest first. [Proposal]
 
+On PC, a system notification with the same message accompanies every alert, because the alert cannot cover a lock screen. [User] It is removed when the alert is answered. Whether it shows while locked depends on the lock screen and its settings. [Proposal]
+
 If the alert window is closed any other way, it reappears within 10 seconds while the app is alive. The app does not try to survive being killed, or force-stopped on Android. [Proposal]
 
 ### 4.3 Sounds, messages and voice
@@ -188,7 +190,7 @@ Backend: Supabase (accepted by the user) instead of a custom server, to avoid fo
 - Integration: RLS policies with two users, and sync between two devices, online and offline.
 - Manual per version: alerts on each system with several monitors, full-screen video, a locked device and a reboot.
 
-**Available devices [User]:** PCs with CachyOS and Hyprland, a Xiaomi 15T Pro, and access to Ubuntu and Windows machines. Exact versions are recorded in stage 0. Xiaomi restricts background apps, so the app includes a guide to enable autostart, unrestricted battery, pop-up windows and the lock screen. Stage 0 must test the alert with the phone locked, after several idle hours and after a reboot.
+**Available devices [User]:** PCs with CachyOS and Hyprland, a Xiaomi 15T (the user said 15T Pro, but the phone reports 15T), and access to Ubuntu and Windows machines. Exact versions are recorded in stage 0. Xiaomi restricts background apps, so the app includes a guide to enable autostart, unrestricted battery, pop-up windows and the lock screen. Stage 0 must test the alert with the phone locked, after several idle hours and after a reboot.
 
 ## 10. Left to the builder
 

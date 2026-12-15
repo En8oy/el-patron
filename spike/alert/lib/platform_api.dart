@@ -8,6 +8,13 @@ class PlatformApi {
   Future<int> monitorCount() async =>
       (await _channel.invokeMethod<int>('monitorCount'))!;
 
+  /// Linux only, for lock screens the alert cannot cover.
+  Future<void> notify(String message) =>
+      _channel.invokeMethod('notify', {'message': message});
+
+  Future<void> clearNotification() =>
+      _channel.invokeMethod('clearNotification');
+
   /// Android only, like everything below.
   Future<void> schedule(Duration delay, String message) =>
       _channel.invokeMethod('schedule', {
