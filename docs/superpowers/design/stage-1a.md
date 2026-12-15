@@ -4,12 +4,14 @@
 
 El Patrón is a boss who shouts, so the app looks like a poster for a dance
 night: a loud yellow band with a fat title on a clean ground, big controls
-and hard 2px outlines. Light mode is white and yellow with a crimson action
-color. Dark mode swaps the roles: a dark brown ground, a crimson band and a
-yellow action color. The code is `app/lib/theme.dart`.
+and hard 2px outlines on fields and outline buttons. Light mode is white and
+yellow with a crimson action color. Dark mode swaps the roles: a dark brown
+ground, a crimson band and a yellow action color. The code is
+`app/lib/theme.dart`.
 
-The alert screen and the drawing of the boss belong to plan 1B. This file
-covers the screens of plan 1A only.
+This file describes the screens of plan 1A as they are. The alert screen and
+the drawing of the boss belong to plan 1B. What else comes later is under
+[Later plans](#later-plans).
 
 ## Colors
 
@@ -23,7 +25,8 @@ and, for the band, the `band` and `bandForeground` getters of the
 | Ink (`foreground`) | #1B1208 | #FFF3D1 |
 | Muted text (`mutedForeground`) | #5E5140 | #D6C39A |
 | Header band (`band`, text `bandForeground`) | #FFC31F, ink | #D10050, white |
-| Block card (`card`, `popover`, `secondary`, `muted`, `accent`) | #FFF0C2 | #3A2912 |
+| Block card (`card`, `secondary`, `muted`, `accent`) | #FFF0C2 | #3A2912 |
+| Popover (`popover`) | #FFFFFF | #3A2912 |
 | Primary action (`primary`, text `primaryForeground`) | #D10050, white | #FFC31F, #1B1208 |
 | Borders (`border`, `input`) | #1B1208 | #8A7443 |
 | Focus ring (`ring`) | #D10050 | #FFC31F |
@@ -41,77 +44,117 @@ Both are bundled, with their OFL licenses, in `app/assets/fonts`.
 | Style | Font | Size | Use |
 |---|---|---|---|
 | `h1` | Chango | 32 | Screen title in the band |
-| `h2` | Chango | 22 | Call-out title |
-| `h3` | Chango | 21 | Block title |
-| `h4` | Archivo 700 | 17 | Subheading |
+| `h2` | Chango | 22 | Section and dialog titles |
+| `h3` | Chango | 21 | Block title, smaller section titles |
+| `h4` | Archivo 700 | 17 | Subheading, the time of a row |
 | `large` | Archivo 600 | 17 | Row title |
 | `p` | Archivo 400 | 17 | Body, input text |
-| `lead`, `list` | Archivo 400 | 16 | Band subtitle, lists |
+| `lead` | Archivo 400 | 16 | Band subtitle |
+| `list` | Archivo 400 | 16 | The alert times in the schedule summary |
 | `small` | Archivo 600 | 15 | Labels, buttons |
 | `muted` | Archivo 400 | 14 | Row details, muted color |
 
-Times use tabular figures and Archivo 700 at 17.
+The text theme has no tabular figures. The two places where times line up ask
+for them: the time column of a row and the alert times of the schedule summary.
 
 ## Spacing and shape
 
-- Spacing steps: 5, 8, 12, 14, 16, 24. Screen side padding is 24.
-- Corner radius 14 on buttons, inputs, cards and the block card.
-- Borders are 2px on inputs and outline buttons, in the border color.
-- Controls are 44 high (`sm` and regular), 54 for a primary call to action
-  (`lg`), and 44 by 44 for icon buttons. Inputs are at least 44 high.
-- A row is at least 60 high. A bottom bar item is 56 high.
+- Spacing mostly uses these steps: 5, 8, 12, 14, 16, 24, and 20 between the parts of the schedule
+  editor. Screen side padding is 24.
+- Corner radius 14 on buttons, inputs, dialogs and cards.
+- Borders are 2px, in the border color, on inputs, selects, outline buttons,
+  choices that are not selected and dialogs. Filled and ghost buttons, block
+  cards and notes have none.
+- Buttons are 44 high (`sm` and regular) or 54 for a primary call to action
+  (`lg`), and icon buttons 44 by 44. Inputs are at least 44 high, and choices
+  and days at least 46.
+- A row is at least 60 high. An item of the bar is at least 56 high.
 - The band has 28 top and 22 bottom padding, the title at 32 with a 1.08
   line height.
 - The block card sits inside the list, 10 wider on each side than the rows,
-  and holds the block title, its time range, its rows and a progress strip.
+  and holds the block title, its hours and its rows.
+- A problem is a notice with a warning icon and a 2px border in the destructive
+  color. Something only good to know is a note: an info icon and text on the
+  block card color.
 
 ## Layout
 
+The app has three sections: Today, Routines and Library. The pages opened from
+them, such as a routine or a task, cover the bar.
+
 ### Phone
 
-One column, 24 side padding, the band at the top, a bottom bar with Today,
-Library and Schedule.
+One column, 24 side padding, the band at the top, and a bottom bar with Today,
+Routines and Library.
 
-- **Today**: band with the title of the next task, the active routine and
-  the date, and a button to switch routine. Rows below (time, name and
-  detail, one action). A routine's block is a block card around its rows.
-  The call-out band sits at the bottom of the list.
-- **Library**: band with the title and an add button. A list of tasks, one
-  row each, with the routine count as detail. Tapping a row opens TaskForm.
+- **Today**: the band has the next task and its time as title, the routine that
+  plays and until when, the date, and a button to switch routine. Rows below
+  show time, name and detail, and mark the next alert and those that passed. A
+  block is a block card around its rows. When tasks will not alert, a notice
+  above them says so.
+- **Routines**: band with the title and a button for a new routine. Each row
+  opens its routine, with Play or Pause, Duplicate and Delete below it. The one
+  that plays sits on a card and says until when.
+- **Library**: band with the title and buttons for a new task and the task bank.
+  A list of tasks, one row each, with the goal and the routine count as detail.
+  Tapping a row opens TaskForm.
 - **TaskForm with ScheduleEditor**: band with the title. A single column of
-  labelled fields. The editor shows how often (a three-way choice), the
-  repetitions and minutes between alerts, the days as seven toggles, and a
-  summary card with the number of alerts a day. Cancel and Save sit at the
-  bottom; Save is wider and primary.
-- **Routine with a block**: band with the routine name. Each block is a
-  block card with its title, its hours and its tasks. Add task and add block
-  are outline buttons at the end.
+  labelled fields. The editor shows how often (a select: exact times, every so
+  many minutes, times a day or time block), the numbers and hours of that
+  choice, the days as seven toggles, the reminder, and a summary card with the
+  alerts of a day. Cancel and Save sit at the bottom; Save is wider and primary.
+- **Routine**: band with the routine name, and buttons to go back, play or pause
+  it and rename it. Each block is a block card with its title, its days and
+  hours and its tasks; the other tasks are rows between them, by time. One
+  outline button at the end adds a task. There is none for blocks, because a
+  block is a task whose schedule is a time block.
+- **Schedule of a task in a routine**: band with both names. It says where the
+  schedule comes from and offers the block to place the task in, above the same
+  ScheduleEditor. A note says when some alerts fall outside that block.
 
 ### Wide window (900 px and up)
 
-The bottom bar becomes a 240 wide side bar on the left. The content is
-capped at 1100 and the band still spans the full content width.
+The bottom bar becomes a 240 wide side bar on the left. The content is capped at
+1100, while the color of the band spans all the width beside the bar.
 
-- **Today**: two columns. The timeline on the left, the call-out and the
-  active routine card on the right.
-- **Library**: a list on the left (360) and the selected task's TaskForm on
-  the right, so editing needs no new screen.
-- **TaskForm with ScheduleEditor**: the form capped at 640 and centered; the
-  summary card sits beside it, not below.
-- **Routine with a block**: blocks in two columns of block cards; the add
-  buttons span the bottom.
+- **Today**: two columns. The plan on the left; the routine that plays, with a
+  button to open it, on the right.
+- **Routines**: the routines in two columns.
+- **Library**: a list on the left (360, or less when the form needs the room)
+  and the selected task's TaskForm on the right, so editing needs no new screen.
+  There, the summary stays below the fields.
+- **TaskForm with ScheduleEditor** on a page of its own: the fields capped at 640
+  with the summary card beside them, centered together.
+- **Routine**: the block cards in two columns, with the tasks outside blocks
+  together as one more item. The button to add a task spans the bottom.
 
 ## Accessibility
 
 - Text and its ground reach a contrast of at least 4.5:1 in both modes. The
   theme test checks every pair the theme defines. Borders reach 3:1.
-- Touch targets are at least 44 by 44, with 8 between neighbors.
-- Color never carries meaning alone: a selected toggle also shows a check,
-  a done task also shows a tick, and an error also shows text.
-- The focus ring is 3px in the ring color with a 2px offset and shows on
-  every control.
+- Touch targets are at least 44 by 44. Buttons side by side are 8 apart, days
+  and the hour and minute of a time 5, and the days of the calendar touch.
+- Color never carries meaning alone: a selected choice or day also shows a
+  check, the next alert and those that passed also say so, and a problem also
+  shows an icon and text.
+- The focus ring is the one of `shadcn_ui`: 2px in the ring color, 2px away from
+  the control. It shows on buttons, rows, inputs, choices, days and selects. The
+  days of the calendar have a fainter one.
 - Layouts survive long names and 200% text: text wraps, never clips or
-  truncates the only copy of a name; rows grow in height; a row's action
-  moves under its text when the width runs out; fixed heights are minimums.
+  truncates the only copy of a name; rows grow in height; in Today, the time and
+  the mark of a row move above and below its name when the width runs out, and
+  the rows of a routine say the time only in their detail; fixed heights are
+  minimums. Titles in the band and in dialogs, the bars and the calendar
+  stop growing earlier, because their words would break.
   Check every screen at 200% text and a 320 wide phone.
-- Reduced motion is honored: no animation is needed to understand a screen.
+- No animation is needed to understand a screen. With reduced motion, the form
+  jumps to the first problem instead of scrolling.
+
+## Later plans
+
+None of this is in the app yet:
+
+- Sessions: an action on each row of Today, a tick on what is done, and a
+  progress strip in the block card.
+- A call-out on Today about the apps that took the time, which needs usage
+  tracking.

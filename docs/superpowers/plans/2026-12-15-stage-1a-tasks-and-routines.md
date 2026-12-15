@@ -416,7 +416,7 @@ The bank includes at least: Leg day, with its exercises as steps; 10 push-ups; S
 
 - [ ] **Step 2: Check that they fail.** Run: `flutter test`. Expected: FAIL, `TodayScreen` not defined.
 
-- [ ] **Step 3: Implement the screen and navigation.** A bottom bar on phones and a side bar from 840 px wide: Today, Routines, Library.
+- [ ] **Step 3: Implement the screen and navigation.** A bottom bar on phones and a side bar from 900 px wide: Today, Routines, Library.
 
 - [ ] **Step 4: Add `app.yml`**
 
