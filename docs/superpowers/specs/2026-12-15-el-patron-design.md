@@ -141,6 +141,18 @@ A daily list with state, time, quantity and note. Weekly totals per task, across
 - An invasive event behaves like an "other" task lasting as long as the event, but expires when the event ends: no alert or tracking after that. The note is optional. All-day events never cover the screen. [Proposal]
 - A routine's entries can be published to a chosen calendar as recurring events while the routine is active. The app is the source of truth for them and the external calendar for its own events: outside changes to published entries are not imported. Events created by the app are marked so they are not imported again. [Proposal]
 
+### 4.10 Languages
+
+The app speaks English and Spanish. [User] More rules [Proposal]:
+
+- It uses the language of the system. Systems in any other language get English. Settings can fix the language on each device, and the choice is not synced.
+- Spanish is Mexican and informal (`tú`). El Patrón's lines are written for each language, not translated word for word.
+- What people write is never translated: names, notes and messages. A task copied from the bank keeps the language it was copied in.
+- Dates, plurals and lists follow each language. Hours use 24 hours in both.
+- Message packs exist in both languages, and the voice uses the language of the app.
+
+**Ways considered:** Flutter's own system, with one text file per language (chosen: it is official, works offline and handles plurals); a third-party package, which adds a dependency for the same result; and our own maps of texts, which would need plural and date rules written by hand.
+
 ## 5. Architecture
 
 ```
@@ -195,6 +207,7 @@ Each device keeps a complete SQLite database through Drift, a Dart library with 
 | `routines` | Plans |
 | `routine_entries` | A task in a routine, its parent block, and its own schedule or none if inherited |
 | `activations` | Which routine was active and when |
+| `device_settings` | Choices for this device only, such as the language; never synced |
 | `occurrences` | What was due, its state, and a copy of the name and goal at that time |
 | `sessions` | Recorded time, quantity and note |
 
@@ -221,7 +234,7 @@ Every synced row has a UUID, an update time and a deletion mark from stage 1, so
 ## 6. Distribution
 
 - One repository with a README: installation per system, permissions and development setup.
-- The whole project is in English: code, app text, documentation and commits. [User] People can write their own messages and notes in any language.
+- Code, documentation and commits are in English. [User] The app speaks the languages in section 4.10, and people can write their own messages and notes in any language.
 - Commits follow Conventional Commits. [User]
 - GitHub Actions runs the tests on every change. Tagging a `v*` version builds and publishes to GitHub Releases: signed `.apk`, `.exe` installer, `.deb` and AppImage.
 - Binaries are not stored in the code. Keys live in GitHub secrets.

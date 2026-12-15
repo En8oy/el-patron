@@ -1,7 +1,8 @@
 # Contributing
 
-Everything in this repository is written in English: code, comments, app text,
-documentation and commit messages.
+Everything in this repository is written in English: code, comments,
+documentation and commit messages. The app itself speaks English and Spanish:
+every text it shows exists in both languages.
 
 ## Setup
 
