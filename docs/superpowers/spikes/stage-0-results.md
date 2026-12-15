@@ -35,10 +35,10 @@ Every case is `pass`, `fail` or `not tested`. Cases are listed in the
 | Case | Result |
 |---|---|
 | Locked, screen already on | pass: the phone log shows the alert over the lock screen |
-| Locked, screen off, 1 min | not tested: the screen came on 5 s before the alert |
+| Locked, screen off, 1 min | pass with the screen off for 8 s: the alert turned it on; a full minute is not tested |
 | Locked, 8 hours | not tested |
 | In use, over our own app | pass |
-| In use, with full-screen video | not tested |
+| In use, with full-screen video | pass over YouTube; the log does not show whether the video was full screen |
 | App removed from recents | not tested: removed once, but with no alert pending |
 | Reboot before the time, then unlock | not tested |
 | Do Not Disturb | not tested |
