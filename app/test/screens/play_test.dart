@@ -268,6 +268,95 @@ void main() {
     expect((await active(tester))!.routineId, 'week');
   });
 
+  group('deleting', () {
+    Future<void> askToDelete(WidgetTester tester, String name) =>
+        tapOn(tester, find.bySemanticsLabel('Delete $name'));
+    Finder says(String text) => find.descendant(
+      of: find.byType(ShadDialog),
+      matching: find.textContaining(text),
+    );
+    const isPlaying = 'Vacation is playing.';
+    const untilFriday = 'no routine plays until the end of Friday, December 18';
+
+    /// Plays [id] from a day of December on.
+    Future<void> playFrom(int day, String id, {DateTime? until}) async {
+      final opened = now;
+      now = DateTime(2026, 12, day);
+      await routines.play(id, until: until);
+      now = opened;
+    }
+
+    testRoutines('one that does not play says nothing about playing', (
+      tester,
+    ) async {
+      await askToDelete(tester, 'Vacation');
+      expect(says('playing'), findsNothing);
+      expect(says('no routine plays'), findsNothing);
+    }, playing: 'week');
+
+    testRoutines('the one that plays says that then nothing does', (
+      tester,
+    ) async {
+      await askToDelete(tester, 'Vacation');
+      expect(says(isPlaying), findsOneWidget);
+      expect(says('Without it, no routine plays.'), findsOneWidget);
+      expect(says('Its tasks stay in your library.'), findsOneWidget);
+
+      await tapOn(tester, inDialog('Delete'));
+      expect((await active(tester))!.routineId, isNull);
+      expect(find.byType(Tag), findsNothing);
+    }, playing: 'trip');
+
+    testRoutines('one with a last day says when the earlier one returns', (
+      tester,
+    ) async {
+      await behind(
+        tester,
+        () => playFrom(14, 'trip', until: DateTime(2026, 12, 18)),
+      );
+      await askToDelete(tester, 'Vacation');
+      expect(says(isPlaying), findsOneWidget);
+      expect(says('$untilFriday. Then Work week returns.'), findsOneWidget);
+
+      await tapOn(tester, inDialog('Delete'));
+      now = DateTime(2026, 12, 18, 23, 59);
+      expect((await active(tester))!.routineId, isNull);
+      now = DateTime(2026, 12, 19);
+      expect((await active(tester))!.routineId, 'week');
+    }, playing: 'week');
+
+    testRoutines('one with a last day says when nothing returns', (
+      tester,
+    ) async {
+      await behind(
+        tester,
+        () => playFrom(14, 'trip', until: DateTime(2026, 12, 18)),
+      );
+      await askToDelete(tester, 'Vacation');
+      expect(says('Without it, no routine plays.'), findsOneWidget);
+      expect(says('returns'), findsNothing);
+    });
+
+    testRoutines('one played twice counts until its later last day', (
+      tester,
+    ) async {
+      for (final (from, until) in [(13, 18), (14, 16)]) {
+        await behind(
+          tester,
+          () => playFrom(from, 'trip', until: DateTime(2026, 12, until)),
+        );
+      }
+      await askToDelete(tester, 'Vacation');
+      expect(says('$untilFriday. Then Work week returns.'), findsOneWidget);
+
+      await tapOn(tester, inDialog('Delete'));
+      now = DateTime(2026, 12, 17);
+      expect((await active(tester))!.routineId, isNull);
+      now = DateTime(2026, 12, 19);
+      expect((await active(tester))!.routineId, 'week');
+    }, playing: 'week');
+  });
+
   testRoutines('playing one deleted meanwhile says so', playing: 'week', (
     tester,
   ) async {
@@ -422,7 +511,11 @@ void main() {
         await expectReachableControls(tester);
         await tapOn(tester, find.text(longName));
         await expectReachableControls(tester);
-        await tapText(tester, 'Pause');
+        await tapText(tester, 'Back');
+        await tapOn(tester, find.bySemanticsLabel('Delete $longName'));
+        await expectReachableControls(tester);
+        expect(find.textContaining('$longName is playing.'), findsOneWidget);
+        await tapText(tester, 'Keep it');
         semantics.dispose();
       },
     );

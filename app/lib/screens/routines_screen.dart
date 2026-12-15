@@ -16,7 +16,9 @@ import '../components/tag.dart';
 import '../components/task_row.dart';
 import '../data/routine_repository.dart';
 import '../data/task_repository.dart';
+import '../domain/activation.dart';
 import '../domain/id.dart';
+import '../domain/playing.dart';
 import '../domain/routine.dart';
 import 'play_actions.dart';
 import 'routine_screen.dart';
@@ -90,12 +92,21 @@ class RoutinesScreenState extends State<RoutinesScreen>
     if (id != null) _open(id);
   }
 
-  Future<void> _delete(Routine routine) =>
+  Future<void> _delete(Routine routine, PlayingNow data) =>
       write('The routine was not deleted', () async {
+        final now = widget.now();
+        final plays = activeAt(data.history, now)?.routineId == routine.id;
+        final next = returnAfter(data.history, [
+          for (final other in data.routines)
+            if (other.id != routine.id) other,
+        ], now);
         final confirmed = await confirm(
           context,
           title: 'Delete ${routine.name}?',
-          message: 'The plan will be gone. Its tasks stay in your library.',
+          message: [
+            if (plays) deletingPlayingText(routine, next, now: now),
+            'The plan will be gone. Its tasks stay in your library.',
+          ].join('\n\n'),
           action: 'Delete',
           cancel: 'Keep it',
         );
@@ -126,7 +137,7 @@ class RoutinesScreenState extends State<RoutinesScreen>
             ),
           );
         }
-        final (:now, :routines, :playing) = data;
+        final (:now, :routines, history: _, :playing) = data;
         if (routines.isEmpty) {
           return _page(
             EmptyState(
@@ -154,7 +165,7 @@ class RoutinesScreenState extends State<RoutinesScreen>
                   onPause: pause,
                   onOpen: () => _open(routine.id),
                   onDuplicate: () => _duplicate(routine),
-                  onDelete: () => _delete(routine),
+                  onDelete: () => _delete(routine, data),
                 ),
             ],
           ),

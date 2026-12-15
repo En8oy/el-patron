@@ -8,8 +8,14 @@ import '../domain/day.dart';
 import '../domain/playing.dart';
 import '../domain/routine.dart';
 
-/// What plays at the moment [now], among all the [routines].
-typedef PlayingNow = ({DateTime now, List<Routine> routines, Playing? playing});
+/// What plays at the moment [now], among all the [routines], and the [history]
+/// that decides it.
+typedef PlayingNow = ({
+  DateTime now,
+  List<Routine> routines,
+  List<Activation> history,
+  Playing? playing,
+});
 
 /// Builds with what plays now, and again when that or the day changes.
 ///
@@ -112,6 +118,7 @@ class _PlayingBuilderState extends State<PlayingBuilder>
     return AsyncSnapshot.withData(active, (
       now: now,
       routines: routines,
+      history: history,
       playing: playing,
     ));
   }

@@ -1,4 +1,5 @@
 import '../domain/playing.dart';
+import '../domain/routine.dart';
 import 'weekday_picker.dart';
 
 const _monthNames = [
@@ -23,6 +24,21 @@ String dayText(DateTime day, {required DateTime now}) => [
 ].join(', ');
 
 String monthName(DateTime day) => _monthNames[day.month - 1];
+
+/// What deleting the [routine] that plays does to what plays. [next] is what
+/// returns then, see [returnAfter].
+String deletingPlayingText(
+  Routine routine,
+  Return? next, {
+  required DateTime now,
+}) => [
+  '${routine.name} is playing.',
+  if (next == null)
+    'Without it, no routine plays.'
+  else
+    'Without it, no routine plays until the end of '
+        '${dayText(next.after, now: now)}. Then ${next.routine.name} returns.',
+].join(' ');
 
 extension PlayingText on Playing {
   /// Such as "Vacation is playing until Friday, December 18".
