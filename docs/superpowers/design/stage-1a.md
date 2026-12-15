@@ -80,7 +80,10 @@ for them: the time column of a row and the alert times of the schedule summary.
 ## Layout
 
 The app has three sections: Today, Routines and Library. The pages opened from
-them, such as a routine or a task, cover the bar.
+them, such as a routine, a task or Settings, cover the bar.
+
+Every screen exists in English and Spanish, which is often longer. Text wraps and
+buttons grow; no text is shortened to fit.
 
 ### Phone
 
@@ -88,10 +91,15 @@ One column, 24 side padding, the band at the top, and a bottom bar with Today,
 Routines and Library.
 
 - **Today**: the band has the next task and its time as title, the routine that
-  plays and until when, the date, and a button to switch routine. Rows below
-  show time, name and detail, and mark the next alert and those that passed. A
-  block is a block card around its rows. When tasks will not alert, a notice
-  above them says so.
+  plays and until when, the date, and buttons to switch routine and open
+  Settings. With nothing playing, the one for Settings stays. Rows below show
+  time, name and detail, and mark the next alert and those that passed. A block
+  is a block card around its rows. When tasks will not alert, a notice above
+  them says so.
+- **Settings**: opened from the band of Today. Band with the title and a button to
+  go back. The language is a choice between the one of the system, English and
+  Español, each language in its own words. A choice is saved at once, on this
+  device only, and the whole app changes with it.
 - **Routines**: band with the title and a button for a new routine. Each row
   opens its routine, with Play or Pause, Duplicate and Delete below it. The one
   that plays sits on a card and says until when.
@@ -144,9 +152,15 @@ The bottom bar becomes a 240 wide side bar on the left. The content is capped at
   truncates the only copy of a name; rows grow in height; in Today, the time and
   the mark of a row move above and below its name when the width runs out, and
   the rows of a routine say the time only in their detail; fixed heights are
-  minimums. Titles in the band and in dialogs, the bars and the calendar
-  stop growing earlier, because their words would break.
-  Check every screen at 200% text and a 320 wide phone.
+  minimums. Titles and headings, the bars and the calendar stop growing
+  earlier, because their words would break: "Biblioteca" sets the limit of the
+  band (120%) and of the bars (130% below, 170% beside). Only a long word in the
+  name of a task or routine can break. Cancel and Save go below each other
+  before a label breaks.
+  Check every screen in both languages at 200% text and a 320 wide phone.
+- The message of a failure closes by itself: after 5 seconds when it is short, and
+  after a second for each word when it is longer. That time starts again when the
+  person touches or scrolls it. Its close button is always visible and 44 by 44.
 - No animation is needed to understand a screen. With reduced motion, the form
   jumps to the first problem instead of scrolling.
 

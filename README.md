@@ -34,4 +34,30 @@ To build it instead:
 
 Run the tests with `flutter test`.
 
+## Languages
+
+The app speaks English and Spanish. It follows the language of the system, or the
+one chosen in Settings. A system in any other language gets English.
+
+No text is written in the code of the screens: each one is a message in
+`app/lib/l10n`, with one file per language. To add a text:
+
+1. Add it to `app_en.arb`, with each of its placeholders and their types, and to
+   `app_es.arb` with the same key and placeholders.
+2. Run `flutter gen-l10n` from `app`, and commit the files it writes.
+3. Use it as `context.texts.yourKey`.
+
+The tasks of the bank are the exception: their texts are in
+`app/lib/domain/task_bank_texts.dart`.
+
+To add a language, such as French:
+
+1. Copy `app_en.arb` to `app_fr.arb`, translate it and run `flutter gen-l10n`.
+2. Add it to `AppLanguage` in `app/lib/domain/language.dart`, with its code and
+   its own name. Settings offers it from there.
+3. Add the texts of the bank in that language to `task_bank_texts.dart`.
+4. Add its code to the list in `app/test/l10n/texts_test.dart`, and run the tests.
+   They check that no text or placeholder is missing, and that the screens fit in
+   every language.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) before committing.
