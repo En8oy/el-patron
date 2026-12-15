@@ -1,0 +1,10 @@
+
+
+# type(scope): summary        (72 characters max, imperative, no final period)
+#
+# What changed and why. Required for feat and fix.
+#
+# Types:  feat fix docs style refactor perf test build ci chore revert
+# Scopes: alert session routines notes usage sync calendar
+#         android windows linux gnome rust spike
+# Breaking change: add ! before the colon and a "BREAKING CHANGE: ..." footer.

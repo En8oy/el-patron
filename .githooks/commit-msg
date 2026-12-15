@@ -1,0 +1,32 @@
+#!/bin/sh
+# Rejects commit messages that do not follow Conventional Commits.
+# Rules and examples: CONTRIBUTING.md
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+
+# Drop comments and everything below git's scissors line.
+message=$(sed -e '/^# -* >8 -*$/,$d' -e '/^#/d' "$1")
+subject=$(printf '%s\n' "$message" | sed -n '1p')
+
+fail() {
+  printf 'Commit rejected: %s\n  Subject: %s\n  Expected: type(scope): summary\n  See CONTRIBUTING.md\n' "$1" "$subject" >&2
+  exit 1
+}
+
+# Messages git writes itself.
+case "$subject" in
+  'Merge '*|'Revert "'*|'fixup! '*|'squash! '*|'amend! '*) exit 0 ;;
+esac
+
+printf '%s\n' "$subject" | grep -Eq "^($types)(\([a-z0-9-]+\))?!?: [^ ].*$" ||
+  fail "the subject must be 'type(scope): summary' with a known type"
+[ "${#subject}" -le 72 ] || fail 'the subject is longer than 72 characters'
+case "$subject" in *.) fail 'the subject must not end with a period' ;; esac
+[ -z "$(printf '%s\n' "$message" | sed -n '2p')" ] ||
+  fail 'leave a blank line between the subject and the body'
+
+# Features and fixes must explain themselves; trailers do not count as a body.
+if printf '%s\n' "$subject" | grep -Eq '^(feat|fix)[(!:]'; then
+  printf '%s\n' "$message" | sed '1d' |
+    grep -Ev '^[[:space:]]*$|^[A-Z][A-Za-z-]+: |^BREAKING CHANGE: ' | grep -q . ||
+    fail 'feat and fix need a body explaining what changed and why'
+fi
