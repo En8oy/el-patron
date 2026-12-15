@@ -1,0 +1,110 @@
+import 'package:collection/collection.dart';
+
+import 'schedule.dart';
+import 'task.dart';
+
+/// A task placed in a routine.
+class RoutineEntry {
+  const RoutineEntry({
+    required this.id,
+    required this.task,
+    this.blockEntryId,
+    this.ownSchedule,
+  });
+
+  final String id;
+  final Task task;
+
+  /// The entry of the same routine whose block this one sits in.
+  final String? blockEntryId;
+
+  /// Replaces the task's usual schedule in this routine.
+  final Schedule? ownSchedule;
+
+  /// Whether the schedule comes from the task.
+  bool get inherits => ownSchedule == null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RoutineEntry &&
+      other.id == id &&
+      other.task == task &&
+      other.blockEntryId == blockEntryId &&
+      other.ownSchedule == ownSchedule;
+
+  @override
+  int get hashCode => Object.hash(id, task, blockEntryId, ownSchedule);
+}
+
+/// A weekly plan: the tasks to do and when.
+class Routine {
+  const Routine({required this.id, required this.name, required this.entries});
+
+  final String id;
+  final String name;
+  final List<RoutineEntry> entries;
+
+  /// The schedule [entry] follows in this routine: its own, else the task's
+  /// usual one, with the days and window of its block filled in. A block is
+  /// never inside another block, so only one level is resolved. Null when
+  /// there is no schedule at all.
+  Schedule? scheduleOf(RoutineEntry entry) {
+    final schedule = _baseOf(entry);
+    if (schedule == null) return null;
+    final blockEntry = entries.firstWhereOrNull(
+      (e) => e.id == entry.blockEntryId,
+    );
+    return schedule.within(blockEntry == null ? null : _baseOf(blockEntry));
+  }
+
+  Schedule? _baseOf(RoutineEntry entry) =>
+      entry.ownSchedule ?? entry.task.usualSchedule;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Routine &&
+      other.id == id &&
+      other.name == name &&
+      const ListEquality<RoutineEntry>().equals(other.entries, entries);
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, const ListEquality<RoutineEntry>().hash(entries));
+}
+
+/// One alert of an entry on a given day.
+class PlannedTask {
+  const PlannedTask({required this.entry, required this.at});
+
+  final RoutineEntry entry;
+  final DateTime at;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlannedTask && other.entry == entry && other.at == at;
+
+  @override
+  int get hashCode => Object.hash(entry, at);
+}
+
+/// Everything [routine] asks for on [day], sorted by time. An entry whose
+/// schedule is missing or incomplete (no days, no window) is never due.
+List<PlannedTask> planFor(Routine routine, DateTime day) {
+  final planned = <PlannedTask>[];
+  for (final entry in routine.entries) {
+    final schedule = routine.scheduleOf(entry);
+    if (schedule == null || validate(schedule).isNotEmpty) continue;
+    for (final at in dueOn(schedule, day)) {
+      planned.add(PlannedTask(entry: entry, at: at));
+    }
+  }
+  // List.sort is not stable, so break ties by the entry order.
+  final order = {for (final (i, e) in routine.entries.indexed) e.id: i};
+  planned.sort((a, b) {
+    final byTime = a.at.compareTo(b.at);
+    return byTime != 0
+        ? byTime
+        : order[a.entry.id]!.compareTo(order[b.entry.id]!);
+  });
+  return planned;
+}
