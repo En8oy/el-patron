@@ -665,18 +665,27 @@ void main() {
       },
     );
 
-    testRoutine('warns when an entry loses its schedule', entries: [gymEntry], (
+    testRoutine('keeps a schedule that its task loses', entries: [gymEntry], (
       tester,
     ) async {
       await behind(
         tester,
         () => tasks.save(gym.copyWith(clearUsualSchedule: true)),
       );
-      expect(
-        find.textContaining('It will not alert. It has no schedule'),
-        findsOneWidget,
-      );
+      expect(find.byType(ProblemNotice), findsNothing);
+      expect(find.text('Mon, Wed and Fri, at 06:30'), findsOneWidget);
     });
+
+    testRoutine(
+      'warns about an entry without a schedule',
+      entries: [RoutineEntry(id: 'e-english', task: english)],
+      (tester) async {
+        expect(
+          find.textContaining('It will not alert. It has no schedule'),
+          findsOneWidget,
+        );
+      },
+    );
 
     testRoutine(
       'warns when a block gets too short',

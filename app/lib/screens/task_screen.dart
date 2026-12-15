@@ -134,6 +134,7 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
   Widget build(BuildContext context) => TaskForm(
     key: _form,
     initial: widget.task,
+    inLibrary: widget.inLibrary,
     header: widget.header,
     busy: isBusy,
     blockProblem: _blockProblem,

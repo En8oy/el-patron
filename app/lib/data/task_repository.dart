@@ -34,13 +34,17 @@ class TaskRepository {
     );
   }
 
-  /// Inserts or updates [task] and its usual schedule. Throws [BlockInUse] when
-  /// that changes the schedule to one that is no block, while entries that
-  /// inherit it have tasks inside.
+  /// Inserts or updates [task] and its usual schedule. When it has none any
+  /// more, the entries that inherited it keep it as their own. Throws
+  /// [BlockInUse] when the schedule changes to one that is no block, while
+  /// entries that inherit it have tasks inside.
   Future<void> save(Task task) => _db.transaction(() async {
     final stored = await _rowOf(task.id);
     if (stored != null && task.usualSchedule?.frequency is! Block) {
       await _checkBlockNotInUse(stored, task.usualSchedule);
+    }
+    if (stored?.usualScheduleId != null && task.usualSchedule == null) {
+      await RoutineRepository(_db).keepUsualSchedule(task.id);
     }
     final scheduleId = await _db.putSchedule(
       stored?.usualScheduleId,

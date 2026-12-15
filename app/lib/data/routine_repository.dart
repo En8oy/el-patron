@@ -113,6 +113,31 @@ class RoutineRepository {
         return copy.id;
       });
 
+  /// Gives every entry that inherits the usual schedule of the task a copy of
+  /// it as its own. For before the task loses it: the routines go on as they
+  /// were.
+  Future<void> keepUsualSchedule(String taskId) => _db.transaction(() async {
+    bool inherits(RoutineEntry e) => e.task.id == taskId && e.inherits;
+    for (final routine in _toRoutines(await _select().get())) {
+      if (!routine.entries.any(inherits)) continue;
+      await save(
+        routine.copyWith(
+          entries: [
+            for (final entry in routine.entries)
+              inherits(entry)
+                  ? RoutineEntry(
+                      id: entry.id,
+                      task: entry.task,
+                      blockEntryId: entry.blockEntryId,
+                      ownSchedule: entry.task.usualSchedule,
+                    )
+                  : entry,
+          ],
+        ),
+      );
+    }
+  });
+
   /// Takes one entry out of its routine.
   Future<void> removeEntry(String entryId) =>
       _removeWhere(_db.routineEntries.id.equals(entryId));

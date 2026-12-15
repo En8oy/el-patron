@@ -8,6 +8,7 @@ import 'choice_picker.dart';
 import 'edit_form.dart';
 import 'growing_button.dart';
 import 'growing_input.dart';
+import 'note.dart';
 import 'number_field.dart';
 import 'problem_notice.dart';
 import 'schedule_editor.dart';
@@ -23,6 +24,7 @@ class TaskForm extends StatefulWidget {
   const TaskForm({
     super.key,
     this.initial,
+    this.inLibrary = false,
     required this.onSave,
     this.onCancel,
     this.onDelete,
@@ -32,6 +34,10 @@ class TaskForm extends StatefulWidget {
   });
 
   final Task? initial;
+
+  /// Whether [initial] is in the library already, so that routines may use it.
+  final bool inLibrary;
+
   final ValueChanged<Task> onSave;
 
   /// Closes the form without saving. By default it closes the page.
@@ -291,6 +297,11 @@ class TaskFormState extends State<TaskForm> {
         if (widget.blockProblem != null &&
             !(_hasSchedule && _schedule.frequency is Block)) ...[
           ProblemNotice(widget.blockProblem!),
+          const SizedBox(height: 14),
+        ] else if (!_hasSchedule &&
+            widget.inLibrary &&
+            widget.initial?.usualSchedule != null) ...[
+          const Note('Routines that already use the schedule keep it.'),
           const SizedBox(height: 14),
         ],
         GrowingButton(

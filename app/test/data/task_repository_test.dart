@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/refusals.dart';
 import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/routine.dart';
@@ -7,6 +8,7 @@ import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+const noon = ClockTime(12, 0);
 const evenings = Schedule(
   weekdays: {1, 3, 5},
   frequency: ExactTimes([ClockTime(19, 0)]),
@@ -204,5 +206,143 @@ void main() {
       (await db.select(db.schedules).getSingle()).updatedAt,
       schedule.updatedAt,
     );
+  });
+
+  group('losing the usual schedule', () {
+    const workHours = Window(ClockTime(8, 0), ClockTime(16, 0));
+    const atWork = Schedule(weekdays: {1, 2, 3}, frequency: Block(workHours));
+    // Takes its days and hours from a block.
+    const hourly = Schedule(
+      weekdays: {},
+      frequency: Every(60),
+      reminderMinutes: 5,
+    );
+    const saturdays = Schedule(weekdays: {6}, frequency: ExactTimes([noon]));
+    Task task(String id, Schedule usual) => Task(
+      id: id,
+      name: id,
+      type: TaskType.other,
+      closing: Closing.optionalNote,
+      usualSchedule: usual,
+    );
+    final work = task('work', atWork);
+    final read = task('read', evenings);
+    final stretch = task('stretch', hourly);
+
+    final week = Routine(
+      id: 'week',
+      name: 'Week',
+      entries: [
+        RoutineEntry(id: 'work', task: work),
+        RoutineEntry(id: 'alone', task: read),
+        RoutineEntry(id: 'inside', task: read, blockEntryId: 'work'),
+        RoutineEntry(id: 'borrows', task: stretch, blockEntryId: 'work'),
+        RoutineEntry(id: 'own', task: read, ownSchedule: saturdays),
+      ],
+    );
+    final trip = Routine(
+      id: 'trip',
+      name: 'Trip',
+      entries: [RoutineEntry(id: 'trip-read', task: read)],
+    );
+
+    setUp(() async {
+      for (final task in [work, read, stretch]) {
+        await tasks.save(task);
+      }
+      await routines.save(week);
+      await routines.save(trip);
+    });
+
+    /// Every alert of a whole week, as routine, entry and moment.
+    Future<List<(String, String, DateTime)>> alerts() async => [
+      for (final routine in await routines.watchAll().first)
+        for (var day = 14; day <= 20; day++)
+          for (final planned in planFor(routine, DateTime(2026, 12, day)))
+            (routine.id, planned.entry.id, planned.at),
+    ];
+
+    Future<Map<String, Schedule?>> ownSchedules() async => {
+      for (final routine in await routines.watchAll().first)
+        for (final entry in routine.entries) entry.id: entry.ownSchedule,
+    };
+
+    test('every routine alerts exactly as before', () async {
+      final before = await alerts();
+      // 3 starts of Work, 9 alerts of "borrows" on each of 3 days, one of
+      // "own", and the evenings of the other three entries.
+      expect(before, hasLength(3 + 3 * 9 + 1 + 3 * 3));
+      await tasks.save(read.copyWith(clearUsualSchedule: true));
+      await tasks.save(stretch.copyWith(clearUsualSchedule: true));
+      expect(await alerts(), before);
+    });
+
+    test('each entry that inherited it has it as its own', () async {
+      await tasks.save(read.copyWith(clearUsualSchedule: true));
+      await tasks.save(stretch.copyWith(clearUsualSchedule: true));
+      expect(await ownSchedules(), {
+        'work': null,
+        'alone': evenings,
+        'inside': evenings,
+        // Still follows the hours of its block.
+        'borrows': hourly,
+        'own': saturdays,
+        'trip-read': evenings,
+      });
+      final stored = await routines.watch('week').first;
+      expect(
+        [for (final e in stored!.entries) (e.id, e.blockEntryId)],
+        [for (final e in week.entries) (e.id, e.blockEntryId)],
+      );
+    });
+
+    test('a block with nothing inside keeps its hours too', () async {
+      await routines.removeEntry('inside');
+      await routines.removeEntry('borrows');
+      final before = await alerts();
+      await tasks.save(work.copyWith(clearUsualSchedule: true));
+      expect(await alerts(), before);
+      expect((await ownSchedules())['work'], atWork);
+    });
+
+    test(
+      'a block with tasks inside still refuses, and nothing changes',
+      () async {
+        final before = await ownSchedules();
+        await expectLater(
+          tasks.save(work.copyWith(clearUsualSchedule: true)),
+          throwsA(isA<BlockInUse>()),
+        );
+        expect(await ownSchedules(), before);
+      },
+    );
+
+    test('a save that fails leaves the routines as they were', () async {
+      await db.customStatement(
+        'CREATE TRIGGER fail BEFORE UPDATE ON tasks '
+        "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+      );
+      await expectLater(
+        tasks.save(read.copyWith(clearUsualSchedule: true)),
+        throwsA(anything),
+      );
+      expect((await ownSchedules())['alone'], isNull);
+      expect(await tasks.watchAll().first, contains(read));
+    });
+
+    test('removed entries and deleted routines stay gone', () async {
+      await routines.removeEntry('alone');
+      await routines.delete('trip');
+      await tasks.save(read.copyWith(clearUsualSchedule: true));
+      expect((await ownSchedules()).keys, ['work', 'inside', 'borrows', 'own']);
+      final rows = await db.select(db.routineEntries).get();
+      expect(
+        {
+          for (final row in rows)
+            if (row.deletedAt != null) row.id,
+        },
+        {'alone', 'trip-read'},
+      );
+    });
   });
 }

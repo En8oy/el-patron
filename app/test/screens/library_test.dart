@@ -176,6 +176,56 @@ void main() {
     },
   );
 
+  const keeps = 'Routines that already use the schedule keep it.';
+  const evenings = Schedule(
+    weekdays: {1, 3, 5},
+    frequency: ExactTimes([ClockTime(19, 0)]),
+  );
+  testApp(
+    'removing the usual schedule says that routines keep it, and they do',
+    library: [gym.copyWith(usualSchedule: evenings)],
+    routinesWithGym: 2,
+    (tester) async {
+      // A Wednesday.
+      Future<List<List<DateTime>>> plans() async => [
+        for (final routine in (await tester.runAsync(
+          () => routines.watchAll().first,
+        ))!)
+          [for (final p in planFor(routine, DateTime(2026, 12, 16))) p.at],
+      ];
+      final at19 = [DateTime(2026, 12, 16, 19)];
+      expect(await plans(), [at19, at19]);
+
+      await tapText(tester, 'Gym');
+      expect(find.text(keeps), findsNothing);
+      await tapText(tester, 'Remove the usual schedule');
+      expect(find.text(keeps), findsOneWidget);
+      await tapText(tester, 'Add a usual schedule');
+      expect(find.text(keeps), findsNothing);
+
+      await tapText(tester, 'Remove the usual schedule');
+      await tapText(tester, 'Save');
+      expect((await stored(tester)).single.usualSchedule, isNull);
+      expect(await plans(), [at19, at19]);
+    },
+  );
+
+  testApp(
+    'a task that no routine can use yet says nothing about routines',
+    library: [gym],
+    (tester) async {
+      // It never had a usual schedule.
+      await tapText(tester, 'Gym');
+      expect(find.text(keeps), findsNothing);
+      await tapText(tester, 'Cancel');
+
+      await tapText(tester, 'Task bank');
+      await tapText(tester, taskBank[BankSubject.exercise]!.first.name);
+      await tapText(tester, 'Remove the usual schedule');
+      expect(find.text(keeps), findsNothing);
+    },
+  );
+
   testApp(
     'one routine is named in the singular',
     library: [gym, english],
