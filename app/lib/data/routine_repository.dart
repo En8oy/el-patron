@@ -1,0 +1,333 @@
+import 'package:collection/collection.dart';
+import 'package:drift/drift.dart';
+
+import '../domain/activation.dart';
+import '../domain/routine.dart';
+import '../domain/schedule.dart';
+import '../domain/task.dart';
+import 'database.dart';
+
+/// The weekly plans, and which one is active.
+class RoutineRepository {
+  /// [now] gives the start of each activation.
+  RoutineRepository(this._db, {this._now = DateTime.now});
+
+  final AppDatabase _db;
+  final DateTime Function() _now;
+
+  late final _ownSchedules = _db.alias(_db.schedules, 'own_schedules');
+  late final _usualSchedules = _db.alias(_db.schedules, 'usual_schedules');
+
+  /// Every routine, by name.
+  Stream<List<Routine>> watchAll() => _select().watch().map(_toRoutines);
+
+  /// The routine, or null while there is none with this [id].
+  Stream<Routine?> watch(String id) =>
+      _select(id: id).watch().map((rows) => _toRoutines(rows).singleOrNull);
+
+  /// Inserts or updates [routine] and its entries, in their order, and deletes
+  /// the entries it no longer has. Tasks are only referenced: they must be
+  /// saved already, and entries of a deleted task are left out.
+  Future<void> save(Routine routine) => _db.transaction(() async {
+    final stored = await _find(routine.id);
+    final tasks = await _liveTasks({
+      for (final e in routine.entries) e.task.id,
+    });
+    final kept = [
+      for (final entry in routine.entries)
+        if (tasks[entry.task.id] case final task?) entry.copyWithTask(task),
+    ];
+    final entries = _releaseFromMissingBlocks(
+      kept,
+      known: [...?stored?.entries, ...routine.entries],
+    );
+
+    await _db.put(
+      _db.routines,
+      routine.id,
+      RoutinesCompanion(name: Value(routine.name)),
+    );
+    await _deleteEntries(routine.id, except: {for (final e in entries) e.id});
+    for (final (position, entry) in entries.indexed) {
+      await _putEntry(routine.id, position, entry);
+    }
+  });
+
+  /// Copies the routine under a new [name] and returns the id of the copy. Both
+  /// share the same tasks, but not their entries.
+  Future<String> duplicate(String id, {required String name}) =>
+      _db.transaction(() async {
+        final original = await _find(id);
+        if (original == null) {
+          throw ArgumentError.value(id, 'id', 'No such routine');
+        }
+        final newIds = {for (final e in original.entries) e.id: newId()};
+        final copy = Routine(
+          id: newId(),
+          name: name,
+          entries: [
+            for (final entry in original.entries)
+              RoutineEntry(
+                id: newIds[entry.id]!,
+                task: entry.task,
+                blockEntryId: newIds[entry.blockEntryId],
+                ownSchedule: entry.ownSchedule,
+              ),
+          ],
+        );
+        await save(copy);
+        return copy.id;
+      });
+
+  /// Takes one entry out of its routine.
+  Future<void> removeEntry(String entryId) =>
+      _removeWhere(_db.routineEntries.id.equals(entryId));
+
+  /// Takes a task out of every routine.
+  Future<void> removeTask(String taskId) =>
+      _removeWhere(_db.routineEntries.taskId.equals(taskId));
+
+  /// Deletes the routine. Its activations stay, without a routine.
+  Future<void> delete(String id) => _db.transaction(() async {
+    await _deleteEntries(id);
+    await _db.softDelete(_db.routines, [id]);
+  });
+
+  /// Makes the routine the active one, through the day of [until] if given.
+  Future<void> play(String routineId, {DateTime? until}) =>
+      _activate(routineId, until);
+
+  /// Leaves no routine active.
+  Future<void> pause() => _activate(null, null);
+
+  /// Every activation, oldest first. Those of a deleted routine have a null
+  /// [Activation.routineId], the same as a pause.
+  Stream<List<Activation>> watchActivations() {
+    final query =
+        _db.select(_db.activations).join([
+            leftOuterJoin(
+              _db.routines,
+              _db.routines.id.equalsExp(_db.activations.routineId) &
+                  _db.routines.deletedAt.isNull(),
+            ),
+          ])
+          ..where(_db.activations.deletedAt.isNull())
+          // The order they were added in, which breaks ties below.
+          ..orderBy([OrderingTerm(expression: _db.activations.rowId)]);
+    return query.watch().map((rows) {
+      final history = [
+        for (final row in rows)
+          if (row.readTable(_db.activations) case final activation)
+            Activation(
+              id: activation.id,
+              routineId: row.readTableOrNull(_db.routines)?.id,
+              startedAt: activation.startedAt,
+              until: activation.until,
+            ),
+      ];
+      // Not List.sort, which is not stable. Not in SQL either: the stored text
+      // has a zone offset and does not sort by moment.
+      mergeSort(history, compare: (a, b) => a.startedAt.compareTo(b.startedAt));
+      return history;
+    });
+  }
+
+  Future<void> _activate(String? routineId, DateTime? until) => _db.put(
+    _db.activations,
+    newId(),
+    ActivationsCompanion(
+      routineId: Value(routineId),
+      startedAt: Value(_now()),
+      until: Value(until),
+    ),
+  );
+
+  /// One row per entry, or a single one for a routine without entries.
+  JoinedSelectStatement<HasResultSet, dynamic> _select({String? id}) {
+    final routines = _db.routines;
+    final entries = _db.routineEntries;
+    final tasks = _db.tasks;
+    final query =
+        _db.select(routines).join([
+            leftOuterJoin(
+              entries,
+              entries.routineId.equalsExp(routines.id) &
+                  entries.deletedAt.isNull(),
+            ),
+            leftOuterJoin(
+              tasks,
+              tasks.id.equalsExp(entries.taskId) & tasks.deletedAt.isNull(),
+            ),
+            leftOuterJoin(
+              _ownSchedules,
+              _ownSchedules.id.equalsExp(entries.ownScheduleId),
+            ),
+            leftOuterJoin(
+              _usualSchedules,
+              _usualSchedules.id.equalsExp(tasks.usualScheduleId),
+            ),
+          ])
+          ..where(routines.deletedAt.isNull())
+          ..orderBy([
+            OrderingTerm(expression: routines.name.lower()),
+            OrderingTerm(expression: routines.id),
+            OrderingTerm(expression: entries.position),
+            OrderingTerm(expression: entries.id),
+          ]);
+    if (id != null) query.where(routines.id.equals(id));
+    return query;
+  }
+
+  List<Routine> _toRoutines(List<TypedResult> rows) => [
+    for (final ofRoutine in rows.splitBetween(
+      (a, b) => a.readTable(_db.routines).id != b.readTable(_db.routines).id,
+    ))
+      Routine(
+        id: ofRoutine.first.readTable(_db.routines).id,
+        name: ofRoutine.first.readTable(_db.routines).name,
+        entries: [for (final row in ofRoutine) ?_toEntry(row)],
+      ),
+  ];
+
+  RoutineEntry? _toEntry(TypedResult row) {
+    final entry = row.readTableOrNull(_db.routineEntries);
+    final task = row.readTableOrNull(_db.tasks);
+    if (entry == null || task == null) return null;
+    return RoutineEntry(
+      id: entry.id,
+      task: task.toDomain(row.readTableOrNull(_usualSchedules)),
+      blockEntryId: entry.blockEntryId,
+      ownSchedule: row.readTableOrNull(_ownSchedules)?.toDomain(),
+    );
+  }
+
+  Future<Routine?> _find(String id) async =>
+      _toRoutines(await _select(id: id).get()).singleOrNull;
+
+  /// The stored tasks with these [ids], without the deleted ones. Throws when
+  /// one was never saved.
+  Future<Map<String, Task>> _liveTasks(Set<String> ids) async {
+    final rows = await (_db.select(_db.tasks).join([
+      leftOuterJoin(
+        _usualSchedules,
+        _usualSchedules.id.equalsExp(_db.tasks.usualScheduleId),
+      ),
+    ])..where(_db.tasks.id.isIn(ids))).get();
+    final found = {for (final row in rows) row.readTable(_db.tasks).id};
+    final unknown = ids.difference(found);
+    if (unknown.isNotEmpty) {
+      throw ArgumentError.value(unknown, 'task ids', 'Save these tasks first');
+    }
+    return {
+      for (final row in rows)
+        if (row.readTable(_db.tasks) case final task
+            when task.deletedAt == null)
+          task.id: task.toDomain(row.readTableOrNull(_usualSchedules)),
+    };
+  }
+
+  Future<void> _removeWhere(Expression<bool> condition) =>
+      _db.transaction(() async {
+        final rows = await (_db.select(
+          _db.routineEntries,
+        )..where((e) => condition & e.deletedAt.isNull())).get();
+        final removed = {for (final row in rows) row.id};
+        for (final routineId in {for (final row in rows) row.routineId}) {
+          final routine = await _find(routineId);
+          if (routine == null) continue;
+          await save(
+            Routine(
+              id: routine.id,
+              name: routine.name,
+              entries: [
+                for (final entry in routine.entries)
+                  if (!removed.contains(entry.id)) entry,
+              ],
+            ),
+          );
+        }
+      });
+
+  Future<void> _putEntry(
+    String routineId,
+    int position,
+    RoutineEntry entry,
+  ) async {
+    final stored = await (_db.select(
+      _db.routineEntries,
+    )..where((e) => e.id.equals(entry.id))).getSingleOrNull();
+    await _db.put(
+      _db.routineEntries,
+      entry.id,
+      RoutineEntriesCompanion(
+        routineId: Value(routineId),
+        taskId: Value(entry.task.id),
+        blockEntryId: Value(entry.blockEntryId),
+        ownScheduleId: Value(
+          await _db.putSchedule(stored?.ownScheduleId, entry.ownSchedule),
+        ),
+        position: Value(position),
+      ),
+    );
+  }
+
+  /// Deletes the routine's entries and their own schedules.
+  Future<void> _deleteEntries(
+    String routineId, {
+    Set<String> except = const {},
+  }) async {
+    final rows =
+        await (_db.select(_db.routineEntries)..where(
+              (e) =>
+                  e.routineId.equals(routineId) &
+                  e.deletedAt.isNull() &
+                  e.id.isNotIn(except),
+            ))
+            .get();
+    await _db.softDelete(_db.routineEntries, [for (final row in rows) row.id]);
+    await _db.softDelete(_db.schedules, [
+      for (final row in rows) ?row.ownScheduleId,
+    ]);
+  }
+}
+
+/// Takes out of their block the [entries] whose block is not among them. Those
+/// that borrowed its days or window keep them in a schedule of their own; the
+/// rest go on as they were. [known] is where the missing blocks are looked up;
+/// the last one with an id counts.
+List<RoutineEntry> _releaseFromMissingBlocks(
+  List<RoutineEntry> entries, {
+  required List<RoutineEntry> known,
+}) {
+  final present = {for (final e in entries) e.id};
+  final blocks = {for (final e in known) e.id: e};
+  return [
+    for (final entry in entries)
+      if (entry.blockEntryId == null || present.contains(entry.blockEntryId))
+        entry
+      else
+        _release(entry, blocks[entry.blockEntryId]),
+  ];
+}
+
+RoutineEntry _release(RoutineEntry entry, RoutineEntry? block) {
+  final schedule = entry.baseSchedule;
+  final resolved = schedule?.within(block?.baseSchedule);
+  return RoutineEntry(
+    id: entry.id,
+    task: entry.task,
+    ownSchedule: resolved == schedule ? entry.ownSchedule : resolved,
+  );
+}
+
+extension on RoutineEntry {
+  /// The schedule before its block fills in what it lacks.
+  Schedule? get baseSchedule => ownSchedule ?? task.usualSchedule;
+
+  RoutineEntry copyWithTask(Task task) => RoutineEntry(
+    id: id,
+    task: task,
+    blockEntryId: blockEntryId,
+    ownSchedule: ownSchedule,
+  );
+}

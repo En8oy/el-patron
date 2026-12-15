@@ -1,0 +1,78 @@
+import 'package:drift/drift.dart';
+
+import '../domain/task.dart';
+import 'database.dart';
+import 'routine_repository.dart';
+
+/// The library of tasks.
+class TaskRepository {
+  TaskRepository(this._db);
+
+  final AppDatabase _db;
+
+  /// Every task, by name.
+  Stream<List<Task>> watchAll() {
+    final query =
+        _db.select(_db.tasks).join([
+            leftOuterJoin(
+              _db.schedules,
+              _db.schedules.id.equalsExp(_db.tasks.usualScheduleId),
+            ),
+          ])
+          ..where(_db.tasks.deletedAt.isNull())
+          ..orderBy([
+            OrderingTerm(expression: _db.tasks.name.lower()),
+            OrderingTerm(expression: _db.tasks.id),
+          ]);
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          row.readTable(_db.tasks).toDomain(row.readTableOrNull(_db.schedules)),
+      ],
+    );
+  }
+
+  /// Inserts or updates [task] and its usual schedule.
+  Future<void> save(Task task) => _db.transaction(() async {
+    final stored = await _rowOf(task.id);
+    final scheduleId = await _db.putSchedule(
+      stored?.usualScheduleId,
+      task.usualSchedule,
+    );
+    await _db.put(
+      _db.tasks,
+      task.id,
+      TasksCompanion(
+        name: Value(task.name),
+        type: Value(task.type),
+        closing: Value(task.closing),
+        goal: Value(task.goal),
+        messages: Value(task.messages),
+        steps: Value(task.steps),
+        usualScheduleId: Value(scheduleId),
+      ),
+    );
+  });
+
+  /// How many routines have the task at least once.
+  Future<int> routinesUsing(String taskId) async {
+    final entries = _db.routineEntries;
+    final count = entries.routineId.count(distinct: true);
+    final query = _db.selectOnly(entries)
+      ..addColumns([count])
+      ..where(entries.taskId.equals(taskId) & entries.deletedAt.isNull());
+    return (await query.getSingle()).read(count)!;
+  }
+
+  /// Deletes the task and takes it out of every routine.
+  Future<void> delete(String taskId) => _db.transaction(() async {
+    final stored = await _rowOf(taskId);
+    if (stored == null) return;
+    await RoutineRepository(_db).removeTask(taskId);
+    await _db.softDelete(_db.tasks, [taskId]);
+    await _db.softDelete(_db.schedules, [?stored.usualScheduleId]);
+  });
+
+  Future<TaskRow?> _rowOf(String id) =>
+      (_db.select(_db.tasks)..where((t) => t.id.equals(id))).getSingleOrNull();
+}

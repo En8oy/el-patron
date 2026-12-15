@@ -1,0 +1,479 @@
+import 'package:drift/native.dart';
+import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/routine_repository.dart';
+import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/activation.dart';
+import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/task.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const workdays = {1, 2, 3, 4, 5};
+const workHours = Window(ClockTime(8, 0), ClockTime(16, 0));
+
+const evenings = Schedule(
+  weekdays: {1, 3},
+  frequency: ExactTimes([ClockTime(19, 0)]),
+);
+const mornings = Schedule(
+  weekdays: {6},
+  frequency: ExactTimes([ClockTime(7, 0)]),
+);
+const hourlyInBlock = Schedule(weekdays: {}, frequency: Every(60));
+const hourlyAtWork = Schedule(
+  weekdays: workdays,
+  frequency: Every(60, window: workHours),
+);
+
+Task task(String id, {Schedule? usual}) => Task(
+  id: id,
+  name: id,
+  type: TaskType.other,
+  closing: Closing.optionalNote,
+  usualSchedule: usual,
+);
+
+final work = task(
+  'work',
+  usual: const Schedule(weekdays: workdays, frequency: Block(workHours)),
+);
+final pushUps = task('pushups');
+final english = task('english', usual: evenings);
+
+/// Inherits a schedule that needs the block's days and window.
+final stretch = task('stretch', usual: hourlyInBlock);
+
+/// Work with push-ups (own schedule), stretching and English (inherited).
+final weekdayPlan = Routine(
+  id: 'r',
+  name: 'Weekdays',
+  entries: [
+    RoutineEntry(id: 'e-work', task: work),
+    RoutineEntry(
+      id: 'e-pushups',
+      task: pushUps,
+      blockEntryId: 'e-work',
+      ownSchedule: hourlyInBlock,
+    ),
+    RoutineEntry(id: 'e-stretch', task: stretch, blockEntryId: 'e-work'),
+    RoutineEntry(id: 'e-english', task: english, blockEntryId: 'e-work'),
+  ],
+);
+
+/// What [weekdayPlan] becomes once Work is gone.
+final withoutWork = Routine(
+  id: 'r',
+  name: 'Weekdays',
+  entries: [
+    RoutineEntry(id: 'e-pushups', task: pushUps, ownSchedule: hourlyAtWork),
+    RoutineEntry(id: 'e-stretch', task: stretch, ownSchedule: hourlyAtWork),
+    RoutineEntry(id: 'e-english', task: english),
+  ],
+);
+
+void main() {
+  late AppDatabase db;
+  late TaskRepository tasks;
+  late RoutineRepository routines;
+  late DateTime now;
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    now = DateTime(2026, 12, 15, 9);
+    tasks = TaskRepository(db);
+    routines = RoutineRepository(db, now: () => now);
+    for (final t in [work, pushUps, english, stretch]) {
+      await tasks.save(t);
+    }
+  });
+  tearDown(() => db.close());
+
+  Future<Routine?> read(String id) => routines.watch(id).first;
+  Future<String?> activeRoutine() async =>
+      activeAt(await routines.watchActivations().first, now)?.routineId;
+
+  group('saving', () {
+    test('reads back what was saved', () async {
+      await routines.save(weekdayPlan);
+      await routines.save(const Routine(id: 'x', name: 'Empty', entries: []));
+      expect(await read('r'), weekdayPlan);
+      expect(await read('missing'), isNull);
+      expect(await routines.watchAll().first, [
+        const Routine(id: 'x', name: 'Empty', entries: []),
+        weekdayPlan,
+      ]);
+    });
+
+    test('keeps the order of entries', () async {
+      await routines.save(weekdayPlan);
+      final reversed = Routine(
+        id: 'r',
+        name: 'Weekdays',
+        entries: weekdayPlan.entries.reversed.toList(),
+      );
+      await routines.save(reversed);
+      expect(await read('r'), reversed);
+    });
+
+    test('an inherited entry stores no schedule of its own', () async {
+      await routines.save(weekdayPlan);
+      final rows = await db.select(db.routineEntries).get();
+      expect(
+        {for (final row in rows) row.id: row.ownScheduleId != null},
+        {
+          'e-work': false,
+          'e-pushups': true,
+          'e-stretch': false,
+          'e-english': false,
+        },
+      );
+      await tasks.save(english.copyWith(usualSchedule: mornings));
+      final entry = (await read('r'))!.entries.last;
+      expect(entry.inherits, isTrue);
+      expect(entry.task.usualSchedule, mornings);
+    });
+
+    test('going back to inheriting deletes the own schedule', () async {
+      Routine plan({Schedule? own}) => Routine(
+        id: 'r',
+        name: 'R',
+        entries: [RoutineEntry(id: 'e', task: english, ownSchedule: own)],
+      );
+      await routines.save(plan(own: mornings));
+      final row = await db.select(db.routineEntries).getSingle();
+      await routines.save(plan());
+      expect(await read('r'), plan());
+      final schedule = await (db.select(
+        db.schedules,
+      )..where((s) => s.id.equals(row.ownScheduleId!))).getSingle();
+      expect(schedule.deletedAt, isNotNull);
+    });
+
+    test('never writes to the tasks', () async {
+      final stale = Routine(
+        id: 'r',
+        name: 'R',
+        entries: [RoutineEntry(id: 'e', task: english)],
+      );
+      final renamed = english.copyWith(name: 'French', usualSchedule: mornings);
+      await tasks.save(renamed);
+      await routines.save(stale);
+      expect(await tasks.watchAll().first, contains(renamed));
+      expect((await read('r'))!.entries.single.task, renamed);
+    });
+
+    test('a task that was never saved is an error', () async {
+      final routine = Routine(
+        id: 'r',
+        name: 'R',
+        entries: [RoutineEntry(id: 'e', task: task('unknown'))],
+      );
+      await expectLater(routines.save(routine), throwsArgumentError);
+      expect(await read('r'), isNull);
+    });
+
+    test('only touches the rows that changed', () async {
+      await routines.save(weekdayPlan);
+      final before = await db.select(db.routineEntries).get();
+      await routines.save(
+        Routine(id: 'r', name: 'Renamed', entries: weekdayPlan.entries),
+      );
+      expect((await read('r'))!.name, 'Renamed');
+      expect(await db.select(db.routineEntries).get(), before);
+    });
+  });
+
+  group('watching', () {
+    test('emits when a task inside is renamed', () async {
+      await routines.save(weekdayPlan);
+      final renamed = english.copyWith(name: 'French');
+      final expectations = [
+        for (final stream in [
+          routines.watch('r').map((r) => r!),
+          routines.watchAll().map((all) => all.single),
+        ])
+          expectLater(
+            stream.map((r) => r.entries.last.task),
+            emitsInOrder([english, emitsThrough(renamed)]),
+          ),
+      ];
+      await pumpEventQueue();
+      await tasks.save(renamed);
+      await Future.wait(expectations);
+    });
+
+    test('emits when an inherited or own schedule changes', () async {
+      await routines.save(weekdayPlan);
+      final schedules = routines
+          .watch('r')
+          .map((r) => [r!.entries[1].ownSchedule, r.scheduleOf(r.entries[3])]);
+      final expectation = expectLater(
+        schedules,
+        emitsInOrder([
+          [hourlyInBlock, evenings],
+          emitsThrough([hourlyInBlock, mornings]),
+          emitsThrough([evenings, mornings]),
+        ]),
+      );
+      await pumpEventQueue();
+      await tasks.save(english.copyWith(usualSchedule: mornings));
+      await pumpEventQueue();
+      await routines.save(
+        Routine(
+          id: 'r',
+          name: 'Weekdays',
+          entries: [
+            for (final e in weekdayPlan.entries)
+              e.id == 'e-pushups'
+                  ? RoutineEntry(
+                      id: e.id,
+                      task: e.task,
+                      blockEntryId: e.blockEntryId,
+                      ownSchedule: evenings,
+                    )
+                  : e,
+          ],
+        ),
+      );
+      await expectation;
+    });
+  });
+
+  group('duplicating', () {
+    test('a duplicate shares tasks but not entries or own schedules', () async {
+      await routines.save(weekdayPlan);
+      final copyId = await routines.duplicate('r', name: 'Copy');
+      final copy = (await read(copyId))!;
+
+      expect(copyId, isNot('r'));
+      expect(copy.name, 'Copy');
+      expect(
+        [for (final e in copy.entries) e.task],
+        [for (final e in weekdayPlan.entries) e.task],
+      );
+      expect(
+        {for (final e in copy.entries) e.id}
+            .intersection({for (final e in weekdayPlan.entries) e.id}),
+        isEmpty,
+      );
+      expect(
+        [for (final e in copy.entries) e.blockEntryId],
+        [null, for (var i = 0; i < 3; i++) copy.entries.first.id],
+      );
+      expect(copy.entries[1].ownSchedule, hourlyInBlock);
+
+      await routines.save(
+        Routine(
+          id: copy.id,
+          name: copy.name,
+          entries: [
+            for (final e in copy.entries)
+              RoutineEntry(
+                id: e.id,
+                task: e.task,
+                blockEntryId: e.blockEntryId,
+                ownSchedule: e.inherits ? null : evenings,
+              ),
+          ],
+        ),
+      );
+      expect((await read(copyId))!.entries[1].ownSchedule, evenings);
+      expect(await read('r'), weekdayPlan);
+      expect(await tasks.watchAll().first, hasLength(4));
+    });
+
+    test('does not activate the copy', () async {
+      await routines.save(weekdayPlan);
+      await routines.play('r');
+      await routines.duplicate('r', name: 'Copy');
+      expect(await activeRoutine(), 'r');
+    });
+
+    test('a routine that does not exist is an error', () async {
+      await expectLater(
+        routines.duplicate('missing', name: 'Copy'),
+        throwsArgumentError,
+      );
+    });
+  });
+
+  group('removing a block', () {
+    setUp(() => routines.save(weekdayPlan));
+
+    test('keeps the days and hours of the tasks inside', () async {
+      await routines.removeEntry('e-work');
+      expect(await read('r'), withoutWork);
+      final row = await (db.select(
+        db.routineEntries,
+      )..where((e) => e.id.equals('e-work'))).getSingle();
+      expect(row.deletedAt, isNotNull);
+    });
+
+    test('saving the routine without it does the same', () async {
+      await routines.save(
+        Routine(
+          id: 'r',
+          name: 'Weekdays',
+          entries: weekdayPlan.entries.sublist(1),
+        ),
+      );
+      expect(await read('r'), withoutWork);
+    });
+
+    test('deleting a task used as a block does the same', () async {
+      await tasks.delete('work');
+      expect(await read('r'), withoutWork);
+    });
+
+    test(
+      'saving an old copy after its task was deleted does the same',
+      () async {
+        await tasks.delete('work');
+        await routines.save(weekdayPlan);
+        expect(await read('r'), withoutWork);
+      },
+    );
+
+    test(
+      'uses the block schedule of this routine, not the usual one',
+      () async {
+        const ownHours = Window(ClockTime(10, 0), ClockTime(12, 0));
+        await routines.save(
+          Routine(
+            id: 'r',
+            name: 'Weekdays',
+            entries: [
+              RoutineEntry(
+                id: 'e-work',
+                task: work,
+                ownSchedule: const Schedule(
+                  weekdays: {6},
+                  frequency: Block(ownHours),
+                ),
+              ),
+              ...weekdayPlan.entries.sublist(1),
+            ],
+          ),
+        );
+        await routines.removeEntry('e-work');
+        expect(
+          (await read('r'))!.entries.first.ownSchedule,
+          const Schedule(
+            weekdays: {6},
+            frequency: Every(60, window: ownHours),
+          ),
+        );
+      },
+    );
+
+    test('uses the stored task when the routine holds an old copy', () async {
+      await tasks.save(
+        stretch.copyWith(
+          usualSchedule: const Schedule(weekdays: {}, frequency: Every(30)),
+        ),
+      );
+      await routines.save(
+        Routine(
+          id: 'r',
+          name: 'Weekdays',
+          entries: weekdayPlan.entries.sublist(1),
+        ),
+      );
+      expect(
+        (await read('r'))!.entries[1].ownSchedule,
+        const Schedule(
+          weekdays: workdays,
+          frequency: Every(30, window: workHours),
+        ),
+      );
+    });
+  });
+
+  test('removing an entry leaves the others alone', () async {
+    await routines.save(weekdayPlan);
+    await routines.removeEntry('e-pushups');
+    expect((await read('r'))!.entries, [
+      weekdayPlan.entries[0],
+      weekdayPlan.entries[2],
+      weekdayPlan.entries[3],
+    ]);
+    await routines.removeEntry('missing');
+    expect((await read('r'))!.entries, hasLength(3));
+  });
+
+  test('deleting a routine marks it, its entries and own schedules', () async {
+    await routines.save(weekdayPlan);
+    await routines.delete('r');
+    expect(await read('r'), isNull);
+    expect(await routines.watchAll().first, isEmpty);
+
+    final routine = await db.select(db.routines).getSingle();
+    expect(routine.deletedAt, isNotNull);
+    final entries = await db.select(db.routineEntries).get();
+    expect(entries, hasLength(4));
+    expect(entries.map((e) => e.deletedAt), everyElement(isNotNull));
+    final ownId = entries.firstWhere((e) => e.id == 'e-pushups').ownScheduleId!;
+    final deletedSchedules = await (db.select(
+      db.schedules,
+    )..where((s) => s.deletedAt.isNotNull())).get();
+    expect([for (final s in deletedSchedules) s.id], [ownId]);
+    expect(await tasks.watchAll().first, hasLength(4));
+  });
+
+  group('activations', () {
+    setUp(() async {
+      await routines.save(weekdayPlan);
+      await routines.save(const Routine(id: 'x', name: 'Trip', entries: []));
+    });
+
+    test('deleting the active routine leaves none active', () async {
+      await routines.play('x');
+      now = now.add(const Duration(hours: 1));
+      await routines.play('r');
+      expect(await activeRoutine(), 'r');
+
+      final expectation = expectLater(
+        routines.watchActivations().map((all) => all.last.routineId),
+        emitsInOrder(['r', emitsThrough(isNull)]),
+      );
+      await pumpEventQueue();
+      await routines.delete('r');
+      await expectation;
+      expect(await activeRoutine(), isNull);
+      final rows = await db.select(db.activations).get();
+      expect([for (final a in rows) a.routineId], ['x', 'r']);
+      expect([for (final a in rows) a.deletedAt], [null, null]);
+    });
+
+    test('a deleted earlier routine never comes back', () async {
+      await routines.play('r');
+      now = now.add(const Duration(hours: 1));
+      await routines.play('x', until: DateTime(2026, 12, 16));
+      await routines.delete('r');
+      expect(await activeRoutine(), 'x');
+      now = DateTime(2026, 12, 17);
+      expect(await activeRoutine(), isNull);
+    });
+
+    test('play then pause are both kept in the history', () async {
+      final played = now;
+      await routines.play('r', until: DateTime(2026, 12, 20, 18, 30));
+      now = now.add(const Duration(milliseconds: 1));
+      await routines.pause();
+
+      final history = await routines.watchActivations().first;
+      expect(
+        [for (final a in history) (a.routineId, a.startedAt, a.until)],
+        [('r', played, DateTime(2026, 12, 20)), (null, now, null)],
+      );
+      expect(await activeRoutine(), isNull);
+    });
+
+    test('the last one wins when two start at the same moment', () async {
+      await routines.play('r');
+      await routines.pause();
+      await routines.play('x');
+      expect(await activeRoutine(), 'x');
+    });
+  });
+}
