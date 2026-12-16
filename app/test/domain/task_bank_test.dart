@@ -37,26 +37,33 @@ void main() {
     }
   });
 
-  test('both languages have the same tasks', () {
-    final spanish = taskBank(AppLanguage.spanish);
-    expect(spanish.keys, english.keys);
-    for (final subject in english.keys) {
-      final inEnglish = english[subject]!;
-      final inSpanish = spanish[subject]!;
-      expect(inSpanish, hasLength(inEnglish.length), reason: subject.name);
-      for (final (i, task) in inEnglish.indexed) {
-        final other = inSpanish[i];
-        expect(other.id, task.id);
-        expect(other.type, task.type, reason: task.id);
-        expect(other.closing, task.closing, reason: task.id);
-        expect(other.goal, task.goal, reason: task.id);
-        expect(other.usualSchedule, task.usualSchedule, reason: task.id);
+  test('every language has the same tasks', () {
+    for (final language in AppLanguage.values) {
+      final translated = taskBank(language);
+      expect(translated.keys, english.keys);
+      for (final subject in english.keys) {
+        final inEnglish = english[subject]!;
+        final inLanguage = translated[subject]!;
         expect(
-          other.messages,
-          hasLength(task.messages.length),
-          reason: task.id,
+          inLanguage,
+          hasLength(inEnglish.length),
+          reason: '${subject.name} in ${language.name}',
         );
-        expect(other.steps, hasLength(task.steps.length), reason: task.id);
+        for (final (i, task) in inEnglish.indexed) {
+          final other = inLanguage[i];
+          final reason = '${task.id} in ${language.name}';
+          expect(other.id, task.id, reason: reason);
+          expect(other.type, task.type, reason: reason);
+          expect(other.closing, task.closing, reason: reason);
+          expect(other.goal, task.goal, reason: reason);
+          expect(other.usualSchedule, task.usualSchedule, reason: reason);
+          expect(
+            other.messages,
+            hasLength(task.messages.length),
+            reason: reason,
+          );
+          expect(other.steps, hasLength(task.steps.length), reason: reason);
+        }
       }
     }
   });

@@ -52,12 +52,12 @@ The tasks of the bank are the exception: their texts are in
 
 To add a language, such as French:
 
-1. Copy `app_en.arb` to `app_fr.arb`, translate it and run `flutter gen-l10n`.
+1. Copy `app_en.arb` to `app_fr.arb`, set its `@@locale` to `fr`, translate it and
+   run `flutter gen-l10n`.
 2. Add it to `AppLanguage` in `app/lib/domain/language.dart`, with its code and
    its own name. Settings offers it from there.
 3. Add the texts of the bank in that language to `task_bank_texts.dart`.
-4. Add its code to the list in `app/test/l10n/texts_test.dart`, and run the tests.
-   They check that no text or placeholder is missing, and that the screens fit in
-   every language.
+4. Run the tests. They fail when a text, a placeholder or a task of the bank is
+   missing, and when a title does not fit on one of the screens they open.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before committing.

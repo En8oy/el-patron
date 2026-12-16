@@ -18,6 +18,9 @@ const desktop = Size(1200, 800);
 const english = Locale('en', 'US');
 const spanish = Locale('es', 'MX');
 
+/// A language the app will never speak.
+const unknown = Locale('xx');
+
 /// The item of the navigation bar for the section with this key name.
 Finder item(String section) => find.byKey(ValueKey('go to $section'));
 
@@ -82,8 +85,8 @@ void main() {
 
   for (final (system, today) in [
     ([spanish], 'Hoy'),
-    ([const Locale('fr'), const Locale('es')], 'Hoy'),
-    ([const Locale('fr')], 'Today'),
+    ([unknown, const Locale('es')], 'Hoy'),
+    ([unknown], 'Today'),
     ([english, spanish], 'Today'),
   ]) {
     testSettings('a system in $system shows "$today"', system: system, (
@@ -234,28 +237,26 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 10));
   });
 
-  for (final system in [english, spanish]) {
-    for (final (size, textScale) in [
-      (const Size(320, 568), 2.0),
-      (const Size(900, 412), 2.0),
-      (desktop, 1.0),
-    ]) {
-      testSettings(
-        'everything is reachable at ${size.width} px and $textScale text in '
-        '$system',
-        system: [system],
-        size: size,
-        textScale: textScale,
-        (tester) async {
-          final semantics = tester.ensureSemantics();
-          await open(tester);
-          await expectFits(tester);
-          await tapOn(tester, find.byIcon(LucideIcons.settings));
-          expect(find.text('Español'), findsOneWidget);
-          await expectFits(tester);
-          semantics.dispose();
-        },
-      );
-    }
+  for (final (size, textScale, system) in inEveryLanguage([
+    (const Size(320, 568), 2.0),
+    (const Size(900, 412), 2.0),
+    (desktop, 1.0),
+  ])) {
+    testSettings(
+      'everything is reachable at ${size.width} px and $textScale text in '
+      '$system',
+      system: [system],
+      size: size,
+      textScale: textScale,
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await open(tester);
+        await expectFits(tester);
+        await tapOn(tester, find.byIcon(LucideIcons.settings));
+        expect(find.text('Español'), findsOneWidget);
+        await expectFits(tester);
+        semantics.dispose();
+      },
+    );
   }
 }

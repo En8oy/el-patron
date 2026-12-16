@@ -51,7 +51,7 @@ void main() {
 
   test('ignores a language this version does not know', () async {
     await settings.setLanguage(AppLanguage.spanish);
-    await db.customStatement("UPDATE device_settings SET value = 'fr'");
+    await db.customStatement("UPDATE device_settings SET value = 'xx'");
     expect(await SettingsRepository(db).watchLanguage().first, isNull);
   });
 }

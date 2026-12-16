@@ -60,24 +60,34 @@ Set<String> _placeholders(String message) {
 void main() {
   final english = _arb('en');
   final messages = {
-    for (final language in ['en', 'es']) language: _messages(_arb(language)),
+    for (final language in AppLanguage.values)
+      language: _messages(_arb(language.code)),
   };
+  final inEnglish = messages.remove(AppLanguage.english)!;
 
-  test('both languages have the same texts', () {
-    expect(messages['es']!.keys, unorderedEquals(messages['en']!.keys));
+  test('every language has the same texts', () {
+    for (final MapEntry(key: language, value: texts) in messages.entries) {
+      expect(
+        texts.keys,
+        unorderedEquals(inEnglish.keys),
+        reason: language.name,
+      );
+    }
   });
 
-  test('each text uses the same placeholders in both languages', () {
-    for (final MapEntry(:key, value: text) in messages['en']!.entries) {
+  test('each text uses the same placeholders in every language', () {
+    for (final MapEntry(:key, value: text) in inEnglish.entries) {
       final about = english['@$key'] as Map<String, Object?>?;
       final declared = about?['placeholders'] as Map<String, Object?>?;
       final used = _placeholders(text);
       expect(used, {...?declared?.keys}, reason: '$key and what describes it');
-      expect(
-        _placeholders(messages['es']![key]!),
-        used,
-        reason: '$key in Spanish and in English',
-      );
+      for (final MapEntry(key: language, value: texts) in messages.entries) {
+        expect(
+          _placeholders(texts[key]!),
+          used,
+          reason: '$key in ${language.name} and in English',
+        );
+      }
     }
   });
 
