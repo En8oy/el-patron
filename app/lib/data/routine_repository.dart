@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 
 import '../domain/activation.dart';
 import '../domain/id.dart';
+import '../domain/names.dart';
 import '../domain/routine.dart';
 import '../domain/task.dart';
 import 'database.dart';
@@ -20,7 +21,8 @@ class RoutineRepository {
   late final _usualSchedules = _db.alias(_db.schedules, 'usual_schedules');
 
   /// Every routine, by name.
-  Stream<List<Routine>> watchAll() => _select().watch().map(_toRoutines);
+  Stream<List<Routine>> watchAll() =>
+      _select().watch().map((rows) => _byName(_toRoutines(rows)));
 
   /// The routine, or null while there is none with this [id].
   Stream<Routine?> watch(String id) =>
@@ -74,17 +76,20 @@ class RoutineRepository {
   });
 
   /// The names of the routines where the usual schedule of the task has to
-  /// stay a block, see [Routine.needsBlock]. A [draft] counts instead of the
-  /// stored routine with its id.
+  /// stay a block, see [Routine.needsBlock], in alphabetical order. A [draft]
+  /// counts instead of the stored routine with its id.
   Future<List<String>> routinesNeedingBlock(
     String taskId, {
     Routine? draft,
-  }) async => [
-    for (final stored in _toRoutines(await _select().get()))
-      if (stored.id == draft?.id ? draft! : stored case final routine
-          when routine.needsBlock(taskId))
-        routine.name,
-  ];
+  }) async {
+    final needing = [
+      for (final stored in _toRoutines(await _select().get()))
+        if (stored.id == draft?.id ? draft! : stored case final routine
+            when routine.needsBlock(taskId))
+          routine,
+    ];
+    return [for (final routine in _byName(needing)) routine.name];
+  }
 
   /// Copies the routine under a new [name] and returns the id of the copy. Both
   /// share the same tasks, but not their entries. Throws [RoutineGone] when the
@@ -232,7 +237,7 @@ class RoutineRepository {
           ])
           ..where(routines.deletedAt.isNull())
           ..orderBy([
-            OrderingTerm(expression: routines.name.lower()),
+            // Together, for _toRoutines.
             OrderingTerm(expression: routines.id),
             OrderingTerm(expression: entries.position),
             OrderingTerm(expression: entries.id),
@@ -240,6 +245,12 @@ class RoutineRepository {
     if (id != null) query.where(routines.id.equals(id));
     return query;
   }
+
+  List<Routine> _byName(List<Routine> routines) => sortedByName(
+    routines,
+    name: (routine) => routine.name,
+    id: (routine) => routine.id,
+  );
 
   List<Routine> _toRoutines(List<TypedResult> rows) => [
     for (final ofRoutine in rows.splitBetween(

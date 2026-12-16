@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../domain/names.dart';
 import '../domain/schedule.dart';
 import '../domain/task.dart';
 import 'database.dart';
@@ -14,23 +15,23 @@ class TaskRepository {
 
   /// Every task, by name.
   Stream<List<Task>> watchAll() {
-    final query =
-        _db.select(_db.tasks).join([
-            leftOuterJoin(
-              _db.schedules,
-              _db.schedules.id.equalsExp(_db.tasks.usualScheduleId),
-            ),
-          ])
-          ..where(_db.tasks.deletedAt.isNull())
-          ..orderBy([
-            OrderingTerm(expression: _db.tasks.name.lower()),
-            OrderingTerm(expression: _db.tasks.id),
-          ]);
+    final query = _db.select(_db.tasks).join([
+      leftOuterJoin(
+        _db.schedules,
+        _db.schedules.id.equalsExp(_db.tasks.usualScheduleId),
+      ),
+    ])..where(_db.tasks.deletedAt.isNull());
     return query.watch().map(
-      (rows) => [
-        for (final row in rows)
-          row.readTable(_db.tasks).toDomain(row.readTableOrNull(_db.schedules)),
-      ],
+      (rows) => sortedByName(
+        [
+          for (final row in rows)
+            row
+                .readTable(_db.tasks)
+                .toDomain(row.readTableOrNull(_db.schedules)),
+        ],
+        name: (task) => task.name,
+        id: (task) => task.id,
+      ),
     );
   }
 

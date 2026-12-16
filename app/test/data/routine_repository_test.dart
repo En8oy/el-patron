@@ -9,6 +9,8 @@ import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../domain/names_test.dart' show namesInOrder, shuffledNames;
+
 const workdays = {1, 2, 3, 4, 5};
 const workHours = Window(ClockTime(8, 0), ClockTime(16, 0));
 
@@ -92,6 +94,56 @@ void main() {
   Future<Routine?> read(String id) => routines.watch(id).first;
   Future<String?> activeRoutine() async =>
       activeAt(await routines.watchActivations().first, now)?.routineId;
+
+  test('names are in alphabetical order, also those with accents', () async {
+    for (final name in shuffledNames) {
+      await routines.save(
+        Routine(
+          id: 'id of $name',
+          name: name,
+          entries: [
+            for (final task in [work, stretch])
+              RoutineEntry(id: '${task.id} in $name', task: task),
+          ],
+        ),
+      );
+    }
+    final all = await routines.watchAll().first;
+    expect([for (final routine in all) routine.name], namesInOrder);
+    for (final routine in all) {
+      expect([for (final e in routine.entries) e.task], [work, stretch]);
+    }
+  });
+
+  test('a message that names routines has them in the same order', () async {
+    for (final name in shuffledNames) {
+      await routines.save(
+        Routine(
+          id: 'id of $name',
+          name: name,
+          entries: [
+            RoutineEntry(id: 'block in $name', task: work),
+            RoutineEntry(
+              id: 'inside in $name',
+              task: stretch,
+              blockEntryId: 'block in $name',
+            ),
+          ],
+        ),
+      );
+    }
+    expect(await routines.routinesNeedingBlock('work'), namesInOrder);
+
+    // The draft counts with its own name.
+    final last = (await routines.watchAll().first).last;
+    expect(
+      await routines.routinesNeedingBlock(
+        'work',
+        draft: last.copyWith(name: 'Árbol'),
+      ),
+      [namesInOrder.first, 'Árbol', ...namesInOrder.sublist(1, 7)],
+    );
+  });
 
   group('saving', () {
     test('reads back what was saved', () async {

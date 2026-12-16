@@ -8,6 +8,8 @@ import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../domain/names_test.dart' show namesInOrder, shuffledNames;
+
 const noon = ClockTime(12, 0);
 const evenings = Schedule(
   weekdays: {1, 3, 5},
@@ -83,6 +85,22 @@ void main() {
     expect((await tasks.watchAll().first).single.usualSchedule, isNull);
     final schedule = await db.select(db.schedules).getSingle();
     expect(schedule.deletedAt, isNotNull);
+  });
+
+  test('names are in alphabetical order, also those with accents', () async {
+    for (final name in shuffledNames) {
+      await tasks.save(
+        Task(
+          id: 'id of $name',
+          name: name,
+          type: TaskType.other,
+          closing: Closing.optionalNote,
+        ),
+      );
+    }
+    expect([
+      for (final task in await tasks.watchAll().first) task.name,
+    ], namesInOrder);
   });
 
   test('watchAll emits after a change', () async {
