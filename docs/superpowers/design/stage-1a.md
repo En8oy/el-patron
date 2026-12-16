@@ -155,12 +155,12 @@ The bottom bar becomes a 240 wide side bar on the left. The content is capped at
   minimums. Titles and headings, the bars and the calendar stop growing
   earlier, because their words would break. The band, the dialogs and the
   bottom bar stop at 140%, the side bar at 180% and the calendar at 130%; headings
-  have no limit of their own. Where the app's longest word, such as "Biblioteca", would not fit,
-  a title, a heading or the bottom bar stops at the size that fits: on a 320 wide
-  phone, about 120% in the band, 165% in headings and 135% in the bar. Only a long
-  word in the name of a task or routine can break. At 320 wide that includes names
-  from the app's own bank, such as "Estiramiento". Cancel and Save go below each
-  other before a label breaks.
+  have no limit of their own. Where the app's longest word, such as
+  "Biblioteca", would not fit, a title, a heading or the bottom bar stops at the
+  size that fits: on a 320 wide phone, about 120% in the band, 165% in headings
+  and 135% in the bar. Only a long word in the name of a task or routine can
+  break. At 320 wide that includes names from the app's own bank, such as
+  "Estiramiento". Cancel and Save go below each other before a label breaks.
   Check every screen in both languages at 200% text and a 320 wide phone.
 - The message of a failure closes by itself: after 5 seconds when it is short, and
   after a second for each word when it is longer. That time starts again when the
