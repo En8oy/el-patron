@@ -157,7 +157,7 @@ void main() {
       Schedule(weekdays: {}, frequency: Every(60)),
       [
         'Frecuencia',
-        'Cada',
+        'Cada cierto tiempo',
         'Minutos entre alertas',
         'Desde',
         'Hasta',
@@ -266,13 +266,13 @@ void main() {
       expectTexts([
         "Activar {Plan} \$a 'b'",
         '¿Por cuánto tiempo?',
-        'Hasta que la cambie',
+        'Hasta que yo la cambie',
         'Páusala o activa otra cuando quieras.',
-        'Hasta el día que elija',
+        'Hasta el día que yo elija',
         'Después vuelve lo que estaba activo antes.',
         'Cancelar',
       ]);
-      await tapText(tester, 'Hasta el día que elija');
+      await tapText(tester, 'Hasta el día que yo elija');
       await tapText(tester, 'Activar');
       expectTexts(['Último día', 'Elige el último día']);
       expect(find.bySemanticsLabel('Último día, Elige un día'), findsOneWidget);

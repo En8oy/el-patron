@@ -235,7 +235,7 @@ class AppTextsEs extends AppTexts {
   }
 
   @override
-  String get thenNoRoutine => 'Después ninguna rutina queda activa.';
+  String get thenNoRoutine => 'Después no queda ninguna rutina activa.';
 
   @override
   String get thenItKeepsPlaying => 'Después sigue activa.';
@@ -246,7 +246,7 @@ class AppTextsEs extends AppTexts {
   }
 
   @override
-  String get untilYouChangeIt => 'Hasta que la cambies.';
+  String get untilYouChangeIt => 'Hasta que cambies de rutina.';
 
   @override
   String untilDay(String day, String afterwards) {
@@ -255,12 +255,12 @@ class AppTextsEs extends AppTexts {
 
   @override
   String deletingPlaying(String routine) {
-    return '$routine está activa. Sin ella, ninguna rutina queda activa.';
+    return '$routine está activa. Sin ella no queda ninguna rutina activa.';
   }
 
   @override
   String deletingPlayingUntil(String routine, String day, String next) {
-    return '$routine está activa. Sin ella, ninguna rutina queda activa hasta que termine el $day. Después vuelve $next.';
+    return '$routine está activa. Sin ella no queda ninguna rutina activa hasta que termine el $day. Después vuelve $next.';
   }
 
   @override
@@ -272,13 +272,13 @@ class AppTextsEs extends AppTexts {
   String get howLong => '¿Por cuánto tiempo?';
 
   @override
-  String get untilIChangeIt => 'Hasta que la cambie';
+  String get untilIChangeIt => 'Hasta que yo la cambie';
 
   @override
   String get untilIChangeItHint => 'Páusala o activa otra cuando quieras.';
 
   @override
-  String get untilADay => 'Hasta el día que elija';
+  String get untilADay => 'Hasta el día que yo elija';
 
   @override
   String get untilADayHint => 'Después vuelve lo que estaba activo antes.';
@@ -390,7 +390,7 @@ class AppTextsEs extends AppTexts {
   String get frequencyExactTimes => 'Horas exactas';
 
   @override
-  String get frequencyEvery => 'Cada';
+  String get frequencyEvery => 'Cada cierto tiempo';
 
   @override
   String get frequencyTimesADay => 'Veces al día';
@@ -798,7 +798,7 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get scheduleOnlyHere =>
-      'Este horario solo puede aplicarse en esta rutina.';
+      'El horario nuevo solo puede aplicarse en esta rutina.';
 
   @override
   String get onlyInThisRoutine => 'Solo en esta rutina';
@@ -882,7 +882,7 @@ class AppTextsEs extends AppTexts {
   String get openingLibrary => 'Abriendo tu biblioteca';
 
   @override
-  String get bossHasNothing => 'El patrón no tiene por qué gritar';
+  String get bossHasNothing => 'El patrón no tiene nada que gritarte';
 
   @override
   String get bossHasNothingHint =>

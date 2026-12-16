@@ -235,10 +235,10 @@ void main() {
     await tapText(tester, 'Activar');
     expectTexts(['Activar Semana', '¿Por cuánto tiempo?']);
     await tapInDialog(tester, 'Activar');
-    expectTexts(['Activa', 'Hasta que la cambies.', 'Pausar']);
+    expectTexts(['Activa', 'Hasta que cambies de rutina.', 'Pausar']);
     await expectReachableControls(tester);
     await back(tester);
-    expectTexts(['Activa', '1 tarea. Hasta que la cambies.']);
+    expectTexts(['Activa', '1 tarea. Hasta que cambies de rutina.']);
     await goTo(tester, 'today');
     expectTexts(['Gimnasio, 18:00', 'Semana está activa']);
     await expectReachableControls(tester);
@@ -247,7 +247,7 @@ void main() {
     await tapCalled(tester, 'Borrar Semana');
     expectTexts([
       '¿Borrar Semana?',
-      'Semana está activa. Sin ella, ninguna rutina queda activa.\n\n'
+      'Semana está activa. Sin ella no queda ninguna rutina activa.\n\n'
           'El plan desaparecerá. Sus tareas se quedan en tu biblioteca.',
     ]);
     await tapText(tester, 'Conservarla');
@@ -390,7 +390,7 @@ void main() {
   testInApp('the library and the bank', (tester) async {
     await goTo(tester, 'library');
     expectTexts([
-      'El patrón no tiene por qué gritar',
+      'El patrón no tiene nada que gritarte',
       'Dale una tarea: algo que quieras hacer, como ir al gimnasio o estudiar '
           'inglés. Crea la tuya o toma una del banco.',
     ]);
@@ -529,7 +529,7 @@ void main() {
       expectTexts([
         'Algunas alertas quedan fuera de los días u horas de Oficina.',
       ]);
-      await chooseFrequency(tester, 'Cada');
+      await chooseFrequency(tester, 'Cada cierto tiempo');
       await tapText(tester, 'Usar los días y horas de Oficina');
       await tapText(tester, 'Guardar');
       expectTexts([
@@ -594,12 +594,12 @@ void main() {
       await goTo(tester, 'routines');
       await tapText(tester, 'Inglés');
       await tapText(tester, 'Oficina');
-      await chooseFrequency(tester, 'Cada');
+      await chooseFrequency(tester, 'Cada cierto tiempo');
       await tapText(tester, 'Guardar');
       expectTexts([
         'Oficina tiene tareas dentro en Semana. Su horario habitual debe '
-            'seguir siendo un bloque de tiempo hasta que las saques. Este '
-            'horario solo puede aplicarse en esta rutina.',
+            'seguir siendo un bloque de tiempo hasta que las saques. El '
+            'horario nuevo solo puede aplicarse en esta rutina.',
       ]);
       expect(find.text('En todas las rutinas que lo usan'), findsNothing);
       await tapText(tester, 'Solo en esta rutina');
@@ -822,7 +822,7 @@ void main() {
       await goTo(tester, 'library');
       await findTask(tester, 'Oficina');
       await tapText(tester, 'Oficina');
-      await chooseFrequency(tester, 'Cada');
+      await chooseFrequency(tester, 'Cada cierto tiempo');
       await tapText(tester, 'Guardar');
       expectTexts([
         'Oficina tiene tareas dentro en Semana. Su horario habitual debe '
@@ -859,7 +859,7 @@ void main() {
       (
         delete: 'Borrar $odd',
         question: '¿Borrar $odd?',
-        playing: '$odd está activa. Sin ella, ninguna rutina queda activa.',
+        playing: '$odd está activa. Sin ella no queda ninguna rutina activa.',
         keep: 'Conservarla',
         entry: '$odd en $odd',
         takeOut: 'Sacar de la rutina',

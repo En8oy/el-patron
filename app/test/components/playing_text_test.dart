@@ -38,7 +38,7 @@ void main() {
       (
         status: 'Vacation está activa',
         afterwards: null,
-        duration: 'Hasta que la cambies.',
+        duration: 'Hasta que cambies de rutina.',
       ),
     ),
     (
@@ -51,10 +51,10 @@ void main() {
       ),
       (
         status: 'Vacation está activa hasta el viernes 18 de diciembre',
-        afterwards: 'Después ninguna rutina queda activa.',
+        afterwards: 'Después no queda ninguna rutina activa.',
         duration:
-            'Hasta el viernes 18 de diciembre. Después ninguna rutina queda '
-            'activa.',
+            'Hasta el viernes 18 de diciembre. Después no queda ninguna '
+            'rutina activa.',
       ),
     ),
     (
@@ -102,7 +102,7 @@ void main() {
     );
     expect(
       deletingPlayingText(vacation, null, now: now, t: es),
-      'Vacation está activa. Sin ella, ninguna rutina queda activa.',
+      'Vacation está activa. Sin ella no queda ninguna rutina activa.',
     );
     final next = (routine: work, after: friday);
     expect(
@@ -112,7 +112,7 @@ void main() {
     );
     expect(
       deletingPlayingText(vacation, next, now: now, t: es),
-      'Vacation está activa. Sin ella, ninguna rutina queda activa hasta que '
+      'Vacation está activa. Sin ella no queda ninguna rutina activa hasta que '
       'termine el viernes 18 de diciembre. Después vuelve Work week.',
     );
   });

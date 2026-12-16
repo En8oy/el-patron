@@ -179,7 +179,7 @@ const bankTexts = <AppLanguage, Map<String, BankTexts>>{
     'bank-stretching': BankTexts(
       name: 'Estiramiento',
       messages: [
-        'Estás más doblado que silla de jardín. Estírate.',
+        'Pareces silla de jardín doblada. Estírate.',
         'Tócate la punta de los pies. Si no llegas, salúdalos de lejos.',
       ],
       steps: ['Cuello y hombros', 'Espalda', 'Cadera', 'Piernas'],
@@ -252,7 +252,7 @@ const bankTexts = <AppLanguage, Map<String, BankTexts>>{
       ],
       steps: [
         'Revisa el calendario',
-        'Elige tres cosas por terminar',
+        'Elige tres cosas que vas a terminar',
         'Decide cuál va primero',
       ],
     ),
