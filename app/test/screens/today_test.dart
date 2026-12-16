@@ -10,6 +10,7 @@ import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/screens/routine_screen.dart';
+import 'package:el_patron/screens/settings_screen.dart';
 import 'package:el_patron/screens/today_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -462,8 +463,20 @@ void main() {
         await tester.ensureVisible(find.text('$longName 2'));
         await tester.pumpAndSettle();
         expect(find.text('$longName 2').hitTestable(), findsOneWidget);
-        await tapOn(tester, find.text(t.switchRoutine));
+
+        final actions = [find.text(t.switchRoutine), find.text(t.settings)];
+        await tester.ensureVisible(actions.first);
+        await tester.pumpAndSettle();
+        for (final action in actions) {
+          expect(action.hitTestable(), findsOneWidget);
+        }
+        await expectFits(tester, names: [longName]);
+        await tapOn(tester, actions.first);
         expect(choices, 1);
+        await tapOn(tester, actions.last);
+        expect(find.byType(SettingsScreen), findsOneWidget);
+        await tapOn(tester, find.text(t.back));
+
         await tapOn(tester, find.text(t.openRoutine(longName)).first);
         expect(find.byType(RoutineScreen), findsOneWidget);
         semantics.dispose();
