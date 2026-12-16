@@ -6,6 +6,7 @@ import '../domain/id.dart';
 import '../domain/schedule.dart';
 import '../domain/task.dart';
 import 'converters.dart';
+import 'refusals.dart';
 
 part 'database.g.dart';
 
@@ -110,6 +111,9 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
+      // drift also calls this for a newer file, and then marks it as this
+      // version.
+      if (from > to) throw NewerDatabase(from);
       if (from < 2) await m.createTable(deviceSettings);
     },
   );

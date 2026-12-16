@@ -110,4 +110,25 @@ void main() {
       throwsA(isA<Exception>()),
     );
   });
+
+  test(
+    'a file of a newer version is an error, and keeps its version',
+    () async {
+      final path = '${folder.path}/support/el_patron.sqlite';
+      final first = AppDatabase();
+      await TaskRepository(first).save(gym);
+      await first.customStatement('ALTER TABLE tasks ADD COLUMN color TEXT');
+      await first.customStatement('PRAGMA user_version = 3');
+      await first.close();
+      final before = await File(path).readAsBytes();
+
+      final db = AppDatabase();
+      await expectLater(
+        TaskRepository(db).watchAll().first,
+        throwsA(isA<Exception>()),
+      );
+      await db.close();
+      expect(await File(path).readAsBytes(), before);
+    },
+  );
 }

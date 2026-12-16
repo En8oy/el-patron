@@ -120,4 +120,34 @@ void main() {
     addTearDown(db.close);
     await verifier.migrateAndValidate(db, 2);
   });
+
+  test('a file of a newer version is refused, and stays as it was', () async {
+    final newer = GeneratedHelper().databaseForVersion(NativeDatabase(file), 2);
+    for (final statement in [
+      ..._stored,
+      "INSERT INTO device_settings VALUES ('language', 'es')",
+      'ALTER TABLE tasks ADD COLUMN color TEXT',
+      "UPDATE tasks SET color = 'red'",
+      'PRAGMA user_version = 3',
+    ]) {
+      await newer.customStatement(statement);
+    }
+    await newer.close();
+    final before = await file.readAsBytes();
+
+    // Two tries: the app can be opened again.
+    for (var i = 0; i < 2; i++) {
+      final db = AppDatabase(NativeDatabase(file));
+      final tasks = TaskRepository(db);
+      for (final use in [
+        () => tasks.watchAll().first,
+        () => RoutineRepository(db).watchAll().first,
+        () => tasks.save(_gym),
+      ]) {
+        await expectLater(use(), throwsA(isA<Exception>()));
+      }
+      await db.close();
+    }
+    expect(await file.readAsBytes(), before);
+  });
 }
