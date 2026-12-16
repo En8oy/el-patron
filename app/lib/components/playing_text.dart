@@ -1,5 +1,3 @@
-import 'package:intl/intl.dart';
-
 import '../domain/playing.dart';
 import '../domain/routine.dart';
 import '../l10n/texts.dart';
@@ -7,10 +5,7 @@ import '../l10n/texts.dart';
 /// Such as "Tuesday, December 15", with the year when it is not that of [now].
 /// In Spanish it has no capital, as inside a sentence.
 String dayText(DateTime day, {required DateTime now, required AppTexts t}) =>
-    (day.year == now.year
-            ? DateFormat.MMMMEEEEd(t.localeName)
-            : DateFormat.yMMMMEEEEd(t.localeName))
-        .format(day);
+    day.year == now.year ? t.dayOfThisYear(day) : t.dayOfAnotherYear(day);
 
 /// What deleting the [routine] that plays does to what plays. [next] is what
 /// returns then, see [returnAfter].

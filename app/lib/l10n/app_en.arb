@@ -66,6 +66,20 @@
   "chooseADay": "Choose a day",
   "previousMonth": "Previous month",
   "nextMonth": "Next month",
+  "dayOfThisYear": "{day}",
+  "@dayOfThisYear": {
+    "description": "A day inside a sentence, such as Tuesday, December 15. A language can have a format of its own, as Spanish does",
+    "placeholders": {
+      "day": {"type": "DateTime", "format": "MMMMEEEEd"}
+    }
+  },
+  "dayOfAnotherYear": "{day}",
+  "@dayOfAnotherYear": {
+    "description": "Like dayOfThisYear, with the year",
+    "placeholders": {
+      "day": {"type": "DateTime", "format": "yMMMMEEEEd"}
+    }
+  },
   "noTimesYet": "no times yet",
   "@noTimesYet": {
     "description": "Part of a schedule, in a list"

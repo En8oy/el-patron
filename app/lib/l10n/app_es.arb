@@ -36,6 +36,18 @@
   "chooseADay": "Elige un día",
   "previousMonth": "Mes anterior",
   "nextMonth": "Mes siguiente",
+  "dayOfThisYear": "{day}",
+  "@dayOfThisYear": {
+    "placeholders": {
+      "day": {"type": "DateTime", "format": "EEEE d 'de' MMMM", "isCustomDateFormat": true}
+    }
+  },
+  "dayOfAnotherYear": "{day}",
+  "@dayOfAnotherYear": {
+    "placeholders": {
+      "day": {"type": "DateTime", "format": "EEEE d 'de' MMMM 'de' y", "isCustomDateFormat": true}
+    }
+  },
   "noTimesYet": "aún sin horas",
   "atTimes": "{times}",
   "everyHours": "{count, plural, =1{cada hora} other{cada {count} horas}}",

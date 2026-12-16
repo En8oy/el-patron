@@ -21,9 +21,9 @@ void main() {
     final day = DateTime(2026, 12, 15);
     final before = DateTime(2025, 12, 31);
     expect(dayText(day, now: now, t: en), 'Tuesday, December 15');
-    expect(dayText(day, now: now, t: es), 'martes, 15 de diciembre');
+    expect(dayText(day, now: now, t: es), 'martes 15 de diciembre');
     expect(dayText(day, now: before, t: en), 'Tuesday, December 15, 2026');
-    expect(dayText(day, now: before, t: es), 'martes, 15 de diciembre de 2026');
+    expect(dayText(day, now: before, t: es), 'martes 15 de diciembre de 2026');
   });
 
   for (final (what, playing, english, spanish) in [
@@ -50,10 +50,10 @@ void main() {
         duration: 'Until Friday, December 18. Then no routine plays.',
       ),
       (
-        status: 'Vacation está activa hasta el viernes, 18 de diciembre',
+        status: 'Vacation está activa hasta el viernes 18 de diciembre',
         afterwards: 'Después ninguna rutina queda activa.',
         duration:
-            'Hasta el viernes, 18 de diciembre. Después ninguna rutina queda '
+            'Hasta el viernes 18 de diciembre. Después ninguna rutina queda '
             'activa.',
       ),
     ),
@@ -66,9 +66,9 @@ void main() {
         duration: 'Until Friday, December 18. Then it keeps playing.',
       ),
       (
-        status: 'Vacation está activa hasta el viernes, 18 de diciembre',
+        status: 'Vacation está activa hasta el viernes 18 de diciembre',
         afterwards: 'Después sigue activa.',
-        duration: 'Hasta el viernes, 18 de diciembre. Después sigue activa.',
+        duration: 'Hasta el viernes 18 de diciembre. Después sigue activa.',
       ),
     ),
     (
@@ -80,10 +80,9 @@ void main() {
         duration: 'Until Friday, December 18. Then Work week returns.',
       ),
       (
-        status: 'Vacation está activa hasta el viernes, 18 de diciembre',
+        status: 'Vacation está activa hasta el viernes 18 de diciembre',
         afterwards: 'Después vuelve Work week.',
-        duration:
-            'Hasta el viernes, 18 de diciembre. Después vuelve Work week.',
+        duration: 'Hasta el viernes 18 de diciembre. Después vuelve Work week.',
       ),
     ),
   ]) {
@@ -114,7 +113,7 @@ void main() {
     expect(
       deletingPlayingText(vacation, next, now: now, t: es),
       'Vacation está activa. Sin ella, ninguna rutina queda activa hasta que '
-      'termine el viernes, 18 de diciembre. Después vuelve Work week.',
+      'termine el viernes 18 de diciembre. Después vuelve Work week.',
     );
   });
 

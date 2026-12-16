@@ -285,7 +285,7 @@ void main() {
       await tapOn(tester, find.bySemanticsLabel('Mes anterior'));
       await tapText(tester, '18');
       // It stands alone, so it has a capital.
-      expectTexts(['Viernes, 18 de diciembre']);
+      expectTexts(['Viernes 18 de diciembre']);
       await tapText(tester, 'Activar');
       expect(chosen, (until: DateTime(2026, 12, 18)));
     },

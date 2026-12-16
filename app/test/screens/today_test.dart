@@ -203,7 +203,7 @@ void main() {
       playing: playing,
       locale: const Locale('es'),
       (tester) async {
-        expect(find.textContaining('Martes, 15 de diciembre'), findsOneWidget);
+        expect(find.textContaining('Martes 15 de diciembre'), findsOneWidget);
       },
     );
   }

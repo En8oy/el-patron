@@ -124,6 +124,28 @@ class AppTextsEs extends AppTexts {
   String get nextMonth => 'Mes siguiente';
 
   @override
+  String dayOfThisYear(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat(
+      'EEEE d \'de\' MMMM',
+      localeName,
+    );
+    final String dayString = dayDateFormat.format(day);
+
+    return '$dayString';
+  }
+
+  @override
+  String dayOfAnotherYear(DateTime day) {
+    final intl.DateFormat dayDateFormat = intl.DateFormat(
+      'EEEE d \'de\' MMMM \'de\' y',
+      localeName,
+    );
+    final String dayString = dayDateFormat.format(day);
+
+    return '$dayString';
+  }
+
+  @override
   String get noTimesYet => 'aún sin horas';
 
   @override

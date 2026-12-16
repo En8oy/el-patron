@@ -310,6 +310,18 @@ abstract class AppTexts {
   /// **'Next month'**
   String get nextMonth;
 
+  /// A day inside a sentence, such as Tuesday, December 15. A language can have a format of its own, as Spanish does
+  ///
+  /// In en, this message translates to:
+  /// **'{day}'**
+  String dayOfThisYear(DateTime day);
+
+  /// Like dayOfThisYear, with the year
+  ///
+  /// In en, this message translates to:
+  /// **'{day}'**
+  String dayOfAnotherYear(DateTime day);
+
   /// Part of a schedule, in a list
   ///
   /// In en, this message translates to:
