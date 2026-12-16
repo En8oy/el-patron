@@ -16,6 +16,27 @@ git config commit.template .gitmessage
 The first line checks every commit message. The second opens a reminder of the
 format whenever you run `git commit`.
 
+## Generated code
+
+Some files are written by a command. Run it from `app` and commit what it
+writes: GitHub Actions rejects a change whose generated code is old.
+
+After changing a text, run `flutter gen-l10n`. [Languages](README.md#languages)
+explains how to add a text or a language.
+
+After changing a table in `lib/data/database.dart`:
+
+1. Raise `schemaVersion` by one.
+2. Add to `onUpgrade` what takes a database from the version before to the new
+   one, and test it in `test/data/migration_test.dart`.
+3. Write the code, the new schema and the schemas of the tests:
+
+   ```sh
+   dart run build_runner build
+   dart run drift_dev schema dump lib/data/database.dart drift_schemas/
+   dart run drift_dev schema generate drift_schemas/ test/data/schemas/
+   ```
+
 ## Commit messages
 
 We follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
