@@ -34,7 +34,7 @@
 | Routines | Rutinas | Time block | Bloque de tiempo |
 | Library | Biblioteca | Usual schedule | Horario habitual |
 | Settings | Ajustes | Exact times | Horas exactas |
-| Task | Tarea | Every | Cada |
+| Task | Tarea | Every | Cada cierto tiempo |
 | Play / Pause | Activar / Pausar | Times a day | Veces al día |
 | Playing | Activa | Reminder | Recordatorio |
 | Alert | Alerta | Steps | Pasos |
@@ -169,9 +169,9 @@ git commit -m "feat: follow the language of the system or the one chosen"
 | Every 90 min, no window | every 90 minutes | cada 90 minutos |
 | 1 and 4 times a day, no window | once a day; 4 times a day | una vez al día; 4 veces al día |
 | Goal 1 and 10 | 1 repetition; 10 repetitions | 1 repetición; 10 repeticiones |
-| December 15, 2026, seen in 2026 | Tuesday, December 15 | martes, 15 de diciembre |
-| The same day, seen in 2025 | Tuesday, December 15, 2026 | martes, 15 de diciembre de 2026 |
-| Playing until December 18 | Vacation is playing until Friday, December 18 | Vacation está activa hasta el viernes, 18 de diciembre |
+| December 15, 2026, seen in 2026 | Tuesday, December 15 | martes 15 de diciembre |
+| The same day, seen in 2025 | Tuesday, December 15, 2026 | martes 15 de diciembre de 2026 |
+| Playing until December 18 | Vacation is playing until Friday, December 18 | Vacation está activa hasta el viernes 18 de diciembre |
 | List of Trabajo, Inglés | Trabajo and Inglés | Trabajo e Inglés |
 | List of Agua, Hielo | Agua and Hielo | Agua y Hielo |
 
@@ -237,7 +237,7 @@ The boss keeps his character. These are fixed:
 |---|---|
 | The boss is quiet | El patrón está callado |
 | He does not like it. Play a routine, and its tasks of the day show up here. | Y no le gusta. Activa una rutina y aquí verás sus tareas del día. |
-| The boss has nothing to shout about | El patrón no tiene por qué gritar |
+| The boss has nothing to shout about | El patrón no tiene nada que gritarte |
 | Give him a task: something you want to do, like going to the gym or studying English. Create your own, or take one from the bank. | Dale una tarea: algo que quieras hacer, como ir al gimnasio o estudiar inglés. Crea la tuya o toma una del banco. |
 | The boss wants a plan | El patrón quiere un plan |
 | A routine is a plan for your whole week, made of tasks and when to do them. Make one for work, another for vacation. | Una rutina es el plan de toda tu semana: qué tareas y a qué hora. Haz una para el trabajo y otra para las vacaciones. |
@@ -289,7 +289,7 @@ Expected: FAIL: `taskBank` is not a function.
 |---|---|---|---|
 | `bank-leg-day` | Día de pierna | "Hoy toca pierna. Las escaleras ya saben que vienes." / "En esta oficina nadie se salta el día de pierna." | Calentamiento, 5 minutos / Sentadillas, 4 series de 10 / Desplantes, 3 series de 12 / Puentes de glúteo, 3 series de 15 / Elevaciones de pantorrilla, 3 series de 15 / Estiramiento, 5 minutos |
 | `bank-push-ups` | 10 lagartijas | "Diez lagartijas. El piso anda preguntando por ti." / "Abajo, arriba, diez veces. Yo cuento, y cuento despacio." | |
-| `bank-stretching` | Estiramiento | "Estás más doblado que silla de jardín. Estírate." / "Tócate la punta de los pies. Si no llegas, salúdalos de lejos." | Cuello y hombros / Espalda / Cadera / Piernas |
+| `bank-stretching` | Estiramiento | "Pareces silla de jardín doblada. Estírate." / "Tócate la punta de los pies. Si no llegas, salúdalos de lejos." | Cuello y hombros / Espalda / Cadera / Piernas |
 | `bank-language-practice` | Practicar idiomas | "Quiero oír verbos. Y bien conjugados." / "Hoy hablas. Mañana te entienden. A lo mejor." | Escucha algo corto / Repítelo en voz alta / Escribe cinco frases tuyas |
 | `bank-vocabulary-review` | Repasar vocabulario | "Ayer te sabías esa palabra. ¿Dónde la dejaste?" / "Diez minutos con tus palabras. Te extrañan." | |
 | `bank-foreign-show` | Ver una serie sin subtítulos | "Sí, te estoy ordenando ver la tele. Sin subtítulos." / "Luego me cuentas de qué trató. Si lo inventas, me voy a dar cuenta." | |
@@ -297,7 +297,7 @@ Expected: FAIL: `taskBank` is not a function.
 | `bank-read` | Leer | "Ese libro lleva semanas cuidándote la página. Respétalo." / "Veinte minutos de lectura. Los memes no cuentan." | |
 | `bank-review-notes` | Repasar tus notas | "Tú lo escribiste. Ahora averigua qué dice." / "Tus notas de la semana quieren una junta contigo." | |
 | `bank-work` | Trabajo | "La oficina está abierta. Haz como que trabajas. O mejor, trabaja." / "Ocho horas. Yo traje mi propia silla." | |
-| `bank-plan-the-day` | Planear el día | "¿Cuál es el plan? «Ahí vemos» no es un plan." / "Tres cosas para hoy. No treinta. Tres." | Revisa el calendario / Elige tres cosas por terminar / Decide cuál va primero |
+| `bank-plan-the-day` | Planear el día | "¿Cuál es el plan? «Ahí vemos» no es un plan." / "Tres cosas para hoy. No treinta. Tres." | Revisa el calendario / Elige tres cosas que vas a terminar / Decide cuál va primero |
 | `bank-check-email` | Revisar el correo | "Abre el correo. Contesta, archiva y cierra. Entras y sales." / "Alguien «nomás quería dar seguimiento». Hazle el día." | |
 | `bank-drink-water` | Tomar agua | "Agua. La transparente. No, el café no cuenta." / "Hasta mi cactus toma más agua que tú." | |
 | `bank-walk` | Salir a caminar | "Para afuera. El sol anda preguntando por ti." / "Camina. El sillón va a seguir ahí cuando vuelvas. Ya revisé." | |
