@@ -88,12 +88,13 @@ Future<void> expectFits(
   List<String> names = const [],
 }) async {
   await expectReachableControls(tester);
-  final titles = find.byWidgetPredicate(
-    (widget) =>
-        widget is RichText && widget.text.style?.fontFamily == _titleFont,
-  );
-  expectWholeWords(tester, titles, names: names);
+  expectWholeWords(tester, titleTexts, names: names);
 }
+
+/// What is drawn in the font of the titles.
+final titleTexts = find.byWidgetPredicate(
+  (widget) => widget is RichText && widget.text.style?.fontFamily == _titleFont,
+);
 
 /// No text in [texts] splits a word between two lines, except those of [names].
 void expectWholeWords(

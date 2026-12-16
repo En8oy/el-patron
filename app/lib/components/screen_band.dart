@@ -6,12 +6,17 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../l10n/texts.dart';
 import '../theme.dart';
 import 'growing_button.dart';
+import 'text_growth.dart';
 
 /// The widest the content of a screen gets.
 const maxContentWidth = 1100.0;
 
 /// From this window width on, screens use their wide layout.
 const wideWindow = 900.0;
+
+/// The width of "Biblioteca" as a title, and a little more for the space that the
+/// page adds between letters, which does not grow with the text.
+const _longestWord = 222.0;
 
 /// The loud strip with the title at the top of a screen.
 ///
@@ -47,11 +52,18 @@ class ScreenBand extends StatelessWidget {
     final ink = theme.colorScheme.bandForeground;
     final heading = Semantics(
       header: true,
-      child: Text(
-        title,
-        style: theme.textTheme.h1.copyWith(color: ink),
-        // Already large: growing more would break its words.
-        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Text(
+          title,
+          style: theme.textTheme.h1.copyWith(color: ink),
+          textScaler: MediaQuery.textScalerOf(context).clamp(
+            maxScaleFactor: growthIn(
+              constraints.maxWidth,
+              longest: _longestWord,
+              limit: 1.4,
+            ),
+          ),
+        ),
       ),
     );
     final lead = theme.textTheme.lead.copyWith(color: ink);

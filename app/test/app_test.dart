@@ -5,6 +5,8 @@ import 'package:drift/native.dart';
 import 'package:el_patron/app.dart';
 import 'package:el_patron/components/plan_row.dart';
 import 'package:el_patron/components/task_form.dart';
+import 'package:el_patron/components/heading.dart';
+import 'package:el_patron/components/screen_band.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
@@ -16,6 +18,8 @@ import 'package:el_patron/screens/routine_screen.dart';
 import 'package:el_patron/screens/routines_screen.dart';
 import 'package:el_patron/screens/today_screen.dart';
 import 'package:flutter/services.dart';
+import 'package:el_patron/theme.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -375,6 +379,64 @@ void main() {
         await expectFits(tester, names: [longName]);
         expectWholeWords(tester, buttonTexts, names: [longName]);
         await tapText(tester, t.cancel);
+        semantics.dispose();
+      },
+    );
+  }
+
+  for (final (size, textScale, locale) in inEveryLanguage([
+    (const Size(320, 568), 2.0),
+    (const Size(360, 740), 2.0),
+    (phone, 2.0),
+    (const Size(1280, 800), 2.0),
+  ])) {
+    final t = textsIn(locale.languageCode);
+    testWholeApp(
+      'titles grow as much as their words let them at ${size.width} px in '
+      '$locale',
+      locale: locale,
+      withWeek: false,
+      size: size,
+      textScale: textScale,
+      (tester) async {
+        final theme = patronTheme(Brightness.light).textTheme;
+        double growth(Finder text) =>
+            tester.renderObject<RenderParagraph>(text).textScaler.scale(1);
+
+        final semantics = tester.ensureSemantics();
+        await goTo(tester, 'Library');
+        final inBar = find.descendant(
+          of: item('Library'),
+          matching: find.text(t.library),
+        );
+        final title = find.descendant(
+          of: find.byType(ScreenBand),
+          matching: find.text(t.library),
+        );
+        if (size.width > 320) {
+          expect(growth(title), 1.4);
+          expect(growth(inBar), size.width < 900 ? 1.4 : 1.8);
+        }
+        await expectFits(tester);
+        expectWholeWords(tester, buttonTexts);
+
+        await tapText(tester, t.openTaskBank);
+        final headings = find.descendant(
+          of: find.byType(Heading),
+          matching: find.byType(RichText),
+        );
+        for (final text in [
+          find.descendant(of: find.byType(ScreenBand), matching: titleTexts),
+          headings,
+        ].expand(tester.renderObjectList<RenderParagraph>)) {
+          expect(
+            text.textScaler.scale(text.text.style!.fontSize!),
+            greaterThan(theme.p.fontSize! * textScale),
+            reason: text.text.toPlainText(),
+          );
+        }
+        if (size.width >= 390) expect(growth(headings.first), 2);
+        await expectFits(tester);
         semantics.dispose();
       },
     );

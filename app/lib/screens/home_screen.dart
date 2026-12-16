@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/screen_band.dart';
+import '../components/text_growth.dart';
 import '../data/routine_repository.dart';
 import '../data/settings_repository.dart';
 import '../data/task_repository.dart';
@@ -128,6 +129,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// The width of "Biblioteca" in the bar, as the current section.
+const _longestName = 73.0;
+
 class _BottomBar extends StatelessWidget {
   const _BottomBar(this.current, this.onChosen);
 
@@ -144,22 +148,28 @@ class _BottomBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        // Three names side by side leave no room for more in a narrow window.
-        child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Row(
-              children: [
-                for (final section in _Section.values)
-                  Expanded(
-                    child: _BarItem(
-                      section,
-                      selected: section == current,
-                      onPressed: () => onChosen(section),
+        child: LayoutBuilder(
+          builder: (context, constraints) => MediaQuery.withClampedTextScaling(
+            // Three names side by side, with 4 free on each side.
+            maxScaleFactor: growthIn(
+              constraints.maxWidth / _Section.values.length - 8,
+              longest: _longestName,
+              limit: 1.4,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Row(
+                children: [
+                  for (final section in _Section.values)
+                    Expanded(
+                      child: _BarItem(
+                        section,
+                        selected: section == current,
+                        onPressed: () => onChosen(section),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -187,12 +197,12 @@ class _SideBar extends StatelessWidget {
     ),
     child: SafeArea(
       right: false,
-      // More would break the names.
+      // Its width never changes, and more would break the names.
       child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.7,
+        maxScaleFactor: 1.8,
         child: SingleChildScrollView(
           primary: false,
-          padding: const EdgeInsets.fromLTRB(12, 24, 12, 12),
+          padding: const EdgeInsets.fromLTRB(12, 24, 10, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
