@@ -403,6 +403,17 @@ void main() {
       'Idiomas',
       'Estudio',
       'Hábitos saludables',
+      'Comida',
+      'Casa',
+      'Cuidado personal',
+      'Calma',
+      'Arte y música',
+      'Dinero',
+      'Familia y amigos',
+      'Mascotas y plantas',
+      'Buscar',
+      'Categoría',
+      'Todas',
     ]);
     // The subject and the task of the bank have the same name.
     expect(find.text('Trabajo'), findsNWidgets(2));

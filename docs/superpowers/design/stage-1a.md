@@ -106,6 +106,12 @@ Routines and Library.
 - **Library**: band with the title and buttons for a new task and the task bank.
   A list of tasks, one row each, with the goal and the routine count as detail.
   Tapping a row opens TaskForm.
+- **Task bank**: band with the title and a button to go back. A search and a
+  select of the category, capped like the fields of a form, above the tasks by
+  category. The search ignores capitals and accents, finds the start of any word
+  of a task or category, and leaves out the categories with nothing to show.
+  When nothing matches, it says so and offers to show every task again. The
+  choice of a task for a routine has the same list below the library.
 - **TaskForm with ScheduleEditor**: band with the title. A single column of
   labelled fields. The editor shows how often (a select: exact times, every so
   many minutes, times a day or time block), the numbers and hours of that

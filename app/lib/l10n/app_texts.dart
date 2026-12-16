@@ -1510,6 +1510,90 @@ abstract class AppTexts {
   /// **'Healthy habits'**
   String get subjectHealthyHabits;
 
+  /// A group of tasks of the bank
+  ///
+  /// In en, this message translates to:
+  /// **'Food'**
+  String get subjectFood;
+
+  /// A group of tasks of the bank
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get subjectHome;
+
+  /// A group of tasks of the bank
+  ///
+  /// In en, this message translates to:
+  /// **'Personal care'**
+  String get subjectPersonalCare;
+
+  /// A group of tasks of the bank
+  ///
+  /// In en, this message translates to:
+  /// **'Calm'**
+  String get subjectCalm;
+
+  /// A group of tasks of the bank
+  ///
+  /// In en, this message translates to:
+  /// **'Art and music'**
+  String get subjectArtAndMusic;
+
+  /// A group of tasks of the bank
+  ///
+  /// In en, this message translates to:
+  /// **'Money'**
+  String get subjectMoney;
+
+  /// A group of tasks of the bank
+  ///
+  /// In en, this message translates to:
+  /// **'Family and friends'**
+  String get subjectPeople;
+
+  /// A group of tasks of the bank
+  ///
+  /// In en, this message translates to:
+  /// **'Pets and plants'**
+  String get subjectPetsAndPlants;
+
+  /// The name of a text field
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get search;
+
+  /// No description provided for @category.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get category;
+
+  /// A choice in the list of categories
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get allCategories;
+
+  /// What a screen reader says of the list of categories
+  ///
+  /// In en, this message translates to:
+  /// **'Category: {category}'**
+  String categoryChosen(String category);
+
+  /// No description provided for @noTaskMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No task matches your search.'**
+  String get noTaskMatches;
+
+  /// No description provided for @showEveryTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Show every task'**
+  String get showEveryTask;
+
   /// No description provided for @yourLibrary.
   ///
   /// In en, this message translates to:

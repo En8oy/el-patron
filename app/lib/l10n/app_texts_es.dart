@@ -944,6 +944,50 @@ class AppTextsEs extends AppTexts {
   String get subjectHealthyHabits => 'Hábitos saludables';
 
   @override
+  String get subjectFood => 'Comida';
+
+  @override
+  String get subjectHome => 'Casa';
+
+  @override
+  String get subjectPersonalCare => 'Cuidado personal';
+
+  @override
+  String get subjectCalm => 'Calma';
+
+  @override
+  String get subjectArtAndMusic => 'Arte y música';
+
+  @override
+  String get subjectMoney => 'Dinero';
+
+  @override
+  String get subjectPeople => 'Familia y amigos';
+
+  @override
+  String get subjectPetsAndPlants => 'Mascotas y plantas';
+
+  @override
+  String get search => 'Buscar';
+
+  @override
+  String get category => 'Categoría';
+
+  @override
+  String get allCategories => 'Todas';
+
+  @override
+  String categoryChosen(String category) {
+    return 'Categoría: $category';
+  }
+
+  @override
+  String get noTaskMatches => 'Ninguna tarea coincide con tu búsqueda.';
+
+  @override
+  String get showEveryTask => 'Ver todas las tareas';
+
+  @override
   String get yourLibrary => 'Tu biblioteca';
 
   @override

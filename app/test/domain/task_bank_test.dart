@@ -2,6 +2,7 @@ import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/domain/task_bank.dart';
+import 'package:el_patron/domain/task_bank_texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -10,10 +11,10 @@ void main() {
 
   Task named(String name) => all.singleWhere((task) => task.name == name);
 
-  test('every subject has at least 3 tasks', () {
+  test('every subject has at least 5 tasks', () {
     expect(english.keys, BankSubject.values);
     for (final MapEntry(:key, :value) in english.entries) {
-      expect(value.length, greaterThanOrEqualTo(3), reason: key.name);
+      expect(value.length, greaterThanOrEqualTo(5), reason: key.name);
     }
   });
 
@@ -80,6 +81,27 @@ void main() {
           }
         }
       }
+    }
+  });
+
+  test('names and messages are not repeated in any language', () {
+    for (final language in AppLanguage.values) {
+      final tasks = taskBank(language).values.expand((tasks) => tasks);
+      final names = [for (final task in tasks) task.name];
+      expect(names.toSet(), hasLength(names.length), reason: language.name);
+      final messages = [for (final task in tasks) ...task.messages];
+      expect(
+        messages.toSet(),
+        hasLength(messages.length),
+        reason: language.name,
+      );
+    }
+  });
+
+  test('every text of the bank belongs to one of its tasks', () {
+    final ids = {for (final task in all) task.id};
+    for (final MapEntry(key: language, value: texts) in bankTexts.entries) {
+      expect(texts.keys.toSet(), ids, reason: language.name);
     }
   });
 

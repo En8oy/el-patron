@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:drift/native.dart';
 import 'package:el_patron/components/task_form.dart';
-import 'package:el_patron/data/database.dart';
+import 'package:el_patron/components/task_row.dart';
+import 'package:el_patron/data/database.dart' hide TaskRow;
 import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/language.dart';
@@ -14,6 +15,7 @@ import 'package:el_patron/screens/library_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute;
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/harness.dart';
 
@@ -290,6 +292,95 @@ void main() {
     }
     expect(await stored(tester), hasLength(2));
   });
+
+  Future<void> chooseSubject(WidgetTester tester, String name) async {
+    await tapOn(tester, find.byType(ShadSelect<BankSubject?>));
+    await tapOn(
+      tester,
+      find.descendant(
+        of: find.byType(ShadOption<BankSubject?>),
+        matching: find.text(name),
+      ),
+    );
+  }
+
+  testLibrary('the bank is searched by task and by category', (tester) async {
+    await tapText(tester, 'Open the task bank');
+    expect(find.text('Leg day'), findsOneWidget);
+
+    await type(tester, 'Search', 'water');
+    expect(find.text('Drink water'), findsOneWidget);
+    expect(find.text('Healthy habits'), findsOneWidget);
+    expect(find.text('Water the plants'), findsOneWidget);
+    expect(find.text('Leg day'), findsNothing);
+    // Categories with nothing to show are left out.
+    expect(find.text('Exercise'), findsNothing);
+
+    // The name of a category finds all its tasks.
+    await type(tester, 'Search', 'exerc');
+    expect(
+      tester.widgetList(find.byType(TaskRow)),
+      hasLength(taskBank(AppLanguage.english)[BankSubject.exercise]!.length),
+    );
+
+    await type(tester, 'Search', '');
+    expect(find.text('Drink water'), findsOneWidget);
+    expect(find.text('Leg day'), findsOneWidget);
+  });
+
+  testLibrary('the bank shows one category, and all again', (tester) async {
+    await tapText(tester, 'Open the task bank');
+    await chooseSubject(tester, 'Money');
+    expect(
+      tester.widgetList(find.byType(TaskRow)),
+      hasLength(taskBank(AppLanguage.english)[BankSubject.money]!.length),
+    );
+    // The search stays inside the category.
+    await type(tester, 'Search', 'read');
+    expect(find.byType(TaskRow), findsNothing);
+
+    await type(tester, 'Search', '');
+    await chooseSubject(tester, 'All');
+    expect(find.text('Leg day'), findsOneWidget);
+    expect(find.text('Read'), findsOneWidget);
+  });
+
+  testLibrary('a search that finds nothing says so, and can be cleared', (
+    tester,
+  ) async {
+    await tapText(tester, 'Open the task bank');
+    await chooseSubject(tester, 'Money');
+    await type(tester, 'Search', 'submarine');
+    expect(find.text('No task matches your search.'), findsOneWidget);
+
+    await tapText(tester, 'Show every task');
+    expect(textIn(tester, 'Search'), '');
+    expect(find.text('No task matches your search.'), findsNothing);
+    expect(find.text('Leg day'), findsOneWidget);
+    expect(find.text('Read'), findsOneWidget);
+  });
+
+  testLibrary('the search is still there after leaving a task', (tester) async {
+    await tapText(tester, 'Open the task bank');
+    await type(tester, 'Search', 'leg');
+    await tapText(tester, 'Leg day');
+    await tapText(tester, 'Cancel');
+    expect(textIn(tester, 'Search'), 'leg');
+    expect(find.byType(TaskRow), findsOneWidget);
+  });
+
+  testLibrary(
+    'the bank is searched without accents',
+    locale: const Locale('es'),
+    (tester) async {
+      await tapText(tester, 'Abrir el banco de tareas');
+      await type(tester, 'Buscar', 'dia pierna');
+      expect(find.text('Día de pierna'), findsOneWidget);
+      expect(find.byType(TaskRow), findsOneWidget);
+      await type(tester, 'Buscar', 'habitos');
+      expect(find.text('Tomar agua'), findsOneWidget);
+    },
+  );
 
   testLibrary('the bank can be left', library: [gym], (tester) async {
     await tapText(tester, 'Task bank');
@@ -685,6 +776,11 @@ void main() {
         );
         await tapText(tester, t.taskBank);
         await expectFits(tester, names: [long]);
+        await chooseSubject(tester, t.subjectPetsAndPlants);
+        await expectFits(tester, names: [long]);
+        await type(tester, t.search, 'zzz');
+        await expectFits(tester, names: [long]);
+        await tapText(tester, t.showEveryTask);
         await tapText(tester, taskBank(language).values.last.last.name);
         await expectFits(tester, names: [long]);
         await tapText(tester, t.cancel);

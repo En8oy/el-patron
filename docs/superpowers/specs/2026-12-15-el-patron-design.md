@@ -63,7 +63,7 @@ A schedule can add a reminder some minutes before, as a normal notification. Tim
 - A task keeps a single history across routines. Editing a task or schedule never changes what was already recorded.
 - Deleting a task removes it from every routine, after a warning, and keeps its history.
 
-**Task bank.** The app includes ready-made tasks grouped by subject: exercise, languages, study, work and healthy habits such as drinking water. [User] Adding one copies it to the library, where it can be changed freely. The bank ships with the app and works offline; sharing tasks between people is out of scope. [Proposal]
+**Task bank.** The app includes ready-made tasks grouped by subject, with at least 5 in each: exercise, languages, study, work, healthy habits such as drinking water, food, home, personal care, calm, art and music, money, family and friends, and pets and plants. A search finds them by the name of the task or of the subject, and a choice shows a single subject. [User] Adding one copies it to the library, where it can be changed freely. The bank ships with the app and works offline; sharing tasks between people is out of scope. [Proposal]
 
 ### 4.2 Alert
 

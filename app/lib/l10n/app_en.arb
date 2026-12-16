@@ -628,6 +628,56 @@
   "@subjectHealthyHabits": {
     "description": "A group of tasks of the bank"
   },
+  "subjectFood": "Food",
+  "@subjectFood": {
+    "description": "A group of tasks of the bank"
+  },
+  "subjectHome": "Home",
+  "@subjectHome": {
+    "description": "A group of tasks of the bank"
+  },
+  "subjectPersonalCare": "Personal care",
+  "@subjectPersonalCare": {
+    "description": "A group of tasks of the bank"
+  },
+  "subjectCalm": "Calm",
+  "@subjectCalm": {
+    "description": "A group of tasks of the bank"
+  },
+  "subjectArtAndMusic": "Art and music",
+  "@subjectArtAndMusic": {
+    "description": "A group of tasks of the bank"
+  },
+  "subjectMoney": "Money",
+  "@subjectMoney": {
+    "description": "A group of tasks of the bank"
+  },
+  "subjectPeople": "Family and friends",
+  "@subjectPeople": {
+    "description": "A group of tasks of the bank"
+  },
+  "subjectPetsAndPlants": "Pets and plants",
+  "@subjectPetsAndPlants": {
+    "description": "A group of tasks of the bank"
+  },
+  "search": "Search",
+  "@search": {
+    "description": "The name of a text field"
+  },
+  "category": "Category",
+  "allCategories": "All",
+  "@allCategories": {
+    "description": "A choice in the list of categories"
+  },
+  "categoryChosen": "Category: {category}",
+  "@categoryChosen": {
+    "description": "What a screen reader says of the list of categories",
+    "placeholders": {
+      "category": {"type": "String"}
+    }
+  },
+  "noTaskMatches": "No task matches your search.",
+  "showEveryTask": "Show every task",
   "yourLibrary": "Your library",
   "libraryNotRead": "Your library could not be opened.",
   "libraryEmpty": "Your library is empty. Take a task from the bank, or create a new one."
