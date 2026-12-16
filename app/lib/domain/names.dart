@@ -15,7 +15,7 @@ List<T> sortedByName<T>(
 }
 
 /// What ñ becomes: after any other text that starts with n, and before o.
-const _afterN = 'n￿';
+const _afterN = 'n\uffff';
 
 /// The small letters that sort as others.
 final _plain = {
@@ -48,11 +48,28 @@ final _plain = {
 };
 
 /// Accents that are characters of their own, after their letter.
-final _accents = RegExp('[̀-ͯ]');
+final _accents = RegExp('[\u0300-\u036f]');
+
+final _notInWords = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+/// The words of [text], with small letters and no accents. There, ñ is an n:
+/// many people leave it out when they search.
+Iterable<String> _words(String text) =>
+    _sortKey(text)
+        .replaceAll(_afterN, 'n')
+        .split(_notInWords)
+        .where((word) => word.isNotEmpty);
+
+/// Whether each word of [query] starts a word of [texts]. Capitals, accents and
+/// the order of the words do not count. A [query] without words matches all.
+bool matchesSearch(String query, Iterable<String> texts) {
+  final words = texts.expand(_words).toList();
+  return _words(query).every((part) => words.any((w) => w.startsWith(part)));
+}
 
 String _sortKey(String name) => name
     .toLowerCase()
-    .replaceAll('ñ', 'ñ')
+    .replaceAll('n\u0303', 'ñ')
     .replaceAll(_accents, '')
     .split('')
     .map((letter) => _plain[letter] ?? letter)

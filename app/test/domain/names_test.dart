@@ -71,4 +71,45 @@ void main() {
       );
     }
   });
+
+  group('a search', () {
+    void finds(String query, List<String> texts) => expect(
+      matchesSearch(query, texts),
+      isTrue,
+      reason: '"$query" in $texts',
+    );
+    void misses(String query, List<String> texts) => expect(
+      matchesSearch(query, texts),
+      isFalse,
+      reason: '"$query" in $texts',
+    );
+
+    test('without words finds everything', () {
+      finds('', ['Read']);
+      finds('  ', ['Read']);
+      finds('¿?', ['Read']);
+    });
+
+    test('finds the start of any word, in capitals or not', () {
+      finds('wal', ['Go for a walk']);
+      finds('WALK', ['Go for a walk']);
+      finds('10 push', ['10 push-ups']);
+      finds('ups', ['10 push-ups']);
+      misses('alk', ['Go for a walk']);
+    });
+
+    test('does not mind accents, nor ñ written as n', () {
+      finds('dia', ['Día de pierna']);
+      finds('DÍA', ['Dia de pierna']);
+      finds('bano', ['Lavar el baño']);
+      finds('baño', ['Lavar el baño']);
+      finds('ban\u0303o', ['Lavar el baño']);
+    });
+
+    test('needs every word, in any order and in any of the texts', () {
+      finds('walk go', ['Go for a walk']);
+      finds('home bed', ['Make the bed', 'Home']);
+      misses('home walk', ['Make the bed', 'Home']);
+    });
+  });
 }
