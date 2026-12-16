@@ -51,13 +51,8 @@ mixin SingleWrite<T extends StatefulWidget> on State<T> {
           // while the person is reading.
           duration: const Duration(days: 1),
           padding: EdgeInsets.zero,
-          showCloseIconOnlyWhenHovered: false,
-          closeIconPosition: ShadPosition.directional(
-            top: 0,
-            end: 0,
-            textDirection: Directionality.of(context),
-          ),
-          closeIcon: _CloseButton(onPressed: toaster.hide),
+          // _ToastText has its own.
+          closeIcon: const SizedBox.shrink(),
           description: _ToastText(
             title: failure,
             message: switch (exception) {
@@ -69,7 +64,7 @@ mixin SingleWrite<T extends StatefulWidget> on State<T> {
               ),
               _ => texts.nothingIsLost,
             },
-            onRead: toaster.hide,
+            onClose: toaster.hide,
           ),
         ),
       );
@@ -111,18 +106,19 @@ class _CloseButton extends StatelessWidget {
 }
 
 /// The [title] and [message] of a toast. They scroll when the window is too low
-/// for them, as with large text. Calls [onRead] after the time to read them,
-/// which starts again when the person touches or scrolls the toast.
+/// for them, as with large text. Calls [onClose] from its close button, and after
+/// the time to read them, which starts again when the person touches or scrolls
+/// the toast.
 class _ToastText extends StatefulWidget {
   const _ToastText({
     required this.title,
     required this.message,
-    required this.onRead,
+    required this.onClose,
   });
 
   final String title;
   final String message;
-  final VoidCallback onRead;
+  final VoidCallback onClose;
 
   @override
   State<_ToastText> createState() => _ToastTextState();
@@ -151,7 +147,7 @@ class _ToastTextState extends State<_ToastText> {
     if (!mounted || _touches > 0) return;
     _timer = Timer(
       _timeToRead('${widget.title} ${widget.message}'),
-      widget.onRead,
+      widget.onClose,
     );
   }
 
@@ -177,31 +173,42 @@ class _ToastTextState extends State<_ToastText> {
       onPointerDown: (_) => _touch(1),
       onPointerUp: (_) => _touch(-1),
       onPointerCancel: (_) => _touch(-1),
-      child: NotificationListener<ScrollNotification>(
-        onNotification: (_) {
-          _restart();
-          return false;
-        },
-        child: Container(
-          width: double.infinity,
-          padding: _toastPadding,
-          constraints: BoxConstraints(
-            maxHeight: math.max(0, room) + _toastPadding.vertical,
-          ),
-          child: SingleChildScrollView(
-            primary: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.title,
-                  style: ShadTheme.of(context).destructiveToastTheme.titleStyle,
+      child: Stack(
+        children: [
+          NotificationListener<ScrollNotification>(
+            onNotification: (_) {
+              _restart();
+              return false;
+            },
+            child: Container(
+              width: double.infinity,
+              padding: _toastPadding,
+              constraints: BoxConstraints(
+                maxHeight: math.max(0, room) + _toastPadding.vertical,
+              ),
+              child: SingleChildScrollView(
+                primary: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.title,
+                      style: ShadTheme.of(context)
+                          .destructiveToastTheme
+                          .titleStyle,
+                    ),
+                    Text(widget.message),
+                  ],
                 ),
-                Text(widget.message),
-              ],
+              ),
             ),
           ),
-        ),
+          PositionedDirectional(
+            top: 0,
+            end: 0,
+            child: _CloseButton(onPressed: widget.onClose),
+          ),
+        ],
       ),
     );
   }

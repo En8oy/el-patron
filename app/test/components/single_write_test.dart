@@ -201,6 +201,16 @@ void main() {
     expect(toast, findsNothing);
   });
 
+  testWidgets('it stays while its close button is held', (tester) async {
+    await fail(tester, const RoutineGone());
+    final touch = await tester.startGesture(tester.getCenter(closeButton));
+    await wait(tester, 30);
+    expect(toast, findsOneWidget);
+    await touch.up();
+    await tester.pumpAndSettle();
+    expect(toast, findsNothing);
+  });
+
   testWidgets('it stays while it is scrolled with a wheel', (tester) async {
     await fail(tester, blockInUse, size: narrow, textScale: 2);
     final mouse = TestPointer(1, PointerDeviceKind.mouse)
