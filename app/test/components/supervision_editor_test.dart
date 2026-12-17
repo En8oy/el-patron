@@ -59,6 +59,20 @@ void main() {
       expect(uneven.summaryIn(en), '5 parts, 6 min 30 s');
     });
 
+    test('from an hour on, it says the hours', () {
+      for (final (seconds, time) in [
+        (3599, '59 min 59 s'),
+        (3600, '1 h'),
+        (3605, '1 h 5 s'),
+        (5400, '1 h 30 min'),
+        (4 * 3600, '4 h'),
+      ]) {
+        final long = Supervision(parts: [Part(reps: 1, seconds: seconds)]);
+        expect(long.summaryIn(en), '1 part, $time');
+        expect(long.summaryIn(es), '1 parte, $time');
+      }
+    });
+
     test('without its times, only the parts', () {
       expect(const Supervision(parts: ladderParts).summaryIn(en), '5 parts');
     });

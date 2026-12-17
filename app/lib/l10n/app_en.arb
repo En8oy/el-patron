@@ -497,6 +497,10 @@
   "@waitForMe": {
     "description": "The next part waits for the person"
   },
+  "hoursUnit": "h",
+  "@hoursUnit": {
+    "description": "Short for hours, after a number"
+  },
   "minutesUnit": "min",
   "@minutesUnit": {
     "description": "Short for minutes, after a number"

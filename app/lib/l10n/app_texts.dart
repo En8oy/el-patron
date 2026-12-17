@@ -1084,6 +1084,12 @@ abstract class AppTexts {
   /// **'Wait for me'**
   String get waitForMe;
 
+  /// Short for hours, after a number
+  ///
+  /// In en, this message translates to:
+  /// **'h'**
+  String get hoursUnit;
+
   /// Short for minutes, after a number
   ///
   /// In en, this message translates to:

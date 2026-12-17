@@ -175,6 +175,7 @@
   "whenPartTimeEnds": "Cuando se acaba el tiempo de una parte",
   "moveOn": "Avanzar solo",
   "waitForMe": "Esperarme",
+  "hoursUnit": "h",
   "minutesUnit": "min",
   "secondsUnit": "s",
   "minutesOf": "{duration}, minutos",

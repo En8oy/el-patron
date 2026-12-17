@@ -29,7 +29,8 @@ extension SupervisionText on Supervision {
 }
 
 String _durationText(int seconds, AppTexts t) => [
-  if (seconds >= 60) '${seconds ~/ 60} ${t.minutesUnit}',
+  if (seconds >= 3600) '${seconds ~/ 3600} ${t.hoursUnit}',
+  if (seconds ~/ 60 % 60 != 0) '${seconds ~/ 60 % 60} ${t.minutesUnit}',
   if (seconds % 60 != 0) '${seconds % 60} ${t.secondsUnit}',
 ].join(' ');
 

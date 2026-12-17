@@ -657,6 +657,9 @@ class AppTextsEs extends AppTexts {
   String get waitForMe => 'Esperarme';
 
   @override
+  String get hoursUnit => 'h';
+
+  @override
   String get minutesUnit => 'min';
 
   @override
