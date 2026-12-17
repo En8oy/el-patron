@@ -14,7 +14,8 @@ platform needs:
 - **Linux:** `clang`, `cmake`, `ninja`, `pkg-config`, the GTK 3 development
   files and the GStreamer ones, which play the sounds. On Ubuntu:
   `sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`
-  To hear the sounds you also need `gstreamer1.0-plugins-good`.
+  To hear the sounds you also need `gstreamer1.0-plugins-good`, or
+  `gst-plugins-good` on Arch and CachyOS.
 - **Windows:** Visual Studio with the "Desktop development with C++" workload.
 - **Android:** the Android SDK and JDK 17, and a phone with USB debugging on.
 
