@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - app/**
+      # The tests read the examples of these two.
+      - docs/routine-format.md
+      - docs/superpowers/specs/2026-12-17-supervised-tasks-design.md
       - .github/workflows/app.yml
   workflow_dispatch:
 
@@ -76,3 +79,22 @@ jobs:
           name: ${{ matrix.artifact }}
           path: app/${{ matrix.bundle }}
           if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - run: flutter pub get --enforce-lockfile
+
+      # Signed with the debug key that Gradle makes.
+      - run: flutter build apk --release
