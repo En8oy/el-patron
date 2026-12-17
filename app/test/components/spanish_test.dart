@@ -186,7 +186,8 @@ void main() {
         'Parte 2',
         'Tiempo de la parte 1',
         'Descanso después de la parte 1',
-        'Vacíos, le toca parte del tiempo total y el descanso de todas.',
+        'Si los dejas vacíos, le toca su parte del tiempo total y el mismo '
+            'descanso que a las demás.',
         'Tiempo propio',
         'Agregar una parte',
         'En total: 2 partes, 1 min',
@@ -221,7 +222,7 @@ void main() {
     expect(say(SupervisionProblem.noParts), 'Agrega al menos una parte');
     expect(
       say(SupervisionProblem.tooManyParts),
-      'Puede haber 50 partes como máximo. Quita algunas',
+      'Máximo 50 partes. Quita algunas',
     );
     expect(
       say(SupervisionProblem.namelessPart, 1),
@@ -253,7 +254,7 @@ void main() {
     );
     expect(
       say(SupervisionProblem.totalTooLong),
-      'Dura más de 12 horas, con los descansos. Ponle menos tiempo',
+      'Dura más de 12 horas, contando los descansos. Ponle menos tiempo',
     );
   });
 

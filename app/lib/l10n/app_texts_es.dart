@@ -617,7 +617,7 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get ownTimeHint =>
-      'Vacíos, le toca parte del tiempo total y el descanso de todas.';
+      'Si los dejas vacíos, le toca su parte del tiempo total y el mismo descanso que a las demás.';
 
   @override
   String movePartUp(int number) {
@@ -698,7 +698,7 @@ class AppTextsEs extends AppTexts {
   String get partsMissing => 'Agrega al menos una parte';
 
   @override
-  String get tooManyParts => 'Puede haber 50 partes como máximo. Quita algunas';
+  String get tooManyParts => 'Máximo 50 partes. Quita algunas';
 
   @override
   String partNameless(int number) {
@@ -735,7 +735,7 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get supervisionTooLong =>
-      'Dura más de 12 horas, con los descansos. Ponle menos tiempo';
+      'Dura más de 12 horas, contando los descansos. Ponle menos tiempo';
 
   @override
   String get usualSchedule => 'Horario habitual';
