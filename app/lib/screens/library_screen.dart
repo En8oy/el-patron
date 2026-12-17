@@ -270,10 +270,7 @@ String _detail(Task task, List<Routine> routines, AppTexts texts) {
   final count = routines
       .where((r) => r.entries.any((e) => e.task.id == task.id))
       .length;
-  return [
-    ?task.goal?.textIn(texts),
-    texts.inRoutines(count),
-  ].join(', ').capitalized;
+  return [?task.aimIn(texts), texts.inRoutines(count)].join(', ').capitalized;
 }
 
 class _PaneTitle extends StatelessWidget {

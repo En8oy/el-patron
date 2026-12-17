@@ -3,6 +3,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../domain/id.dart';
 import '../domain/schedule.dart';
+import '../domain/supervision.dart';
 import '../domain/task.dart';
 import '../l10n/texts.dart';
 import 'choice_picker.dart';
@@ -13,6 +14,7 @@ import 'note.dart';
 import 'number_field.dart';
 import 'problem_notice.dart';
 import 'schedule_editor.dart';
+import 'supervision_editor.dart';
 import 'text_list_field.dart';
 
 enum _GoalKind { none, minutes, repetitions }
@@ -85,6 +87,13 @@ class TaskFormState extends State<TaskForm> {
 
   late List<String> _messages = widget.initial?.messages ?? const [];
   late List<String> _steps = widget.initial?.steps ?? const [];
+
+  late bool _supervised = widget.initial?.supervision != null;
+
+  /// Null until the task is supervised for the first time. Kept while it is
+  /// simple, as the goal and the steps are while it is supervised.
+  late Supervision? _supervision = widget.initial?.supervision;
+
   late bool _hasSchedule = widget.initial?.usualSchedule != null;
   late Schedule _schedule = widget.initial?.usualSchedule ?? defaultSchedule;
 
@@ -121,27 +130,32 @@ class TaskFormState extends State<TaskForm> {
     type: _type,
     closing: _closing,
     goal: switch ((_goalKind, _amount)) {
+      _ when _supervised => null,
       (_GoalKind.minutes, final amount?) => Minutes(amount),
       (_GoalKind.repetitions, final amount?) => Repetitions(amount),
       _ => null,
     },
     messages: _withoutEmpty(_messages),
-    steps: _withoutEmpty(_steps),
+    steps: _supervised ? const [] : _withoutEmpty(_steps),
     usualSchedule: _hasSchedule ? _schedule : null,
+    supervision: _supervised ? _supervision : null,
   );
 
   /// Everything that would be lost by leaving.
-  (Task, _GoalKind) get _content => (_task, _goalKind);
+  (Task, _GoalKind) get _content =>
+      (_task, _supervised ? _GoalKind.none : _goalKind);
 
   bool get _hasChanges => _content != _opened;
 
   bool get _lacksName => _name.text.trim().isEmpty;
 
-  bool get _lacksAmount => _goalKind != _GoalKind.none && _amount == null;
+  bool get _lacksAmount =>
+      !_supervised && _goalKind != _GoalKind.none && _amount == null;
 
   bool get _hasProblems =>
       _lacksName ||
       _lacksAmount ||
+      (_supervised && problemsOf(_supervision!).isNotEmpty) ||
       (_hasSchedule && validate(_schedule).isNotEmpty);
 
   /// See [EditFormState.confirmLeave].
@@ -156,6 +170,19 @@ class TaskFormState extends State<TaskForm> {
   void _changeType(TaskType type) => setState(() {
     _type = type;
     if (!_closingChosen) _closing = defaultClosing(type);
+  });
+
+  /// The first time, each step becomes a part.
+  void _changeSupervised(bool supervised) => setState(() {
+    _supervised = supervised;
+    if (!supervised || _supervision != null) return;
+    final steps = _withoutEmpty(_steps);
+    _supervision = Supervision(
+      parts: [
+        for (final step in steps) Part(name: step),
+        if (steps.isEmpty) const Part(),
+      ],
+    );
   });
 
   void _changeClosing(Closing closing) => setState(() {
@@ -211,32 +238,53 @@ class TaskFormState extends State<TaskForm> {
                 value: _type,
                 onChanged: _changeType,
               ),
-              _Group(
-                children: [
-                  ChoicePicker(
-                    label: texts.goal,
-                    choices: [
-                      Choice(_GoalKind.none, texts.goalNone),
-                      Choice(_GoalKind.minutes, texts.goalInMinutes),
-                      Choice(_GoalKind.repetitions, texts.goalInRepetitions),
-                    ],
-                    value: _goalKind,
-                    onChanged: (kind) => setState(() => _goalKind = kind),
+              ChoicePicker(
+                label: texts.howYouDoIt,
+                choices: [
+                  Choice(false, texts.simpleTask, hint: texts.simpleTaskHint),
+                  Choice(
+                    true,
+                    texts.supervisedTask,
+                    hint: texts.supervisedTaskHint,
                   ),
-                  if (_goalKind != _GoalKind.none)
-                    NumberField(
-                      label: _goalKind == _GoalKind.minutes
-                          ? texts.minutesEachTime
-                          : texts.repetitionsEachTime,
-                      value: _amount,
-                      onChanged: (amount) => setState(() => _amount = amount),
-                      onCleared: () => setState(() => _amount = null),
-                      zeroClears: true,
-                    ),
-                  if (_showProblems && _lacksAmount)
-                    ProblemNotice(texts.setAmount),
                 ],
+                value: _supervised,
+                onChanged: _changeSupervised,
               ),
+              if (_supervised)
+                SupervisionEditor(
+                  initial: _supervision!,
+                  showProblems: _showProblems,
+                  onChanged: (supervision) =>
+                      setState(() => _supervision = supervision),
+                )
+              else
+                _Group(
+                  children: [
+                    ChoicePicker(
+                      label: texts.goal,
+                      choices: [
+                        Choice(_GoalKind.none, texts.goalNone),
+                        Choice(_GoalKind.minutes, texts.goalInMinutes),
+                        Choice(_GoalKind.repetitions, texts.goalInRepetitions),
+                      ],
+                      value: _goalKind,
+                      onChanged: (kind) => setState(() => _goalKind = kind),
+                    ),
+                    if (_goalKind != _GoalKind.none)
+                      NumberField(
+                        label: _goalKind == _GoalKind.minutes
+                            ? texts.minutesEachTime
+                            : texts.repetitionsEachTime,
+                        value: _amount,
+                        onChanged: (amount) => setState(() => _amount = amount),
+                        onCleared: () => setState(() => _amount = null),
+                        zeroClears: true,
+                      ),
+                    if (_showProblems && _lacksAmount)
+                      ProblemNotice(texts.setAmount),
+                  ],
+                ),
               ChoicePicker(
                 label: texts.whenYouFinish,
                 choices: [
@@ -259,7 +307,9 @@ class TaskFormState extends State<TaskForm> {
                 value: _closing,
                 onChanged: _changeClosing,
               ),
+              // Keys, so that this one does not become the other when they go.
               TextListField(
+                key: const ValueKey('messages'),
                 label: texts.bossMessages,
                 hint: texts.bossMessagesHint,
                 itemLabel: texts.messageNumber,
@@ -268,15 +318,17 @@ class TaskFormState extends State<TaskForm> {
                 initial: _messages,
                 onChanged: (messages) => setState(() => _messages = messages),
               ),
-              TextListField(
-                label: texts.steps,
-                hint: texts.stepsHint,
-                itemLabel: texts.stepNumber,
-                removeLabel: texts.removeStep,
-                addLabel: texts.addStep,
-                initial: _steps,
-                onChanged: (steps) => setState(() => _steps = steps),
-              ),
+              if (!_supervised)
+                TextListField(
+                  key: const ValueKey('steps'),
+                  label: texts.steps,
+                  hint: texts.stepsHint,
+                  itemLabel: texts.stepNumber,
+                  removeLabel: texts.removeStep,
+                  addLabel: texts.addStep,
+                  initial: _steps,
+                  onChanged: (steps) => setState(() => _steps = steps),
+                ),
               _Group(
                 children: [
                   Text(texts.usualSchedule, style: label),

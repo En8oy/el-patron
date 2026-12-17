@@ -7,6 +7,7 @@ import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/activation.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/screens/routine_screen.dart';
 import 'package:el_patron/screens/today_screen.dart';
@@ -193,6 +194,40 @@ void main() {
     expect(inRow('Gym', 'Passed'), findsOneWidget);
     expect(find.text('Start'), findsNothing);
   });
+
+  for (final (locale, detail) in const [
+    (Locale('en'), '2 parts, 6 min 30 s'),
+    (Locale('es'), '2 partes, 6 min 30 s'),
+  ]) {
+    testToday(
+      'a supervised task says its parts and its time in $locale',
+      locale: locale,
+      saved: [
+        Routine(
+          id: 'week',
+          name: 'Work week',
+          entries: [
+            RoutineEntry(
+              id: 'e-gym',
+              task: gym.copyWith(
+                clearGoal: true,
+                supervision: const Supervision(
+                  totalSeconds: 390,
+                  parts: [
+                    Part(name: 'Squats'),
+                    Part(reps: 4),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+      (tester) async {
+        expect(inRow('Gym', detail), findsOneWidget);
+      },
+    );
+  }
 
   for (final playing in ['week', null]) {
     testToday(

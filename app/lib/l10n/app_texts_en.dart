@@ -541,6 +541,197 @@ class AppTextsEn extends AppTexts {
   String get addStep => 'Add a step';
 
   @override
+  String get howYouDoIt => 'How you do it';
+
+  @override
+  String get simpleTask => 'Simple';
+
+  @override
+  String get simpleTaskHint =>
+      'A goal and a list of steps, with nobody behind you.';
+
+  @override
+  String get supervisedTask => 'Supervised by El Patrón';
+
+  @override
+  String get supervisedTaskHint =>
+      'He leads you part by part, with the rests. For when you really mean to do it.';
+
+  @override
+  String get totalTime => 'Total time';
+
+  @override
+  String get totalTimeHint =>
+      'It includes the rests. It is shared out between the parts without a time of their own.';
+
+  @override
+  String get restAfterEachPart => 'Rest after each part';
+
+  @override
+  String get restAfterEachPartHint => 'There is none after the last one.';
+
+  @override
+  String get parts => 'Parts';
+
+  @override
+  String partNumber(int number) {
+    return 'Part $number';
+  }
+
+  @override
+  String nameOfPart(int number) {
+    return 'Name of part $number';
+  }
+
+  @override
+  String get repetitions => 'Repetitions';
+
+  @override
+  String repetitionsOfPart(int number) {
+    return 'Repetitions of part $number';
+  }
+
+  @override
+  String get timeOfItsOwn => 'Time of its own';
+
+  @override
+  String timeOfItsOwnPart(int number) {
+    return 'Time of its own, part $number';
+  }
+
+  @override
+  String timeOfPart(int number) {
+    return 'Time of part $number';
+  }
+
+  @override
+  String restAfterPart(int number) {
+    return 'Rest after part $number';
+  }
+
+  @override
+  String get ownTimeHint =>
+      'Left empty, it takes a share of the total time and the same rest as the others.';
+
+  @override
+  String movePartUp(int number) {
+    return 'Move part $number up';
+  }
+
+  @override
+  String movePartDown(int number) {
+    return 'Move part $number down';
+  }
+
+  @override
+  String duplicatePart(int number) {
+    return 'Duplicate part $number';
+  }
+
+  @override
+  String removePart(int number) {
+    return 'Remove part $number';
+  }
+
+  @override
+  String get addPart => 'Add a part';
+
+  @override
+  String inTotal(String summary) {
+    return 'In total: $summary';
+  }
+
+  @override
+  String get whenPartTimeEnds => 'When the time of a part ends';
+
+  @override
+  String get moveOn => 'Move on';
+
+  @override
+  String get waitForMe => 'Wait for me';
+
+  @override
+  String get minutesUnit => 'min';
+
+  @override
+  String get secondsUnit => 's';
+
+  @override
+  String minutesOf(String duration) {
+    return '$duration, minutes';
+  }
+
+  @override
+  String secondsOf(String duration) {
+    return '$duration, seconds';
+  }
+
+  @override
+  String partCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parts',
+      one: '1 part',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String shortRepetitions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reps',
+      one: '1 rep',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get partsMissing => 'Add at least one part';
+
+  @override
+  String get tooManyParts => 'There can be 50 parts at most. Remove some';
+
+  @override
+  String partNameless(int number) {
+    return 'Give part $number a name or repetitions';
+  }
+
+  @override
+  String partBadRepetitions(int number) {
+    return 'Part $number can have from 1 to 10,000 repetitions';
+  }
+
+  @override
+  String partWithoutTime(int number) {
+    return 'Part $number has no time. Set the total time, or a time of its own';
+  }
+
+  @override
+  String partTooShort(int number) {
+    return 'Part $number gets less than 5 seconds. Give it more time';
+  }
+
+  @override
+  String partTooLong(int number) {
+    return 'Part $number takes more than 4 hours. Give it less time';
+  }
+
+  @override
+  String get restTooLong => 'The rest can be 4 hours at most';
+
+  @override
+  String partRestTooLong(int number) {
+    return 'The rest after part $number can be 4 hours at most';
+  }
+
+  @override
+  String get supervisionTooLong =>
+      'It takes more than 12 hours, with the rests. Give it less time';
+
+  @override
   String get usualSchedule => 'Usual schedule';
 
   @override

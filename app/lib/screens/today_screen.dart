@@ -13,7 +13,7 @@ import '../components/playing_text.dart';
 import '../components/problem_notice.dart';
 import '../components/schedule_text.dart';
 import '../components/screen_band.dart';
-import '../components/task_row.dart' show GoalText;
+import '../components/task_row.dart' show AimText;
 import '../data/routine_repository.dart';
 import '../data/task_repository.dart';
 import '../domain/day.dart';
@@ -220,7 +220,7 @@ class TodayScreen extends StatelessWidget {
       time: _clock(task.alertToShow(now)),
       name: entry.task.name,
       detail: [
-        ?entry.task.goal?.textIn(texts),
+        ?entry.task.aimIn(texts),
         if (task.alerts.length > 1) schedule.frequency.textIn(texts),
       ].join(', ').capitalized,
       state: state,

@@ -3,12 +3,19 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../domain/task.dart';
 import '../l10n/texts.dart';
+import 'supervision_text.dart';
 
 extension GoalText on Goal {
   String textIn(AppTexts t) => switch (this) {
     Minutes(:final value) => t.goalMinutes(value),
     Repetitions(:final value) => t.goalRepetitions(value),
   };
+}
+
+extension AimText on Task {
+  /// What it asks for each time: its parts and time when it is supervised, its
+  /// goal otherwise, or null without one.
+  String? aimIn(AppTexts t) => supervision?.summaryIn(t) ?? goal?.textIn(t);
 }
 
 /// A task in a list. The whole row is a button.

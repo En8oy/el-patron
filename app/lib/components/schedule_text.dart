@@ -37,9 +37,9 @@ extension on Window {
   String textIn(AppTexts t) => t.hoursFromTo('$from', '$to');
 }
 
-/// What a task is about in one line: its goal and how often it happens.
+/// What a task is about in one line: its goal or parts and how often it happens.
 String taskDetail(Task task, AppTexts t) => [
-  ?task.goal?.textIn(t),
+  ?task.aimIn(t),
   task.usualSchedule?.frequency.textIn(t) ?? t.noUsualSchedule,
 ].join(', ').capitalized;
 

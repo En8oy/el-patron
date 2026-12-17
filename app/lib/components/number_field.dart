@@ -8,21 +8,29 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 /// or invalid, the number the field had when it gained the focus is reported
 /// again, and shows once the person leaves the field. With [onCleared], an
 /// empty field means no number instead, and with [zeroClears] so does a zero.
+/// With [reportsZero] a zero is a number too, for the parent to refuse.
 class NumberField extends StatefulWidget {
   const NumberField({
     super.key,
     required this.label,
+    this.spokenLabel,
     required this.value,
     required this.onChanged,
     this.onCleared,
     this.zeroClears = false,
+    this.reportsZero = false,
   });
 
   final String label;
+
+  /// What screen readers say instead, when the [label] alone does not tell this
+  /// field from others.
+  final String? spokenLabel;
   final int? value;
   final ValueChanged<int> onChanged;
   final VoidCallback? onCleared;
   final bool zeroClears;
+  final bool reportsZero;
 
   @override
   State<NumberField> createState() => _NumberFieldState();
@@ -56,7 +64,7 @@ class _NumberFieldState extends State<NumberField> {
 
   void _onTyped(String text) {
     final number = int.tryParse(text);
-    if (number != null && number > 0) {
+    if (number != null && (number > 0 || widget.reportsZero)) {
       _report(number);
     } else if (widget.onCleared != null &&
         (text.isEmpty || widget.zeroClears)) {
@@ -96,6 +104,7 @@ class _NumberFieldState extends State<NumberField> {
         children: [
           Text(
             widget.label,
+            semanticsLabel: widget.spokenLabel,
             style: theme.textTheme.small.copyWith(
               color: theme.colorScheme.foreground,
             ),

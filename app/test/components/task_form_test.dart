@@ -2,6 +2,7 @@ import 'package:el_patron/components/problem_notice.dart';
 import 'package:el_patron/components/schedule_editor.dart';
 import 'package:el_patron/components/task_form.dart';
 import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/l10n/texts.dart';
 import 'package:flutter/widgets.dart';
@@ -26,6 +27,25 @@ const gym = Task(
   messages: ['Move', 'Now'],
   steps: ['Warm up', 'Lift'],
   usualSchedule: evenings,
+);
+
+const ladder = Task(
+  id: 'ladder',
+  name: 'Ladder',
+  type: TaskType.exercise,
+  closing: Closing.optionalNote,
+  messages: ['Move'],
+  supervision: Supervision(
+    totalSeconds: 360,
+    restSeconds: 15,
+    parts: [
+      Part(reps: 3),
+      Part(reps: 4),
+      Part(reps: 5),
+      Part(reps: 6),
+      Part(reps: 7),
+    ],
+  ),
 );
 
 /// Opens the form as a page over one that says Home, and returns the list of
@@ -338,6 +358,198 @@ void main() {
       await tapText(tester, 'Cancel');
       expect(find.text('Keep editing'), findsOneWidget);
     });
+  });
+
+  group('supervised', () {
+    const supervised = 'Supervised by El Patrón';
+
+    testWidgets('makes a part of each step, and simple brings them back', (
+      tester,
+    ) async {
+      final saved = await pumpForm(
+        tester,
+        initial: gym.copyWith(steps: ['Squats', 'Lunges']),
+      );
+      await tapText(tester, supervised);
+      expect(textIn(tester, 'Name of part 1'), 'Squats');
+      expect(textIn(tester, 'Name of part 2'), 'Lunges');
+      expect(field('Name of part 3'), findsNothing);
+      expect(find.text('Goal'), findsNothing);
+      expect(find.text('Steps'), findsNothing);
+      expect(textIn(tester, 'Message 1'), 'Move');
+      expect(textIn(tester, 'Message 2'), 'Now');
+
+      await type(tester, 'Name of part 1', 'Deep squats');
+      await type(tester, 'Total time, minutes', '4');
+      await tapText(tester, 'Simple');
+      expect(textIn(tester, 'Step 1'), 'Squats');
+      expect(textIn(tester, 'Step 2'), 'Lunges');
+      expect(textIn(tester, 'Message 1'), 'Move');
+      expect(textIn(tester, 'Minutes each time'), '45');
+      await save(tester);
+      expect(saved, [
+        gym.copyWith(steps: ['Squats', 'Lunges']),
+      ]);
+
+      await tapText(tester, supervised);
+      expect(textIn(tester, 'Name of part 1'), 'Deep squats');
+      await save(tester);
+      expect(
+        saved.last,
+        gym.copyWith(
+          clearGoal: true,
+          steps: [],
+          supervision: const Supervision(
+            totalSeconds: 240,
+            parts: [
+              Part(name: 'Deep squats'),
+              Part(name: 'Lunges'),
+            ],
+          ),
+        ),
+      );
+    });
+
+    testWidgets('a ladder typed by hand', (tester) async {
+      final saved = await pumpForm(tester);
+      await type(tester, 'Name', 'Ladder');
+      await tapText(tester, supervised);
+      await type(tester, 'Total time, minutes', '6');
+      await type(tester, 'Rest after each part, seconds', '15');
+      for (final (i, reps) in [3, 4, 5, 6, 7].indexed) {
+        if (i > 0) await tapText(tester, 'Add a part');
+        await type(tester, 'Repetitions of part ${i + 1}', '$reps');
+      }
+      await save(tester);
+      final task = saved.single;
+      expect(task.supervision, ladder.supervision);
+      expect(task.goal, isNull);
+      expect(task.steps, isEmpty);
+    });
+
+    testWidgets('duplicate, move and remove change the order', (tester) async {
+      final saved = await pumpForm(tester, initial: ladder);
+      await tapOn(tester, find.bySemanticsLabel('Duplicate part 1'));
+      await tapOn(tester, find.bySemanticsLabel('Remove part 3'));
+      await tapOn(tester, find.bySemanticsLabel('Move part 5 up'));
+      await tapOn(tester, find.bySemanticsLabel('Move part 1 down'));
+      await type(tester, 'Repetitions of part 1', '8');
+      await save(tester);
+      expect(saved.single.supervision!.parts, const [
+        Part(reps: 8),
+        Part(reps: 3),
+        Part(reps: 5),
+        Part(reps: 7),
+        Part(reps: 6),
+      ]);
+    });
+
+    testWidgets('is not saved while a part has no time', (tester) async {
+      const problem =
+          'Part 2 has no time. Set the total time, or a time of its own';
+      final saved = await pumpForm(
+        tester,
+        initial: ladder.copyWith(
+          supervision: const Supervision(
+            parts: [Part(reps: 3, seconds: 20), Part(reps: 4)],
+          ),
+        ),
+      );
+      expect(find.byType(ProblemNotice), findsNothing);
+      await save(tester);
+      expect(saved, isEmpty);
+      expectInView(find.text(problem));
+
+      await type(tester, 'Total time, minutes', '1');
+      expect(find.byType(ProblemNotice), findsNothing);
+      await tapText(tester, 'Wait for me');
+      await save(tester);
+      expect(
+        saved.single.supervision,
+        const Supervision(
+          totalSeconds: 60,
+          whenTimeEnds: WhenTimeEnds.wait,
+          parts: [Part(reps: 3, seconds: 20), Part(reps: 4)],
+        ),
+      );
+    });
+
+    testWidgets('its problems do not stop a simple task', (tester) async {
+      final saved = await pumpForm(tester, initial: gym);
+      await tapText(tester, supervised);
+      await save(tester);
+      expect(saved, isEmpty);
+      await tapText(tester, 'Simple');
+      await save(tester);
+      expect(saved, [gym]);
+    });
+
+    testWidgets('a goal without its number does not stop it', (tester) async {
+      final saved = await pumpForm(tester, initial: gym);
+      await type(tester, 'Minutes each time', '');
+      await tapText(tester, supervised);
+      await type(tester, 'Total time, minutes', '5');
+      await save(tester);
+      expect(saved.single.supervision!.totalSeconds, 300);
+    });
+
+    testWidgets('an unchanged one is equal and has nothing to lose', (
+      tester,
+    ) async {
+      final saved = await pumpForm(tester, initial: ladder);
+      await save(tester);
+      expect(saved, [ladder]);
+      await tapText(tester, 'Simple');
+      await tapText(tester, 'Minutes');
+      await tapText(tester, supervised);
+      await tapText(tester, 'Cancel');
+      expect(find.text('Home'), findsOneWidget);
+    });
+
+    testWidgets('a change in a part is asked about before leaving', (
+      tester,
+    ) async {
+      await pumpForm(tester, initial: ladder);
+      await type(tester, 'Repetitions of part 5', '8');
+      await tapText(tester, 'Cancel');
+      expect(find.text('Keep editing'), findsOneWidget);
+    });
+
+    for (final locale in AppTexts.supportedLocales) {
+      final t = textsIn(locale.languageCode);
+      testWidgets('works at 320 px wide with text at 200% in $locale', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final saved = await pumpForm(
+          tester,
+          initial: ladder.copyWith(
+            supervision: Supervision(
+              totalSeconds: 600,
+              parts: [
+                Part(name: 'Squats' * 8, reps: 10),
+                const Part(reps: 12, seconds: 90, restSeconds: 20),
+                const Part(name: 'Plank'),
+              ],
+            ),
+          ),
+          locale: locale,
+          size: const Size(320, 568),
+          textScale: 2,
+        );
+        await expectReachableControls(tester);
+        await type(tester, t.nameOfPart(3), '');
+        await tapText(tester, t.save);
+        expectInView(find.text(t.partNameless(3)));
+        await expectReachableControls(tester);
+        await type(tester, t.nameOfPart(3), 'Planks');
+        await tapText(tester, t.save);
+        expect(saved.single.supervision!.parts.last.name, 'Planks');
+        await tapText(tester, t.cancel);
+        await expectFits(tester);
+        semantics.dispose();
+      });
+    }
   });
 
   testWidgets('the summary sits beside the schedule on a wide page', (

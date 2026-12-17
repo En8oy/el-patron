@@ -916,6 +916,270 @@ abstract class AppTexts {
   /// **'Add a step'**
   String get addStep;
 
+  /// The label of the choice between a simple and a supervised task
+  ///
+  /// In en, this message translates to:
+  /// **'How you do it'**
+  String get howYouDoIt;
+
+  /// A task that only has a goal and steps
+  ///
+  /// In en, this message translates to:
+  /// **'Simple'**
+  String get simpleTask;
+
+  /// No description provided for @simpleTaskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A goal and a list of steps, with nobody behind you.'**
+  String get simpleTaskHint;
+
+  /// No description provided for @supervisedTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Supervised by El Patrón'**
+  String get supervisedTask;
+
+  /// No description provided for @supervisedTaskHint.
+  ///
+  /// In en, this message translates to:
+  /// **'He leads you part by part, with the rests. For when you really mean to do it.'**
+  String get supervisedTaskHint;
+
+  /// No description provided for @totalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Total time'**
+  String get totalTime;
+
+  /// No description provided for @totalTimeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It includes the rests. It is shared out between the parts without a time of their own.'**
+  String get totalTimeHint;
+
+  /// No description provided for @restAfterEachPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest after each part'**
+  String get restAfterEachPart;
+
+  /// No description provided for @restAfterEachPartHint.
+  ///
+  /// In en, this message translates to:
+  /// **'There is none after the last one.'**
+  String get restAfterEachPartHint;
+
+  /// The parts of a supervised task
+  ///
+  /// In en, this message translates to:
+  /// **'Parts'**
+  String get parts;
+
+  /// No description provided for @partNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {number}'**
+  String partNumber(int number);
+
+  /// What screen readers say
+  ///
+  /// In en, this message translates to:
+  /// **'Name of part {number}'**
+  String nameOfPart(int number);
+
+  /// No description provided for @repetitions.
+  ///
+  /// In en, this message translates to:
+  /// **'Repetitions'**
+  String get repetitions;
+
+  /// What screen readers say
+  ///
+  /// In en, this message translates to:
+  /// **'Repetitions of part {number}'**
+  String repetitionsOfPart(int number);
+
+  /// The button that gives a part its own time and rest
+  ///
+  /// In en, this message translates to:
+  /// **'Time of its own'**
+  String get timeOfItsOwn;
+
+  /// What screen readers say of timeOfItsOwn
+  ///
+  /// In en, this message translates to:
+  /// **'Time of its own, part {number}'**
+  String timeOfItsOwnPart(int number);
+
+  /// No description provided for @timeOfPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Time of part {number}'**
+  String timeOfPart(int number);
+
+  /// No description provided for @restAfterPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest after part {number}'**
+  String restAfterPart(int number);
+
+  /// About the time and the rest of one part
+  ///
+  /// In en, this message translates to:
+  /// **'Left empty, it takes a share of the total time and the same rest as the others.'**
+  String get ownTimeHint;
+
+  /// No description provided for @movePartUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move part {number} up'**
+  String movePartUp(int number);
+
+  /// No description provided for @movePartDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move part {number} down'**
+  String movePartDown(int number);
+
+  /// No description provided for @duplicatePart.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate part {number}'**
+  String duplicatePart(int number);
+
+  /// No description provided for @removePart.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove part {number}'**
+  String removePart(int number);
+
+  /// No description provided for @addPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a part'**
+  String get addPart;
+
+  /// The summary is such as 5 parts, 6 min
+  ///
+  /// In en, this message translates to:
+  /// **'In total: {summary}'**
+  String inTotal(String summary);
+
+  /// No description provided for @whenPartTimeEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'When the time of a part ends'**
+  String get whenPartTimeEnds;
+
+  /// The next part starts by itself
+  ///
+  /// In en, this message translates to:
+  /// **'Move on'**
+  String get moveOn;
+
+  /// The next part waits for the person
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for me'**
+  String get waitForMe;
+
+  /// Short for minutes, after a number
+  ///
+  /// In en, this message translates to:
+  /// **'min'**
+  String get minutesUnit;
+
+  /// Short for seconds, after a number
+  ///
+  /// In en, this message translates to:
+  /// **'s'**
+  String get secondsUnit;
+
+  /// What screen readers say. The duration is the label of a field, such as Total time
+  ///
+  /// In en, this message translates to:
+  /// **'{duration}, minutes'**
+  String minutesOf(String duration);
+
+  /// Like minutesOf
+  ///
+  /// In en, this message translates to:
+  /// **'{duration}, seconds'**
+  String secondsOf(String duration);
+
+  /// No description provided for @partCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 part} other{{count} parts}}'**
+  String partCount(int count);
+
+  /// Short for repetitions
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 rep} other{{count} reps}}'**
+  String shortRepetitions(int count);
+
+  /// No description provided for @partsMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one part'**
+  String get partsMissing;
+
+  /// No description provided for @tooManyParts.
+  ///
+  /// In en, this message translates to:
+  /// **'There can be 50 parts at most. Remove some'**
+  String get tooManyParts;
+
+  /// No description provided for @partNameless.
+  ///
+  /// In en, this message translates to:
+  /// **'Give part {number} a name or repetitions'**
+  String partNameless(int number);
+
+  /// No description provided for @partBadRepetitions.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {number} can have from 1 to 10,000 repetitions'**
+  String partBadRepetitions(int number);
+
+  /// No description provided for @partWithoutTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {number} has no time. Set the total time, or a time of its own'**
+  String partWithoutTime(int number);
+
+  /// No description provided for @partTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {number} gets less than 5 seconds. Give it more time'**
+  String partTooShort(int number);
+
+  /// No description provided for @partTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {number} takes more than 4 hours. Give it less time'**
+  String partTooLong(int number);
+
+  /// No description provided for @restTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'The rest can be 4 hours at most'**
+  String get restTooLong;
+
+  /// No description provided for @partRestTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'The rest after part {number} can be 4 hours at most'**
+  String partRestTooLong(int number);
+
+  /// No description provided for @supervisionTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'It takes more than 12 hours, with the rests. Give it less time'**
+  String get supervisionTooLong;
+
   /// No description provided for @usualSchedule.
   ///
   /// In en, this message translates to:

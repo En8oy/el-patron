@@ -389,6 +389,189 @@
     }
   },
   "addStep": "Add a step",
+  "howYouDoIt": "How you do it",
+  "@howYouDoIt": {
+    "description": "The label of the choice between a simple and a supervised task"
+  },
+  "simpleTask": "Simple",
+  "@simpleTask": {
+    "description": "A task that only has a goal and steps"
+  },
+  "simpleTaskHint": "A goal and a list of steps, with nobody behind you.",
+  "supervisedTask": "Supervised by El Patrón",
+  "supervisedTaskHint": "He leads you part by part, with the rests. For when you really mean to do it.",
+  "totalTime": "Total time",
+  "totalTimeHint": "It includes the rests. It is shared out between the parts without a time of their own.",
+  "restAfterEachPart": "Rest after each part",
+  "restAfterEachPartHint": "There is none after the last one.",
+  "parts": "Parts",
+  "@parts": {
+    "description": "The parts of a supervised task"
+  },
+  "partNumber": "Part {number}",
+  "@partNumber": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "nameOfPart": "Name of part {number}",
+  "@nameOfPart": {
+    "description": "What screen readers say",
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "repetitions": "Repetitions",
+  "repetitionsOfPart": "Repetitions of part {number}",
+  "@repetitionsOfPart": {
+    "description": "What screen readers say",
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "timeOfItsOwn": "Time of its own",
+  "@timeOfItsOwn": {
+    "description": "The button that gives a part its own time and rest"
+  },
+  "timeOfItsOwnPart": "Time of its own, part {number}",
+  "@timeOfItsOwnPart": {
+    "description": "What screen readers say of timeOfItsOwn",
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "timeOfPart": "Time of part {number}",
+  "@timeOfPart": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "restAfterPart": "Rest after part {number}",
+  "@restAfterPart": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "ownTimeHint": "Left empty, it takes a share of the total time and the same rest as the others.",
+  "@ownTimeHint": {
+    "description": "About the time and the rest of one part"
+  },
+  "movePartUp": "Move part {number} up",
+  "@movePartUp": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "movePartDown": "Move part {number} down",
+  "@movePartDown": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "duplicatePart": "Duplicate part {number}",
+  "@duplicatePart": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "removePart": "Remove part {number}",
+  "@removePart": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "addPart": "Add a part",
+  "inTotal": "In total: {summary}",
+  "@inTotal": {
+    "description": "The summary is such as 5 parts, 6 min",
+    "placeholders": {
+      "summary": {"type": "String"}
+    }
+  },
+  "whenPartTimeEnds": "When the time of a part ends",
+  "moveOn": "Move on",
+  "@moveOn": {
+    "description": "The next part starts by itself"
+  },
+  "waitForMe": "Wait for me",
+  "@waitForMe": {
+    "description": "The next part waits for the person"
+  },
+  "minutesUnit": "min",
+  "@minutesUnit": {
+    "description": "Short for minutes, after a number"
+  },
+  "secondsUnit": "s",
+  "@secondsUnit": {
+    "description": "Short for seconds, after a number"
+  },
+  "minutesOf": "{duration}, minutes",
+  "@minutesOf": {
+    "description": "What screen readers say. The duration is the label of a field, such as Total time",
+    "placeholders": {
+      "duration": {"type": "String"}
+    }
+  },
+  "secondsOf": "{duration}, seconds",
+  "@secondsOf": {
+    "description": "Like minutesOf",
+    "placeholders": {
+      "duration": {"type": "String"}
+    }
+  },
+  "partCount": "{count, plural, =1{1 part} other{{count} parts}}",
+  "@partCount": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "shortRepetitions": "{count, plural, =1{1 rep} other{{count} reps}}",
+  "@shortRepetitions": {
+    "description": "Short for repetitions",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "partsMissing": "Add at least one part",
+  "tooManyParts": "There can be 50 parts at most. Remove some",
+  "partNameless": "Give part {number} a name or repetitions",
+  "@partNameless": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "partBadRepetitions": "Part {number} can have from 1 to 10,000 repetitions",
+  "@partBadRepetitions": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "partWithoutTime": "Part {number} has no time. Set the total time, or a time of its own",
+  "@partWithoutTime": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "partTooShort": "Part {number} gets less than 5 seconds. Give it more time",
+  "@partTooShort": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "partTooLong": "Part {number} takes more than 4 hours. Give it less time",
+  "@partTooLong": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "restTooLong": "The rest can be 4 hours at most",
+  "partRestTooLong": "The rest after part {number} can be 4 hours at most",
+  "@partRestTooLong": {
+    "placeholders": {
+      "number": {"type": "int"}
+    }
+  },
+  "supervisionTooLong": "It takes more than 12 hours, with the rests. Give it less time",
   "usualSchedule": "Usual schedule",
   "usualScheduleHint": "When it happens, unless a routine says otherwise.",
   "routinesKeepSchedule": "Routines that already use the schedule keep it.",

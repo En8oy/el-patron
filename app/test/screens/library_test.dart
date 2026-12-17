@@ -9,6 +9,7 @@ import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/domain/task_bank.dart';
 import 'package:el_patron/screens/library_screen.dart';
@@ -281,6 +282,21 @@ void main() {
       // In the library again, where the new task is.
       expect(find.text('My leg day'), findsOneWidget);
       expect(find.text('Library'), findsOneWidget);
+    },
+  );
+
+  testLibrary(
+    'a supervised task says its parts and its time',
+    library: [
+      gym.copyWith(
+        clearGoal: true,
+        supervision: const Supervision(
+          parts: [Part(name: 'Squats', seconds: 45)],
+        ),
+      ),
+    ],
+    (tester) async {
+      expect(find.text('1 part, 45 s, not in a routine yet'), findsOneWidget);
     },
   );
 

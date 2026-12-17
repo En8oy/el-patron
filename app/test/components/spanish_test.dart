@@ -4,9 +4,11 @@ import 'package:el_patron/components/plan_row.dart';
 import 'package:el_patron/components/play_dialog.dart';
 import 'package:el_patron/components/schedule_editor.dart';
 import 'package:el_patron/components/screen_band.dart';
+import 'package:el_patron/components/supervision_text.dart';
 import 'package:el_patron/components/task_form.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -150,6 +152,110 @@ void main() {
       expect(find.text('¿Salir sin guardar?'), findsNothing);
     },
   );
+
+  testSpanish(
+    'the form of a supervised task',
+    (_) => TaskForm(
+      initial: gym.copyWith(
+        clearGoal: true,
+        steps: [],
+        supervision: const Supervision(
+          totalSeconds: 60,
+          parts: [
+            Part(name: 'Plancha', seconds: 20),
+            Part(reps: 4),
+          ],
+        ),
+      ),
+      onSave: (_) {},
+    ),
+    (tester) async {
+      expectTexts([
+        'Cómo la haces',
+        'Simple',
+        'Una meta y una lista de pasos, sin nadie detrás de ti.',
+        'Supervisión del patrón',
+        'Te lleva parte por parte, con los descansos. Para cuando de verdad '
+            'la vas a cumplir.',
+        'Tiempo total',
+        'Incluye los descansos. Se reparte entre las partes sin tiempo propio.',
+        'Descanso después de cada parte',
+        'Después de la última no hay.',
+        'Partes',
+        'Parte 1',
+        'Parte 2',
+        'Tiempo de la parte 1',
+        'Descanso después de la parte 1',
+        'Vacíos, le toca parte del tiempo total y el descanso de todas.',
+        'Tiempo propio',
+        'Agregar una parte',
+        'En total: 2 partes, 1 min',
+        'Cuando se acaba el tiempo de una parte',
+        'Avanzar solo',
+        'Esperarme',
+      ]);
+      for (final name in [
+        'Nombre de la parte 1',
+        'Repeticiones de la parte 1',
+        'Tiempo total, minutos',
+        'Tiempo total, segundos',
+      ]) {
+        expect(field(name), findsOneWidget, reason: name);
+      }
+      for (final name in [
+        'Tiempo propio, parte 2',
+        'Subir la parte 2',
+        'Bajar la parte 1',
+        'Duplicar la parte 1',
+        'Quitar la parte 1',
+      ]) {
+        expect(find.bySemanticsLabel(name), findsOneWidget, reason: name);
+      }
+    },
+  );
+
+  test('every problem of a supervision says how to fix it', () {
+    final t = textsIn('es');
+    String say(SupervisionProblem problem, [int? part]) =>
+        (problem: problem, part: part).messageIn(t);
+    expect(say(SupervisionProblem.noParts), 'Agrega al menos una parte');
+    expect(
+      say(SupervisionProblem.tooManyParts),
+      'Puede haber 50 partes como máximo. Quita algunas',
+    );
+    expect(
+      say(SupervisionProblem.namelessPart, 1),
+      'Ponle nombre o repeticiones a la parte 2',
+    );
+    expect(
+      say(SupervisionProblem.badReps, 1),
+      'La parte 2 puede tener de 1 a 10,000 repeticiones',
+    );
+    expect(
+      say(SupervisionProblem.missingTime, 1),
+      'La parte 2 no tiene tiempo. Pon el tiempo total o uno propio',
+    );
+    expect(
+      say(SupervisionProblem.tooShort, 1),
+      'A la parte 2 le tocan menos de 5 segundos. Dale más tiempo',
+    );
+    expect(
+      say(SupervisionProblem.tooLong, 1),
+      'La parte 2 dura más de 4 horas. Dale menos tiempo',
+    );
+    expect(
+      say(SupervisionProblem.badRest),
+      'El descanso puede ser de 4 horas como máximo',
+    );
+    expect(
+      say(SupervisionProblem.badRest, 1),
+      'El descanso después de la parte 2 puede ser de 4 horas como máximo',
+    );
+    expect(
+      say(SupervisionProblem.totalTooLong),
+      'Dura más de 12 horas, con los descansos. Ponle menos tiempo',
+    );
+  });
 
   for (final (what, schedule, texts) in const [
     (

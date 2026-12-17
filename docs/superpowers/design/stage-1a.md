@@ -116,6 +116,16 @@ Routines, Library and Settings.
   many minutes, times a day or time block), the numbers and hours of that
   choice, the days as seven toggles, the reminder, and a summary card with the
   alerts of a day. Cancel and Save sit at the bottom; Save is wider and primary.
+  After the type, a choice with hints says whether the task is simple or
+  supervised by El Patrón. Supervised, the goal and the steps give way to the
+  total time, the rest after each part, the parts and what happens when the time
+  of one ends. A duration is two small inputs, minutes and seconds, each with its
+  unit beside it. Each part sits on the block card color, with its number and the
+  time it gets at the top, its name and repetitions, and four icon buttons to move
+  it up or down, duplicate it and remove it. Its own time and rest open with an
+  outline button, or are open already when it has them. While the times cannot be
+  worked out, none shows. The total goes below the parts, and a problem inside the
+  part it is about.
 - **Routine**: band with the routine name, and buttons to go back, play or pause
   it and rename it. Each block is a block card with its title, its days and
   hours and its tasks; the other tasks are rows between them, by time. One
