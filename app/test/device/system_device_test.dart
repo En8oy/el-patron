@@ -109,18 +109,29 @@ void main() {
     expect(started, isTrue);
   });
 
-  test('start waits for the answer also without sounds', () async {
+  test('start does not wait for a sound that never gets ready', () async {
+    messenger.setMockMethodCallHandler(
+      players,
+      (_) => Completer<Object?>().future,
+    );
+    var started = false;
+    unawaited(device.start().then((_) => started = true));
+    await pumpEventQueue();
+    expect(methods(), ['start']);
+    expect(started, isTrue);
+  });
+
+  test('start works without sounds, and waits for the answer', () async {
     messenger.setMockMethodCallHandler(players, null);
     final asked = Completer<void>();
     answers['start'] = () => asked.future;
-    Object? error;
-    unawaited(device.start().catchError((Object e) => error = e));
+    var started = false;
+    unawaited(device.start().then((_) => started = true));
     await pumpEventQueue();
-    expect(methods(), ['start']);
-    expect(error, isNull);
+    expect(started, isFalse);
     asked.complete();
     await pumpEventQueue();
-    expect(error, isNotNull);
+    expect(started, isTrue);
   });
 
   test('canNotify is what Android says', () async {

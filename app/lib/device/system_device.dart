@@ -81,7 +81,10 @@ class SystemDevice implements SupervisionDevice {
     // The stop of the supervision before has to come first.
     await _lastSound;
     if (_onAndroid) _channel.setMethodCallHandler(_fromAndroid);
-    await Future.wait([_player(Cue.countdown), _toAndroid('start')]);
+    // Loads meanwhile. It may take long or fail, and the start never waits for
+    // a sound.
+    unawaited(_player(Cue.countdown).then<void>((_) {}, onError: (_) {}));
+    await _toAndroid<void>('start');
   }
 
   @override
