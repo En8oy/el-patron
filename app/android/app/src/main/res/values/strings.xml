@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The kind of notification, in the settings of the system. The texts of
+         the notification itself come from Dart. -->
+    <string name="supervision_channel">Supervised tasks</string>
+</resources>

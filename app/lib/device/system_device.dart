@@ -2,14 +2,37 @@ import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'supervision_device.dart';
 
-/// The sounds and the screen of the system. The notification is not here yet:
-/// its methods do nothing.
+/// The sounds and the screen of the system, and on Android the notification,
+/// the vibration and the lock, which SupervisionChannel.kt looks after.
 class SystemDevice implements SupervisionDevice {
   SystemDevice();
+
+  static const _channel = MethodChannel('dev.elpatron.app/supervision');
+
+  static bool get _onAndroid => defaultTargetPlatform == TargetPlatform.android;
+
+  final _actions = StreamController<DeviceAction>.broadcast();
+  final _locked = StreamController<bool>.broadcast();
+
+  /// Ends with the sound of the end, and never fails.
+  Future<void> _lastSound = Future.value();
+
+  /// Longer than any sound, for one that never says that it ended.
+  static const _longestSound = Duration(seconds: 3);
+
+  /// How each cue vibrates, in milliseconds: still, vibrating, still...
+  static const _pulses = {
+    Cue.countdown: [0, 80],
+    Cue.partStarts: [0, 500],
+    Cue.restStarts: [0, 250, 150, 250],
+    Cue.insists: [0, 900],
+    Cue.finished: [0, 300, 150, 300, 150, 300],
+  };
 
   /// One player per cue, made when the cue is first needed so that a
   /// supervision that never starts costs nothing. A future, so that two cues
@@ -29,8 +52,7 @@ class SystemDevice implements SupervisionDevice {
   /// the default: it reports the end of the sound and stops itself, which
   /// abandons the focus. The low latency mode never reports it, so the music
   /// would stay quiet. The other platforms have no such context.
-  static AudioContext? get _context =>
-      defaultTargetPlatform == TargetPlatform.android
+  static AudioContext? get _context => _onAndroid
       ? AudioContext(
           android: const AudioContextAndroid(
             audioFocus: AndroidAudioFocus.gainTransientMayDuck,
@@ -55,32 +77,78 @@ class SystemDevice implements SupervisionDevice {
   });
 
   @override
-  Future<void> start() => _player(Cue.countdown).then((_) {});
+  Future<void> start() async {
+    // The stop of the supervision before has to come first.
+    await _lastSound;
+    if (_onAndroid) _channel.setMethodCallHandler(_fromAndroid);
+    await Future.wait([_player(Cue.countdown), _toAndroid('start')]);
+  }
 
   @override
-  Future<bool> get canNotify async => true;
+  Future<bool> get canNotify async =>
+      await _toAndroid<bool>('canNotify') ?? true;
 
   @override
   Future<void> play(Cue cue) async {
+    // First, because it does not wait for the sound to load.
+    final pulses = _toAndroid<void>('vibrate', {'pattern': _pulses[cue]});
+    final sound = _sound(cue);
+    if (cue == Cue.finished) {
+      _lastSound = sound.timeout(_longestSound).catchError((_) {});
+    }
+    await Future.wait([pulses, sound]);
+  }
+
+  /// Ends when the sound starts, or when it ends if it is the last one.
+  Future<void> _sound(Cue cue) async {
     final player = await _player(cue);
     // The same cue again starts over; another one may sound over it.
     await player.stop();
-    await player.resume();
+    await Future.wait([
+      if (cue == Cue.finished) player.onPlayerComplete.first,
+      player.resume(),
+    ]);
   }
 
   @override
   Future<void> keepScreenOn(bool on) => WakelockPlus.toggle(enable: on);
 
   @override
-  Future<void> show(SupervisionNotice notice) async {}
+  Future<void> show(SupervisionNotice notice) => _toAndroid('show', {
+    'title': notice.title,
+    'text': notice.text,
+    'remainingMs': notice.remaining.inMilliseconds,
+    'paused': notice.paused,
+    'nextLabel': notice.nextLabel,
+    'pauseLabel': notice.pauseLabel,
+    'addLabel': notice.addLabel,
+  });
 
-  /// Does not stop the players: the last sound, "finished", is still playing.
+  /// Waits for the last sound, "finished": from the background, Android only
+  /// lets an app sound while its service runs.
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    await _lastSound;
+    await _toAndroid<void>('stop');
+  }
 
   @override
-  Stream<DeviceAction> get actions => const Stream.empty();
+  Stream<DeviceAction> get actions => _actions.stream;
 
   @override
-  Stream<bool> get locked => const Stream.empty();
+  Stream<bool> get locked => _locked.stream;
+
+  /// Null in the other systems, which have none of this.
+  Future<T?> _toAndroid<T>(String method, [Object? arguments]) async =>
+      _onAndroid ? _channel.invokeMethod<T>(method, arguments) : null;
+
+  Future<void> _fromAndroid(MethodCall call) async {
+    switch ((call.method, call.arguments)) {
+      case ('action', final String name):
+        final action = DeviceAction.values.asNameMap()[name];
+        if (action != null) _actions.add(action);
+      case ('locked', final bool locked):
+        _locked.add(locked);
+    }
+  }
 }
