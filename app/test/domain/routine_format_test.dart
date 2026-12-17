@@ -662,6 +662,48 @@ void main() {
       );
     });
 
+    test('has its hours in order, also beside other problems', () {
+      const backwards = {...days, 'from': '09:00', 'to': '08:00'};
+      const late = 'tasks[0].schedule.to: badSchedule';
+      expect(inSchedule({...backwards, 'everyMinutes': 4}), [
+        'tasks[0].schedule.everyMinutes: outOfRange',
+        late,
+      ]);
+      expect(inSchedule(backwards), ['tasks[0].schedule: badSchedule', late]);
+      expect(
+        inSchedule({
+          ...backwards,
+          'times': ['08:00'],
+        }),
+        [
+          'tasks[0].schedule.from: notAllowedHere',
+          'tasks[0].schedule.to: notAllowedHere',
+          late,
+        ],
+      );
+      expect(inSchedule({...backwards, 'block': true, 'days': []}), [
+        'tasks[0].schedule.days: badSchedule',
+        late,
+      ]);
+      // One that was not read is not compared.
+      expect(inSchedule({...backwards, 'everyMinutes': 4, 'to': '8:00'}), [
+        'tasks[0].schedule.everyMinutes: outOfRange',
+        'tasks[0].schedule.to: unknownValue',
+      ]);
+    });
+
+    test('inside a block can have days and hours that the block lacks', () {
+      expect(
+        inBlock({
+          'days': ['sun'],
+          'everyMinutes': 30,
+          'from': '20:00',
+          'to': '22:00',
+        }),
+        isEmpty,
+      );
+    });
+
     test('has hours as HH:MM', () {
       for (final bad in ['8:00', '24:00', '08:60', '08:00\n', '٠٨:٠٠', '']) {
         expect(
@@ -744,6 +786,17 @@ void main() {
         }),
         ['$place.parts[0]: badSupervision'],
       );
+    });
+
+    test('has a total in its range also when no part needs it', () {
+      List<String> totalling(int seconds) => inSupervision({
+        'totalSeconds': seconds,
+        'parts': [
+          {'reps': 1, 'seconds': 60},
+        ],
+      });
+      expect(totalling(5), isEmpty);
+      expect(totalling(4), ['$place.totalSeconds: outOfRange']);
     });
 
     test('has the limits of the form', () {

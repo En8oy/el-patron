@@ -280,7 +280,13 @@ class _Reader {
         'must have both from and to',
       );
     }
-    if (_problems.count > before) return _anyTime;
+    if (_problems.count > before) {
+      // Nothing else will look at these hours.
+      if (from != null && to != null && from.minutes >= to.minutes) {
+        _refuseSchedule(fields, ScheduleProblem.windowBackwards);
+      }
+      return _anyTime;
+    }
 
     final window = from == null ? null : Window(from, to!);
     return switch (kind) {
