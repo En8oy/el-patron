@@ -123,9 +123,9 @@ Routines, Library and Settings.
   unit beside it. Each part sits on the block card color, with its number and the
   time it gets at the top, its name and repetitions, and four icon buttons to move
   it up or down, duplicate it and remove it. Its own time and rest open with an
-  outline button, or are open already when it has them. While the times cannot be
-  worked out, none shows. The total goes below the parts, and a problem inside the
-  part it is about.
+  outline button, or are open already when it has them. A part without a
+  time yet shows none, and then the total below the parts only counts them. A
+  problem goes inside the part it is about.
 - **Routine**: band with the routine name, and buttons to go back, play or pause
   it and rename it. Each block is a block card with its title, its days and
   hours and its tasks; the other tasks are rows between them, by time. One

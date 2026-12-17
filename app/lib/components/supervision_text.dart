@@ -21,10 +21,10 @@ String clockText(int seconds) {
 
 extension SupervisionText on Supervision {
   /// Its parts and its time, such as "5 parts, 6 min". Without the time while
-  /// that cannot be known.
+  /// a part has none.
   String summaryIn(AppTexts t) => [
     t.partCount(parts.length),
-    if (problemsOf(this).isEmpty) _durationText(totalSecondsOf(this), t),
+    if (knownTotal(this) case final total?) _durationText(total, t),
   ].join(', ');
 }
 

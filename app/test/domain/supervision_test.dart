@@ -124,6 +124,49 @@ void main() {
     });
   });
 
+  group('the times known so far', () {
+    test('are there in spite of other problems', () {
+      final s = Supervision(
+        parts: [named('A', seconds: 60), named('B'), const Part()],
+        totalSeconds: 300,
+        restSeconds: 15,
+      );
+      expect(problemsOf(s), isNotEmpty);
+      expect(knownSeconds(s), [60, 105, 105]);
+      expect(knownTotal(s), 300);
+    });
+
+    test('a part without any has none, and then there is no total', () {
+      final s = Supervision(parts: [named('A', seconds: 60), named('B')]);
+      expect(knownSeconds(s), [60, null]);
+      expect(knownTotal(s), isNull);
+    });
+
+    test('a share under 5 seconds is known', () {
+      final s = Supervision(parts: [named('A'), named('B')], totalSeconds: 7);
+      expect(knownSeconds(s), [4, 3]);
+      expect(knownTotal(s), 7);
+    });
+
+    test('zero or less is no time', () {
+      for (final total in [0, 10, 30]) {
+        final s = Supervision(
+          parts: [named('A'), named('B')],
+          totalSeconds: total,
+          restSeconds: 30,
+        );
+        expect(knownSeconds(s), [null, null], reason: '$total');
+        expect(knownTotal(s), isNull, reason: '$total');
+      }
+    });
+
+    test('no parts have no total', () {
+      const s = Supervision(parts: [], totalSeconds: 60);
+      expect(knownSeconds(s), isEmpty);
+      expect(knownTotal(s), isNull);
+    });
+  });
+
   group('problems', () {
     List<FoundProblem> of(Supervision s) => problemsOf(s);
 

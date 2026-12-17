@@ -87,7 +87,7 @@ class _SupervisionEditorState extends State<SupervisionEditor> {
     final ink = theme.colorScheme.foreground;
     final supervision = _supervision;
     final problems = problemsOf(supervision);
-    final times = problems.isEmpty ? timedParts(supervision) : null;
+    final times = knownSeconds(supervision);
 
     List<Widget> notices(int? part, [Set<SupervisionProblem>? among]) => [
       if (widget.showProblems)
@@ -138,7 +138,7 @@ class _SupervisionEditorState extends State<SupervisionEditor> {
                 key: ObjectKey(item),
                 item: item,
                 number: i + 1,
-                seconds: times?[i].seconds,
+                seconds: times[i],
                 notices: notices(i),
                 onChange: _change,
                 onMoveUp: i == 0 ? null : () => _move(i, i - 1),

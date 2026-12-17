@@ -149,6 +149,25 @@ List<int?> _secondsShared(Supervision s) {
   return seconds;
 }
 
+/// The time of each part so far, also while [problemsOf] finds something. Null
+/// where there is none yet, or where the total leaves nothing.
+List<int?> knownSeconds(Supervision supervision) => [
+  for (final seconds in _secondsShared(supervision))
+    seconds != null && seconds > 0 ? seconds : null,
+];
+
+/// Parts and rests together, or null while a part has no time. See
+/// [knownSeconds].
+int? knownTotal(Supervision supervision) {
+  final known = knownSeconds(supervision);
+  if (known.isEmpty || known.contains(null)) return null;
+  var sum = 0;
+  for (var i = 0; i < known.length; i++) {
+    sum += known[i]! + _restAfter(supervision, i);
+  }
+  return sum;
+}
+
 /// Everything wrong with [supervision]; empty when it can be used.
 List<FoundProblem> problemsOf(Supervision supervision) {
   final s = supervision;

@@ -109,6 +109,54 @@ void main() {
     expect(find.byType(ProblemNotice), findsNothing);
   });
 
+  testWidgets('adding an empty part keeps the times and the total', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const Supervision(
+        totalSeconds: 600,
+        parts: [
+          Part(name: 'A', seconds: 120),
+          Part(name: 'B'),
+          Part(name: 'C'),
+        ],
+      ),
+    );
+    expect(find.text('4:00'), findsNWidgets(2));
+    await tapOn(tester, find.text('Add a part'));
+    expect(find.text('2:00'), findsOneWidget);
+    expect(find.text('2:40'), findsNWidgets(3));
+    expect(find.text('In total: 4 parts, 10 min'), findsOneWidget);
+  });
+
+  testWidgets('a part that gets too little shows how much, by its problem', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      const Supervision(
+        totalSeconds: 33,
+        parts: [
+          Part(name: 'A', seconds: 30),
+          Part(name: 'B'),
+        ],
+      ),
+      showProblems: true,
+    );
+    expect(find.text('0:03'), findsOneWidget);
+    expect(
+      find.text('Part 2 gets less than 5 seconds. Give it more time'),
+      findsOneWidget,
+    );
+    expect(find.text('In total: 2 parts, 33 s'), findsOneWidget);
+
+    await type(tester, 'Total time, seconds', '20');
+    expect(find.textContaining(RegExp(r'\d:\d\d')), findsOneWidget);
+    expect(find.text('0:30'), findsOneWidget);
+    expect(find.text('In total: 2 parts'), findsOneWidget);
+  });
+
   testWidgets('an empty common rest is none, and an own one of 0 is kept', (
     tester,
   ) async {
