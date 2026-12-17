@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../domain/id.dart';
 import '../domain/schedule.dart';
+import '../domain/supervision.dart';
 import '../domain/task.dart';
 import 'converters.dart';
 import 'refusals.dart';
@@ -34,6 +35,10 @@ class Tasks extends SyncedTable {
   TextColumn get messages => text().map(const TextListConverter())();
   TextColumn get steps => text().map(const TextListConverter())();
   TextColumn get usualScheduleId => text().nullable()();
+
+  /// Null for a simple task.
+  TextColumn get supervision =>
+      text().map(const SupervisionConverter()).nullable()();
 }
 
 /// Each row belongs to one task, as its usual schedule, or to one entry.
@@ -106,7 +111,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -115,6 +120,7 @@ class AppDatabase extends _$AppDatabase {
       // version.
       if (from > to) throw NewerDatabase(from);
       if (from < 2) await m.createTable(deviceSettings);
+      if (from < 3) await m.addColumn(tasks, tasks.supervision);
     },
   );
 
@@ -204,5 +210,6 @@ extension TaskRowToDomain on TaskRow {
     messages: messages,
     steps: steps,
     usualSchedule: usualSchedule?.toDomain(),
+    supervision: supervision,
   );
 }

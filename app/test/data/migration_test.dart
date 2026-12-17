@@ -8,6 +8,7 @@ import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/settings_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/activation.dart';
+import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
@@ -62,7 +63,8 @@ const _week = Routine(
   ],
 );
 
-/// Every row of the tables of version 1, as stored.
+/// Every row of the tables of version 1, as stored. [tasks] rows from
+/// version 3 on also have a `supervision`, which this leaves out.
 Future<Map<String, List<Map<String, Object?>>>> _rows(
   GeneratedDatabase db,
 ) async => {
@@ -77,6 +79,16 @@ Future<Map<String, List<Map<String, Object?>>>> _rows(
       for (final row in await db.customSelect('SELECT * FROM $table').get())
         row.data,
     ],
+};
+
+/// The same rows, with the new column that the tasks have from version 3.
+Map<String, List<Map<String, Object?>>> _withSupervision(
+  Map<String, List<Map<String, Object?>>> rows,
+) => {
+  ...rows,
+  'tasks': [
+    for (final row in rows['tasks']!) {...row, 'supervision': null},
+  ],
 };
 
 void main() {
@@ -99,7 +111,7 @@ void main() {
 
     final db = AppDatabase(NativeDatabase(file));
     addTearDown(db.close);
-    expect(await _rows(db), before);
+    expect(await _rows(db), _withSupervision(before));
     expect(await TaskRepository(db).watchAll().first, [_gym]);
     final routines = RoutineRepository(db);
     expect(await routines.watchAll().first, [_week]);
@@ -111,14 +123,45 @@ void main() {
 
     expect(await SettingsRepository(db).watchLanguage().first, isNull);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.single, 2);
+    expect(version.data.values.single, 3);
   });
 
-  test('a database of version 1 gets the tables of version 2', () async {
+  test('keeps everything from version 2, and the language', () async {
+    final old = GeneratedHelper().databaseForVersion(NativeDatabase(file), 2);
+    for (final row in [
+      ..._stored,
+      "INSERT INTO device_settings VALUES ('language', 'es')",
+    ]) {
+      await old.customStatement(row);
+    }
+    final before = await _rows(old);
+    await old.close();
+
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    expect(await _rows(db), _withSupervision(before));
+    expect(await TaskRepository(db).watchAll().first, [_gym]);
+    expect(await RoutineRepository(db).watchAll().first, [_week]);
+    expect(
+      await SettingsRepository(db).watchLanguage().first,
+      AppLanguage.spanish,
+    );
+    final version = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(version.data.values.single, 3);
+  });
+
+  test('a database of version 1 gets the schema of version 3', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final db = AppDatabase(await verifier.startAt(1));
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 2);
+    await verifier.migrateAndValidate(db, 3);
+  });
+
+  test('a database of version 2 gets the schema of version 3', () async {
+    final verifier = SchemaVerifier(GeneratedHelper());
+    final db = AppDatabase(await verifier.startAt(2));
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 3);
   });
 
   test('a file of a newer version is refused, and stays as it was', () async {
@@ -128,7 +171,7 @@ void main() {
       "INSERT INTO device_settings VALUES ('language', 'es')",
       'ALTER TABLE tasks ADD COLUMN color TEXT',
       "UPDATE tasks SET color = 'red'",
-      'PRAGMA user_version = 3',
+      'PRAGMA user_version = 4',
     ]) {
       await newer.customStatement(statement);
     }

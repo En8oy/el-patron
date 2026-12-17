@@ -5,6 +5,7 @@ import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,6 +27,16 @@ const gym = Task(
   messages: ['Move', 'Now'],
   steps: ['Warm up', 'Lift'],
   usualSchedule: evenings,
+);
+
+const circuit = Supervision(
+  parts: [
+    Part(name: 'Squats', reps: 12, seconds: 90, restSeconds: 30),
+    Part(name: 'Lunges'),
+  ],
+  totalSeconds: 600,
+  restSeconds: 20,
+  whenTimeEnds: WhenTimeEnds.wait,
 );
 
 const english = Task(
@@ -77,6 +88,27 @@ void main() {
     await tasks.delete('gym');
     await tasks.saveUsualSchedule('gym', evenings);
     expect(await tasks.watchAll().first, isEmpty);
+  });
+
+  test(
+    'a supervised task is read back equal, and can be simple again',
+    () async {
+      final supervised = gym.copyWith(supervision: circuit);
+      await tasks.save(supervised);
+      expect(await tasks.watchAll().first, [supervised]);
+
+      await tasks.save(supervised.copyWith(clearSupervision: true));
+      expect((await tasks.watchAll().first).single.supervision, isNull);
+    },
+  );
+
+  test('a new usual schedule keeps the supervision', () async {
+    const saturdays = Schedule(weekdays: {6}, frequency: Every(30));
+    await tasks.save(gym.copyWith(supervision: circuit));
+    await tasks.saveUsualSchedule('gym', saturdays);
+    expect(await tasks.watchAll().first, [
+      gym.copyWith(supervision: circuit, usualSchedule: saturdays),
+    ]);
   });
 
   test('clearing the usual schedule deletes its row', () async {

@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 
 import 'schedule.dart';
+import 'supervision.dart';
 
 enum TaskType { study, exercise, other }
 
@@ -46,6 +47,7 @@ class Task {
     this.messages = const [],
     this.steps = const [],
     this.usualSchedule,
+    this.supervision,
   });
 
   final String id;
@@ -59,8 +61,12 @@ class Task {
   /// When the task happens unless a routine says otherwise.
   final Schedule? usualSchedule;
 
-  /// A copy with the given fields replaced. [goal] and [usualSchedule] cannot
-  /// be cleared by passing null: use [clearGoal] and [clearUsualSchedule].
+  /// The parts and times the task is supervised by; null for a simple task.
+  final Supervision? supervision;
+
+  /// A copy with the given fields replaced. [goal], [usualSchedule] and
+  /// [supervision] cannot be cleared by passing null: use [clearGoal],
+  /// [clearUsualSchedule] and [clearSupervision].
   Task copyWith({
     String? name,
     TaskType? type,
@@ -71,6 +77,8 @@ class Task {
     List<String>? steps,
     Schedule? usualSchedule,
     bool clearUsualSchedule = false,
+    Supervision? supervision,
+    bool clearSupervision = false,
   }) => Task(
     id: id,
     name: name ?? this.name,
@@ -82,6 +90,7 @@ class Task {
     usualSchedule: clearUsualSchedule
         ? null
         : usualSchedule ?? this.usualSchedule,
+    supervision: clearSupervision ? null : supervision ?? this.supervision,
   );
 
   @override
@@ -94,7 +103,8 @@ class Task {
       other.goal == goal &&
       const ListEquality<String>().equals(other.messages, messages) &&
       const ListEquality<String>().equals(other.steps, steps) &&
-      other.usualSchedule == usualSchedule;
+      other.usualSchedule == usualSchedule &&
+      other.supervision == supervision;
 
   @override
   int get hashCode => Object.hash(
@@ -106,5 +116,6 @@ class Task {
     const ListEquality<String>().hash(messages),
     const ListEquality<String>().hash(steps),
     usualSchedule,
+    supervision,
   );
 }

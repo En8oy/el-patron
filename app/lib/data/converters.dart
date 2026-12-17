@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../domain/schedule.dart';
+import '../domain/supervision.dart';
 import '../domain/task.dart';
 
 class FrequencyConverter extends TypeConverter<Frequency, String> {
@@ -76,6 +77,59 @@ class GoalConverter extends TypeConverter<Goal, String> {
     _ => throw FormatException('Not a goal', fromDb),
   };
 }
+
+/// Stored as JSON. What a part lacks is left out.
+class SupervisionConverter extends TypeConverter<Supervision, String> {
+  const SupervisionConverter();
+
+  @override
+  String toSql(Supervision value) => jsonEncode({
+    'parts': [
+      for (final part in value.parts)
+        {
+          'name': ?part.name,
+          'reps': ?part.reps,
+          'seconds': ?part.seconds,
+          'restSeconds': ?part.restSeconds,
+        },
+    ],
+    'totalSeconds': ?value.totalSeconds,
+    'restSeconds': value.restSeconds,
+    'whenTimeEnds': value.whenTimeEnds.name,
+  });
+
+  @override
+  Supervision fromSql(String fromDb) {
+    final json = jsonDecode(fromDb);
+    if (json is! Map<String, dynamic> || json['parts'] is! List<dynamic>) {
+      throw FormatException('Not a supervision', fromDb);
+    }
+    try {
+      return Supervision(
+        parts: [
+          for (final part in json['parts'] as List<dynamic>)
+            _partFromJson(part as Map<String, dynamic>),
+        ],
+        totalSeconds: json['totalSeconds'] as int?,
+        restSeconds: json['restSeconds'] as int? ?? 0,
+        whenTimeEnds: WhenTimeEnds.values.byName(
+          json['whenTimeEnds'] as String? ?? WhenTimeEnds.advance.name,
+        ),
+      );
+    } on TypeError {
+      throw FormatException('Not a supervision', fromDb);
+    } on ArgumentError {
+      throw FormatException('Not a supervision', fromDb);
+    }
+  }
+}
+
+Part _partFromJson(Map<String, dynamic> json) => Part(
+  name: json['name'] as String?,
+  reps: json['reps'] as int?,
+  seconds: json['seconds'] as int?,
+  restSeconds: json['restSeconds'] as int?,
+);
 
 class TextListConverter extends TypeConverter<List<String>, String> {
   const TextListConverter();

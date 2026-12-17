@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:el_patron/data/converters.dart';
 import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -53,6 +54,47 @@ void main() {
         () => converter.fromSql('{"type":"pages","value":3}'),
         throwsFormatException,
       );
+    });
+  });
+
+  group('supervision', () {
+    const converter = SupervisionConverter();
+    const cases = <String, Supervision>{
+      'every field': Supervision(
+        parts: [
+          Part(name: 'Squats', reps: 12, seconds: 90, restSeconds: 30),
+          Part(name: 'Lunges', reps: 8, seconds: 60, restSeconds: 0),
+        ],
+        totalSeconds: 3600,
+        restSeconds: 45,
+        whenTimeEnds: WhenTimeEnds.wait,
+      ),
+      'only names': Supervision(
+        parts: [
+          Part(name: 'Read'),
+          Part(name: 'Write'),
+        ],
+      ),
+    };
+    for (final MapEntry(key: label, value: supervision) in cases.entries) {
+      test('$label survives a round trip', () {
+        final json = converter.toSql(supervision);
+        expect(converter.fromSql(json), supervision);
+        expect(converter.fromSql(json).parts, supervision.parts);
+      });
+    }
+
+    test('text that is no supervision is an error', () {
+      for (final text in [
+        '{}',
+        '[]',
+        '3',
+        '{"parts":"x"}',
+        '{"parts":[{"name":3}]}',
+        '{"parts":[],"whenTimeEnds":"later"}',
+      ]) {
+        expect(() => converter.fromSql(text), throwsFormatException);
+      }
     });
   });
 
