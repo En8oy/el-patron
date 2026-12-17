@@ -39,6 +39,13 @@ Run the tests with `flutter test`.
 The sounds in `app/assets/sounds` are made by `tool/make_sounds.dart`. To change
 them, edit it and run `dart run tool/make_sounds.dart` from `app`.
 
+## Routines as files
+
+[The routine format](docs/routine-format.md) explains the JSON that describes a
+routine, for a person or an AI to write one. The app has the code that reads,
+checks and writes it, in `app/lib/domain/routine_format.dart`, but no button
+uses it yet.
+
 ## Languages
 
 The app speaks English and Spanish. It follows the language of the system, or the
