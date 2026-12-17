@@ -21,6 +21,10 @@ class RecordingDevice implements SupervisionDevice {
   /// When set, [start] ends with it, as when it asks for permission.
   final Future<void>? starting;
 
+  /// When set, what [show] and [keepScreenOn] end with.
+  Future<void> Function()? showing;
+  Future<void> Function()? screen;
+
   final calls = <String>[];
   final cues = <Cue>[];
   final notices = <SupervisionNotice>[];
@@ -43,13 +47,16 @@ class RecordingDevice implements SupervisionDevice {
   }
 
   @override
-  Future<void> keepScreenOn(bool on) async =>
-      calls.add(on ? 'screen on' : 'screen off');
+  Future<void> keepScreenOn(bool on) async {
+    calls.add(on ? 'screen on' : 'screen off');
+    await screen?.call();
+  }
 
   @override
   Future<void> show(SupervisionNotice notice) async {
     calls.add('show');
     notices.add(notice);
+    await showing?.call();
   }
 
   @override
@@ -557,6 +564,106 @@ void main() {
     await tap(tester, 'Close');
     await tester.pumpAndSettle();
     expect(find.text('Home'), findsOneWidget);
+  });
+
+  group('what failed', () {
+    Future<void> fail() async => throw StateError('not now');
+
+    /// Out of the app in the first part, 6 seconds before it ends.
+    Future<void> leaveInPart(WidgetTester tester) async {
+      await open(tester);
+      await wait(tester, second * 11);
+      become(tester, AppLifecycleState.paused);
+      device.notices.clear();
+    }
+
+    testWidgets('a notice is sent again when the app returns, not before', (
+      tester,
+    ) async {
+      await leaveInPart(tester);
+      device.showing = fail;
+      await wait(tester, second * 10);
+      expect(device.notices.map((notice) => notice.title), ['Rest']);
+
+      // Still failing, it waits for the next time.
+      become(tester, AppLifecycleState.resumed);
+      await wait(tester, second);
+      expect(device.notices, hasLength(2));
+      become(tester, AppLifecycleState.paused);
+      await wait(tester, second);
+
+      device.notices.clear();
+      device.showing = null;
+      become(tester, AppLifecycleState.resumed);
+      await wait(tester, second);
+      expect(device.notices.single.title, 'Rest');
+      expect(device.notices.single.remaining, second * 9);
+
+      become(tester, AppLifecycleState.paused);
+      become(tester, AppLifecycleState.resumed);
+      await wait(tester, second);
+      expect(device.notices, hasLength(1));
+    });
+
+    testWidgets('a notice that fails once the app is back is sent again', (
+      tester,
+    ) async {
+      await leaveInPart(tester);
+      final answer = Completer<void>();
+      device.showing = () => answer.future;
+      await wait(tester, second * 6);
+      become(tester, AppLifecycleState.resumed);
+      await wait(tester, second);
+      expect(device.notices, hasLength(1));
+      device.showing = fail;
+      answer.completeError(StateError('late'));
+      await wait(tester, second * 3);
+      expect(device.notices, hasLength(2));
+    });
+
+    testWidgets('an old notice does not disturb a newer one that worked', (
+      tester,
+    ) async {
+      await leaveInPart(tester);
+      final answer = Completer<void>();
+      device.showing = () => answer.future;
+      await wait(tester, second * 7);
+      device.showing = null;
+      device.touches.add(DeviceAction.next);
+      await wait(tester, second);
+      expect(device.notices.map((notice) => notice.title), ['Rest', '4 reps']);
+      answer.completeError(StateError('late'));
+      await wait(tester, second);
+      become(tester, AppLifecycleState.resumed);
+      await wait(tester, second);
+      expect(device.notices, hasLength(2));
+    });
+
+    testWidgets('the screen is asked again at the next change or return', (
+      tester,
+    ) async {
+      List<String> asked() => [
+        for (final call in device.calls)
+          if (call.startsWith('screen')) call,
+      ];
+
+      device.screen = fail;
+      await open(tester);
+      await wait(tester, second * 4);
+      expect(asked(), ['screen on']);
+      await wait(tester, second * 3);
+      expect(asked(), ['screen on', 'screen on']);
+
+      await tap(tester, 'Pause');
+      device.calls.clear();
+      await wait(tester, second * 3);
+      expect(asked(), isEmpty);
+      device.screen = null;
+      become(tester, AppLifecycleState.paused);
+      become(tester, AppLifecycleState.resumed);
+      await wait(tester, second * 3);
+      expect(asked(), ['screen off']);
+    });
   });
 
   testWidgets('says what will be missing without notifications', (

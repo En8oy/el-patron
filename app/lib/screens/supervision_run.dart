@@ -38,6 +38,42 @@ const _guard = Duration(milliseconds: 600);
 /// An event noticed later than this makes no sound.
 const _soundsUntil = Duration(seconds: 1);
 
+/// Something that is asked of the device each time that it changes. What fails
+/// is asked again only after [retry], and not at every check.
+class _Request {
+  _Request([this._asked]);
+
+  /// What it was about. Null when the next [ask] has to ask again.
+  Object? _asked;
+  bool _failed = false;
+  bool _retriesIfFails = false;
+
+  /// How many there were, to ignore the failure of an old one.
+  int _count = 0;
+
+  Future<void> ask(Object about, Future<void> Function() call) async {
+    if (about == _asked) return;
+    _asked = about;
+    _failed = false;
+    _retriesIfFails = false;
+    final number = ++_count;
+    try {
+      await call();
+    } catch (_) {
+      if (number != _count) return;
+      _failed = true;
+      if (_retriesIfFails) retry();
+    }
+  }
+
+  /// Lets what failed be asked again. With [evenPending], also what has no
+  /// answer yet, if it fails.
+  void retry({bool evenPending = false}) {
+    if (_failed) _asked = null;
+    if (evenPending) _retriesIfFails = true;
+  }
+}
+
 /// Runs a supervision: checks the time, moves its [Course] and tells the
 /// device. It works the same while the app is hidden, when nothing is drawn.
 class SupervisionRun {
@@ -78,7 +114,12 @@ class SupervisionRun {
   bool _locked = false;
 
   bool _canNotify = true;
-  bool _screenOn = false;
+
+  /// Whether the screen stays on.
+  final _screen = _Request(false);
+
+  /// Everything that the notice says, except the time.
+  final _notice = _Request();
 
   /// Whether the device was let go, at the end or on leaving.
   bool _released = false;
@@ -87,9 +128,6 @@ class SupervisionRun {
   (Stage, int, bool) _place = (Stage.ready, 0, false);
   Duration _touchableFrom = Duration.zero;
   int _minutesAdded = 0;
-
-  /// What the last notice was about, except the time.
-  Object? _noticed;
 
   /// The next line of each mood. They go around, so that none comes twice in a
   /// row, from a different one each time.
@@ -148,9 +186,15 @@ class SupervisionRun {
     return const [];
   });
 
-  /// Whether the app is out of sight.
+  /// Whether the app is out of sight. Android may refuse from there what it
+  /// allows in front, so what failed is tried again.
   void setOut(bool out) => _check((_) {
+    final returns = _out && !out;
     _out = out;
+    if (!out) {
+      _notice.retry(evenPending: returns);
+      _screen.retry(evenPending: returns);
+    }
     return const [];
   });
 
@@ -212,6 +256,7 @@ class SupervisionRun {
     if (place != _place) {
       _place = place;
       _touchableFrom = now + _guard;
+      _screen.retry();
     }
     _talk(events);
     _playLast(events, now);
@@ -219,7 +264,8 @@ class SupervisionRun {
       _release();
     } else if (!_starting) {
       _syncNotice(now);
-      _keepScreenOn(!_out && !_shownPaused);
+      final on = !_out && !_shownPaused;
+      unawaited(_screen.ask(on, () => _device.keepScreenOn(on)));
     }
     view.value = _viewAt(now);
   }
@@ -290,11 +336,13 @@ class SupervisionRun {
       // From here the time counts up.
       remaining <= Duration.zero,
     );
-    if (about == _noticed) return;
-    _noticed = about;
+    unawaited(_notice.ask(about, () => _device.show(_noticeOf(remaining))));
+  }
+
+  SupervisionNotice _noticeOf(Duration remaining) {
     final (stage, index, paused) = _place;
     final running = stage != Stage.ready && !paused;
-    final notice = SupervisionNotice(
+    return SupervisionNotice(
       title: stage == Stage.part
           ? parts[index].part.textIn(_texts)
           : stageText(stage, index, _texts),
@@ -311,7 +359,6 @@ class SupervisionRun {
       pauseLabel: paused ? _texts.goOn : _texts.pauseSupervision,
       addLabel: running ? _texts.addOneMinute : null,
     );
-    unawaited(_safely(() => _device.show(notice)));
   }
 
   /// Where it is, such as "Part 2 of 5".
@@ -326,12 +373,6 @@ class SupervisionRun {
   String nextText(Stage stage, int partIndex, AppTexts t) => t.nextPart(
     parts[stage == Stage.ready ? partIndex : partIndex + 1].part.textIn(t),
   );
-
-  void _keepScreenOn(bool on) {
-    if (on == _screenOn) return;
-    _screenOn = on;
-    unawaited(_safely(() => _device.keepScreenOn(on)));
-  }
 
   /// Lets the device go, once: by the time this page is gone, another
   /// supervision may be using it.
