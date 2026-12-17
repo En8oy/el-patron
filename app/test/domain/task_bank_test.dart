@@ -1,5 +1,6 @@
 import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/domain/task_bank.dart';
 import 'package:el_patron/domain/task_bank_texts.dart';
@@ -124,6 +125,12 @@ void main() {
         ),
       );
     }
+  });
+
+  test('a copy keeps the supervision', () {
+    const supervision = Supervision(parts: [Part(reps: 3, seconds: 30)]);
+    final task = all.first.copyWith(supervision: supervision);
+    expect(copyFromBank(task).supervision, supervision);
   });
 
   test('has the tasks people expect', () {
