@@ -63,8 +63,9 @@ Times are `"HH:MM"` with 24 hours and two digits each, from `"00:00"` to
 
 **Inside a block**, a task can leave out `days`, and then it takes those of the
 block. It can also leave out `from` and `to` together, and take its hours. It
-still needs one of `times`, `everyMinutes` or `timesPerDay`. A block cannot be
-inside another.
+still needs one of `times`, `everyMinutes` or `timesPerDay`. The days and hours
+that it does have can be outside those of the block: it is due when it says. A
+block cannot be inside another.
 
 ## `supervision`
 
@@ -94,7 +95,8 @@ Each part needs `name`, `reps` or both:
 2. The parts without `seconds` share what is left: in proportion to their `reps`
    if all of them have some, or equally if not. Seconds left over by rounding go
    to the first ones.
-3. If every part has its own `seconds`, `totalSeconds` is ignored: leave it out.
+3. If every part has its own `seconds`, `totalSeconds` is not used. Leave it out:
+   if it is there, it must still be in its range.
 
 Each part must get from 5 seconds to 4 hours, and everything together, with the
 rests, at most 12 hours.
