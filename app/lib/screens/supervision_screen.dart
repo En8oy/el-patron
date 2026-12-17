@@ -1,0 +1,418 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import '../components/boss_lines.dart';
+import '../components/confirm_dialog.dart';
+import '../components/growing_button.dart';
+import '../components/heading.dart';
+import '../components/note.dart';
+import '../components/screen_band.dart';
+import '../components/supervision_text.dart';
+import '../device/supervision_device.dart';
+import '../domain/course.dart';
+import '../domain/task.dart';
+import '../l10n/texts.dart';
+import 'supervision_run.dart';
+
+const _pageWidth = 640.0;
+
+void openSupervision(BuildContext context, Task task) => Navigator.push(
+  context,
+  MaterialPageRoute<void>(builder: (_) => SupervisionScreen(task: task)),
+);
+
+/// Leads the person through the parts and rests of a supervised [task].
+class SupervisionScreen extends StatefulWidget {
+  const SupervisionScreen({super.key, required this.task, this.elapsed});
+
+  final Task task;
+
+  /// A clock that only goes forward. By default, a [Stopwatch].
+  final Duration Function()? elapsed;
+
+  @override
+  State<SupervisionScreen> createState() => _SupervisionScreenState();
+}
+
+class _SupervisionScreenState extends State<SupervisionScreen>
+    with WidgetsBindingObserver {
+  SupervisionRun? _run;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final texts = context.texts;
+    final run = _run;
+    if (run != null) {
+      run.texts = texts;
+      return;
+    }
+    final watch = Stopwatch()..start();
+    _run = SupervisionRun(
+      widget.task.supervision!,
+      device: DeviceScope.of(context),
+      elapsed: widget.elapsed ?? () => watch.elapsed,
+      texts: texts,
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(
+    AppLifecycleState state,
+  ) => _run?.setOut(switch (defaultTargetPlatform) {
+    // A window is only in front with the focus.
+    TargetPlatform.linux ||
+    TargetPlatform.windows ||
+    TargetPlatform.macOS => state != AppLifecycleState.resumed,
+    // A phone also takes the focus away for a dialog of the system.
+    _ => state == AppLifecycleState.hidden || state == AppLifecycleState.paused,
+  });
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _run?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _leave() async {
+    final run = _run!;
+    if (run.view.value.result == null) {
+      run.ask();
+      // It ended at that very moment: the result is worth seeing.
+      if (run.view.value.result != null) return;
+      final texts = context.texts;
+      final leaves = await confirm(
+        context,
+        title: texts.leaveSupervision,
+        message: texts.leavingSupervision,
+        action: texts.leave,
+        cancel: texts.stay,
+      );
+      if (!mounted) return;
+      if (!leaves) return run.stay();
+      run.close();
+    }
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _run!.view,
+    builder: (context, view, _) => PopScope(
+      canPop: view.result != null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: Scaffold(
+        backgroundColor: ShadTheme.of(context).colorScheme.background,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final content = [
+              ScreenBand(
+                title: widget.task.name,
+                status: _run!.stageText(
+                  view.stage,
+                  view.partIndex,
+                  context.texts,
+                ),
+                maxWidth: _pageWidth,
+              ),
+              PageColumn(
+                maxWidth: _pageWidth,
+                padding: const EdgeInsets.all(24),
+                child: _stage(context, view),
+              ),
+            ];
+            final actions = PageColumn(
+              maxWidth: _pageWidth,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              child: _actions(context, view),
+            );
+            final line = PageColumn(
+              maxWidth: _pageWidth,
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: _line(context, view),
+            );
+            // With little height the buttons go right below the time, and what
+            // El Patrón says after them.
+            final pinned =
+                constraints.maxHeight >=
+                MediaQuery.textScalerOf(context).scale(480);
+            if (!pinned) {
+              return SingleChildScrollView(
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [...content, actions, line],
+                  ),
+                ),
+              );
+            }
+            return SafeArea(
+              top: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [...content, line],
+                      ),
+                    ),
+                  ),
+                  actions,
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    ),
+  );
+
+  Widget _stage(BuildContext context, SupervisionView view) {
+    final texts = context.texts;
+    final run = _run!;
+    final result = view.result;
+    if (result != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          _Announced(
+            about: texts.supervisionFinished,
+            text: texts.partsDoneOf(result.partsDone, run.parts.length),
+          ),
+          _Fact(texts.totalTime, clockText(result.spent)),
+          if (result.away > 0) _Fact(texts.outOfTheApp, clockText(result.away)),
+        ],
+      );
+    }
+    final inPart = view.stage == Stage.part;
+    final what = _Announced(
+      about: run.stageText(view.stage, view.partIndex, texts),
+      text: inPart
+          ? run.parts[view.partIndex].part.textIn(texts)
+          : run.nextText(view.stage, view.partIndex, texts),
+      isNow: inPart,
+    );
+    final clock = _Clock(view.seconds, still: view.paused);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: inPart ? [what, clock] : [clock, what],
+    );
+  }
+
+  Widget _actions(BuildContext context, SupervisionView view) {
+    final texts = context.texts;
+    final run = _run!;
+    Widget first(String label, VoidCallback onPressed) => GrowingButton(
+      label: label,
+      variant: ShadButtonVariant.primary,
+      large: true,
+      fills: true,
+      onPressed: onPressed,
+    );
+    if (view.result != null) {
+      return first(texts.close, () {
+        if (run.takesTouch) _leave();
+      });
+    }
+    final running = view.stage != Stage.ready && !view.paused;
+    final pause = GrowingButton(
+      label: texts.pauseSupervision,
+      fills: true,
+      onPressed: run.pauseOrResume,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        if (view.paused)
+          first(texts.goOn, run.pauseOrResume)
+        else if (running) ...[
+          first(
+            view.stage == Stage.part ? texts.partDone : texts.skipRest,
+            run.next,
+          ),
+          _SideBySide(
+            GrowingButton(
+              label: texts.addOneMinute,
+              fills: true,
+              onPressed: run.addMinute,
+            ),
+            pause,
+          ),
+        ] else
+          pause,
+        GrowingButton(
+          label: texts.leave,
+          variant: ShadButtonVariant.ghost,
+          fills: true,
+          onPressed: _leave,
+        ),
+      ],
+    );
+  }
+
+  Widget _line(BuildContext context, SupervisionView view) {
+    final theme = ShadTheme.of(context);
+    final (:mood, :number) = view.line;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.card,
+            borderRadius: theme.radius,
+          ),
+          child: Text(
+            bossLines(mood, context.texts)[number],
+            textAlign: TextAlign.center,
+            style: theme.textTheme.large.copyWith(
+              color: theme.colorScheme.cardForeground,
+            ),
+          ),
+        ),
+        if (!view.canNotify && view.result == null)
+          Note(context.texts.notificationMissing),
+      ],
+    );
+  }
+}
+
+/// What to do now or next. Screen readers announce it when it changes, with
+/// what it is [about]: two parts can ask for the same.
+class _Announced extends StatelessWidget {
+  const _Announced({
+    required this.about,
+    required this.text,
+    this.isNow = true,
+  });
+
+  final String about;
+  final String text;
+
+  /// What comes next is smaller.
+  final bool isNow;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    header: true,
+    label: [about, text].join('. '),
+    excludeSemantics: true,
+    child: DefaultTextStyle.merge(
+      textAlign: TextAlign.center,
+      child: isNow
+          ? Heading(text)
+          : Text(
+              text,
+              style: ShadTheme.of(context).textTheme.large.copyWith(
+                color: ShadTheme.of(context).colorScheme.foreground,
+              ),
+            ),
+    ),
+  );
+}
+
+/// The time that is left, as large as it fits. In extra time it has a plus.
+class _Clock extends StatelessWidget {
+  const _Clock(this.seconds, {required this.still});
+
+  final int seconds;
+
+  /// Whether it is paused.
+  final bool still;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        '${seconds < 0 ? '+' : ''}${clockText(seconds.abs())}',
+        // Already large: growing would push the buttons out of sight.
+        textScaler: TextScaler.noScaling,
+        style: theme.textTheme.h4.copyWith(
+          fontSize: 96,
+          height: 1.1,
+          color: still
+              ? theme.colorScheme.mutedForeground
+              : theme.colorScheme.foreground,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}
+
+/// A line of the result, such as the total time.
+class _Fact extends StatelessWidget {
+  const _Fact(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    return MergeSemantics(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        children: [
+          Text(label, style: theme.textTheme.p),
+          Text(
+            value,
+            style: theme.textTheme.h4.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Two buttons in a line, or below each other before a label breaks.
+class _SideBySide extends StatelessWidget {
+  const _SideBySide(this.start, this.end);
+
+  final Widget start;
+  final Widget end;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        constraints.maxWidth < MediaQuery.textScalerOf(context).scale(260)
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [start, end],
+          )
+        : Row(
+            spacing: 8,
+            children: [
+              Expanded(child: start),
+              Expanded(child: end),
+            ],
+          ),
+  );
+}

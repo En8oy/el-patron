@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../l10n/texts.dart';
+import 'growing_button.dart';
 import 'heading.dart';
 import 'tag.dart';
 
@@ -17,6 +18,7 @@ class PlanRow extends StatelessWidget {
     required this.name,
     required this.detail,
     required this.state,
+    this.onStart,
   });
 
   final String time;
@@ -27,8 +29,32 @@ class PlanRow extends StatelessWidget {
 
   final PlanState state;
 
+  /// Shows a button to start the task.
+  final VoidCallback? onStart;
+
   @override
   Widget build(BuildContext context) {
+    final about = _about(context);
+    if (onStart == null) return about;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        about,
+        // Out of what is merged, to be a button of its own.
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: GrowingButton(
+            label: context.texts.start,
+            spokenLabel: context.texts.startTask(name),
+            icon: LucideIcons.play,
+            onPressed: onStart!,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _about(BuildContext context) {
     final theme = ShadTheme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
     final ink = _inkOf(theme, state);

@@ -31,6 +31,7 @@ class TaskForm extends StatefulWidget {
     required this.onSave,
     this.onCancel,
     this.onDelete,
+    this.onStart,
     this.busy = false,
     this.blockProblem,
     this.header,
@@ -48,6 +49,10 @@ class TaskForm extends StatefulWidget {
 
   /// Shows a button to delete the task.
   final VoidCallback? onDelete;
+
+  /// Shows a button to start [initial] while it is supervised and has no
+  /// unsaved changes.
+  final VoidCallback? onStart;
 
   /// Whether the task is being saved or deleted. The form cannot be left
   /// until that ends.
@@ -218,6 +223,20 @@ class TaskFormState extends State<TaskForm> {
             children: [
               _Group(
                 children: [
+                  // In this group, so that the fields below keep their place,
+                  // and with it the focus, when it goes.
+                  if (widget.onStart != null &&
+                      widget.initial?.supervision != null &&
+                      !_hasChanges)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: GrowingButton(
+                        label: texts.start,
+                        spokenLabel: texts.startTask(widget.initial!.name),
+                        icon: LucideIcons.play,
+                        onPressed: widget.onStart!,
+                      ),
+                    ),
                   ExcludeSemantics(child: Text(texts.name, style: label)),
                   GrowingInput(
                     name: texts.name,

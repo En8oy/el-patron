@@ -1199,4 +1199,133 @@ class AppTextsEs extends AppTexts {
   @override
   String get libraryEmpty =>
       'Tu biblioteca está vacía. Toma una tarea del banco o crea una nueva.';
+
+  @override
+  String get start => 'Empezar';
+
+  @override
+  String startTask(String task) {
+    return 'Empezar $task';
+  }
+
+  @override
+  String get getReady => 'Prepárate';
+
+  @override
+  String partOf(int number, int total) {
+    return 'Parte $number de $total';
+  }
+
+  @override
+  String get rest => 'Descanso';
+
+  @override
+  String nextPart(String part) {
+    return 'Sigue: $part';
+  }
+
+  @override
+  String get partDone => 'Ya terminé';
+
+  @override
+  String get skipRest => 'Saltar descanso';
+
+  @override
+  String get addOneMinute => '+1 minuto';
+
+  @override
+  String get pauseSupervision => 'Pausa';
+
+  @override
+  String get goOn => 'Seguir';
+
+  @override
+  String get leaveSupervision => '¿Salir de la supervisión?';
+
+  @override
+  String get leavingSupervision =>
+      'No se guarda nada. La próxima vez empieza desde la primera parte.';
+
+  @override
+  String get stay => 'Quedarme';
+
+  @override
+  String get notificationMissing =>
+      'Sin permiso no hay notificación con el tiempo y los botones. La supervisión sigue igual, aunque salgas de la app.';
+
+  @override
+  String get supervisionFinished => 'Terminaste';
+
+  @override
+  String partsDoneOf(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$done de $total partes',
+      one: '$done de 1 parte',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outOfTheApp => 'Fuera de la app';
+
+  @override
+  String get bossStart1 => 'Deja el celular por ahí. Yo de aquí no me muevo.';
+
+  @override
+  String get bossStart2 => 'Ya traje mi silla y mi café. Nomás faltas tú.';
+
+  @override
+  String get bossStart3 =>
+      'Cancelé una carne asada por venir a verte. Que valga la pena.';
+
+  @override
+  String get bossPart1 => 'Ándale, que te estoy viendo. Y no parpadeo.';
+
+  @override
+  String get bossPart2 => 'Tú a lo tuyo. Yo estoy aquí como plantita.';
+
+  @override
+  String get bossPart3 =>
+      'Mi abuelita hace esto cargando las bolsas del mandado.';
+
+  @override
+  String get bossRest1 => 'Respira. Hoy el aire va por cuenta de la casa.';
+
+  @override
+  String get bossRest2 => 'Descansa, pero no te me acomodes.';
+
+  @override
+  String get bossRest3 =>
+      'Siéntate si quieres. Esa silla también es empleada mía.';
+
+  @override
+  String get bossHurry1 => '¿Ya? Ni una sopa instantánea sale tan rápido.';
+
+  @override
+  String get bossHurry2 => 'Qué rapidez. Qué casualidad. Qué sospechoso.';
+
+  @override
+  String get bossHurry3 =>
+      '¿Tan pronto? Si apenas le estaba soplando a mi café.';
+
+  @override
+  String get bossInsist1 => '¿Sigues ahí? Ya se me enfrió el café.';
+
+  @override
+  String get bossInsist2 => 'Sin prisa. Bueno, con tantita prisa.';
+
+  @override
+  String get bossInsist3 => 'Aquí sigo. Ya hasta le puse nombre a la silla.';
+
+  @override
+  String get bossEnd1 =>
+      '¿Y ahora qué hago con el regaño que ya traía ensayado?';
+
+  @override
+  String get bossEnd2 => 'Bien hecho. Si alguien pregunta, yo no dije nada.';
+
+  @override
+  String get bossEnd3 => 'No estoy llorando. Es que están picando cebolla.';
 }

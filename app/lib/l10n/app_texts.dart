@@ -1899,6 +1899,222 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Your library is empty. Take a task from the bank, or create a new one.'**
   String get libraryEmpty;
+
+  /// A button that starts a supervised task
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get start;
+
+  /// What screen readers say of start
+  ///
+  /// In en, this message translates to:
+  /// **'Start {task}'**
+  String startTask(String task);
+
+  /// Before the first part of a supervised task
+  ///
+  /// In en, this message translates to:
+  /// **'Get ready'**
+  String get getReady;
+
+  /// No description provided for @partOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {number} of {total}'**
+  String partOf(int number, int total);
+
+  /// The time between two parts of a supervised task
+  ///
+  /// In en, this message translates to:
+  /// **'Rest'**
+  String get rest;
+
+  /// The part that comes, such as "Squats, 10 reps"
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {part}'**
+  String nextPart(String part);
+
+  /// A button that ends a part before its time
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get partDone;
+
+  /// No description provided for @skipRest.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip rest'**
+  String get skipRest;
+
+  /// No description provided for @addOneMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'+1 minute'**
+  String get addOneMinute;
+
+  /// A button that stops the time
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get pauseSupervision;
+
+  /// A button that ends a pause
+  ///
+  /// In en, this message translates to:
+  /// **'Go on'**
+  String get goOn;
+
+  /// No description provided for @leaveSupervision.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the supervision?'**
+  String get leaveSupervision;
+
+  /// No description provided for @leavingSupervision.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is saved. Next time it starts from the first part.'**
+  String get leavingSupervision;
+
+  /// The answer to leaveSupervision that does not leave
+  ///
+  /// In en, this message translates to:
+  /// **'Stay'**
+  String get stay;
+
+  /// No description provided for @notificationMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Without permission there is no notification with the time and the buttons. The supervision goes on all the same, also when you leave the app.'**
+  String get notificationMissing;
+
+  /// The end of a supervised task
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get supervisionFinished;
+
+  /// How many parts of a supervised task were done
+  ///
+  /// In en, this message translates to:
+  /// **'{total, plural, =1{{done} of 1 part} other{{done} of {total} parts}}'**
+  String partsDoneOf(int done, int total);
+
+  /// Before the time the person was out of it. A fact, not a scolding
+  ///
+  /// In en, this message translates to:
+  /// **'Out of the app'**
+  String get outOfTheApp;
+
+  /// El Patrón, funny: a new supervised task is about to begin. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'Put the phone down. I am not going anywhere.'**
+  String get bossStart1;
+
+  /// No description provided for @bossStart2.
+  ///
+  /// In en, this message translates to:
+  /// **'I brought a chair and a coffee. This is my favorite show.'**
+  String get bossStart2;
+
+  /// No description provided for @bossStart3.
+  ///
+  /// In en, this message translates to:
+  /// **'I cleared my whole afternoon for this. No pressure.'**
+  String get bossStart3;
+
+  /// El Patrón, funny: a part begins. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'Go on. I am watching, and I do not blink.'**
+  String get bossPart1;
+
+  /// No description provided for @bossPart2.
+  ///
+  /// In en, this message translates to:
+  /// **'Do not look at me. Look at what you are doing.'**
+  String get bossPart2;
+
+  /// No description provided for @bossPart3.
+  ///
+  /// In en, this message translates to:
+  /// **'My grandmother does this before breakfast. In heels.'**
+  String get bossPart3;
+
+  /// El Patrón, funny: a rest begins. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'Breathe. Today the air is on the house.'**
+  String get bossRest1;
+
+  /// No description provided for @bossRest2.
+  ///
+  /// In en, this message translates to:
+  /// **'Rest. I am timing it, not enjoying it.'**
+  String get bossRest2;
+
+  /// No description provided for @bossRest3.
+  ///
+  /// In en, this message translates to:
+  /// **'Sit down if you like. The chair also works for me.'**
+  String get bossRest3;
+
+  /// El Patrón, funny: the person ended a part in less than a third of its time. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'Done already? My microwave takes longer than that.'**
+  String get bossHurry1;
+
+  /// No description provided for @bossHurry2.
+  ///
+  /// In en, this message translates to:
+  /// **'That was fast. Suspiciously fast.'**
+  String get bossHurry2;
+
+  /// No description provided for @bossHurry3.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished? I had not even sat down.'**
+  String get bossHurry3;
+
+  /// El Patrón, funny: the time of a part ended and the person has not said that it is done. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'Still at it? My coffee went cold, and it blames you.'**
+  String get bossInsist1;
+
+  /// No description provided for @bossInsist2.
+  ///
+  /// In en, this message translates to:
+  /// **'Take your time. Well, not that much of it.'**
+  String get bossInsist2;
+
+  /// No description provided for @bossInsist3.
+  ///
+  /// In en, this message translates to:
+  /// **'I am still here. I have named the chair.'**
+  String get bossInsist3;
+
+  /// El Patrón, funny: the last part ended. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'So what do I do now with my angry speech?'**
+  String get bossEnd1;
+
+  /// No description provided for @bossEnd2.
+  ///
+  /// In en, this message translates to:
+  /// **'Well done. If anyone asks, I never said that.'**
+  String get bossEnd2;
+
+  /// No description provided for @bossEnd3.
+  ///
+  /// In en, this message translates to:
+  /// **'I am not crying. It is the air conditioning.'**
+  String get bossEnd3;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

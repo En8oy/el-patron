@@ -46,7 +46,7 @@ Both are bundled, with their OFL licenses, in `app/assets/fonts`.
 | `h1` | Chango | 32 | Screen title in the band |
 | `h2` | Chango | 22 | Section and dialog titles |
 | `h3` | Chango | 21 | Block title, smaller section titles |
-| `h4` | Archivo 700 | 17 | Subheading, the time of a row |
+| `h4` | Archivo 700 | 17 | Subheading, the time of a row; at 96, the time of a supervision |
 | `large` | Archivo 600 | 17 | Row title |
 | `p` | Archivo 400 | 17 | Body, input text |
 | `lead` | Archivo 400 | 16 | Band subtitle |
@@ -54,8 +54,9 @@ Both are bundled, with their OFL licenses, in `app/assets/fonts`.
 | `small` | Archivo 600 | 15 | Labels, buttons |
 | `muted` | Archivo 400 | 14 | Row details, muted color |
 
-The text theme has no tabular figures. The two places where times line up ask
-for them: the time column of a row and the alert times of the schedule summary.
+The text theme has no tabular figures. The places where times line up or run ask
+for them: the time column of a row, the alert times of the schedule summary, and
+the times of a supervision.
 
 ## Spacing and shape
 
@@ -94,7 +95,8 @@ Routines, Library and Settings.
   plays and until when, the date, and a button to switch routine. Rows below show
   time, name and detail, and mark the next alert and those that passed. A block
   is a block card around its rows. When tasks will not alert, a notice above
-  them says so.
+  them says so. A supervised task has an outline Start button below its row, also
+  when its time has passed. A block has none.
 - **Settings**: band with the title. The language is a choice between the one of the
   system, English and Español, each language in its own words. The appearance is a
   choice between the one of the system, light and dark. A choice is saved at once,
@@ -125,7 +127,21 @@ Routines, Library and Settings.
   it up or down, duplicate it and remove it. Its own time and rest open with an
   outline button, or are open already when it has them. A part without a
   time yet shows none, and then the total below the parts only counts them. A
-  problem goes inside the part it is about.
+  problem goes inside the part it is about. A saved supervised task has an outline
+  Start button above the fields, which hides while there are unsaved changes.
+- **Supervision**: a page of its own that Start opens. The band has the task, and
+  below it "Get ready", the part such as "Part 2 of 5", "Rest" or "Finished".
+  Under it, centered, what to do as a heading and the time left, very large. In a
+  rest and before the first part, the time comes first and then what is next. In
+  extra time it counts up after a plus, and paused it takes the muted color. What
+  El Patrón says is on the block card color, with a note below when there will be
+  no notification. The buttons stay at the bottom: Done or Skip rest, primary and
+  `lg`; "+1 minute" and Pause side by side, or below each other before a label
+  breaks; and Leave, a ghost button. Paused, only Go on, primary, and Leave are
+  left. With little height or large text all of it scrolls, with the buttons right
+  below the time and El Patrón after them. The end has the parts done, the total
+  time, the time out of the app if there was any, and Close. Content is capped at
+  640.
 - **Routine**: band with the routine name, and buttons to go back, play or pause
   it and rename it. Each block is a block card with its title, its days and
   hours and its tasks; the other tasks are rows between them, by time. One
@@ -180,6 +196,9 @@ The bottom bar becomes a 240 wide side bar on the left. The content is capped at
 - The message of a failure closes by itself: after 5 seconds when it is short, and
   after a second for each word when it is longer. That time starts again when the
   person touches or scrolls it. Its close button is always visible and 44 by 44.
+- The time of a supervision does not grow with the text, because it is already
+  large, and shrinks to fit the width. Screen readers announce each part and rest,
+  and not the seconds.
 - No animation is needed to understand a screen. With reduced motion, the form
   jumps to the first problem instead of scrolling.
 

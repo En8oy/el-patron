@@ -10,6 +10,7 @@ import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/screens/routine_screen.dart';
+import 'package:el_patron/screens/supervision_screen.dart';
 import 'package:el_patron/screens/today_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -228,6 +229,45 @@ void main() {
       },
     );
   }
+
+  const squats = Supervision(parts: [Part(name: 'Squats', seconds: 45)]);
+  testToday(
+    'a supervised task starts from its row, also when it has passed',
+    saved: [
+      week.copyWith(
+        entries: [
+          RoutineEntry(
+            id: 'e-gym',
+            task: gym.copyWith(clearGoal: true, supervision: squats),
+          ),
+          RoutineEntry(
+            id: 'e-work',
+            task: work.copyWith(supervision: squats),
+          ),
+          RoutineEntry(id: 'e-english', task: english),
+        ],
+      ),
+    ],
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      expect(inRow('Gym', 'Passed'), findsOneWidget);
+      // Neither the block nor the simple task has one.
+      expect(find.text('Start'), findsOneWidget);
+      expect(inRow('Gym', 'Start'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('Start')),
+        isSemantics(label: 'Start Gym', hasTapAction: true),
+      );
+      expect(
+        tester.getSemantics(find.text('Gym')),
+        isSemantics(label: '06:30\nGym\n1 part, 45 s\nPassed'),
+      );
+      await tapOn(tester, find.text('Start'));
+      expect(find.byType(SupervisionScreen), findsOneWidget);
+      expect(find.text('Next: Squats'), findsOneWidget);
+      semantics.dispose();
+    },
+  );
 
   for (final playing in ['week', null]) {
     testToday(
@@ -472,7 +512,10 @@ void main() {
               task: pushUps.copyWith(name: '$longName 2'),
               blockEntryId: 'e-work',
             ),
-            RoutineEntry(id: 'e-gym', task: gym),
+            RoutineEntry(
+              id: 'e-gym',
+              task: gym.copyWith(clearGoal: true, supervision: squats),
+            ),
             RoutineEntry(id: 'e-lost', task: task('lost', 'Lost', null)),
           ],
         ),

@@ -12,6 +12,7 @@ import '../data/refusals.dart';
 import '../data/task_repository.dart';
 import '../domain/task.dart';
 import '../l10n/texts.dart';
+import 'supervision_screen.dart';
 
 /// A page that creates or edits a task. It closes with the saved task, or with
 /// null when nothing was saved.
@@ -122,6 +123,10 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
         _close();
       });
 
+  void _start() {
+    if (!isBusy) openSupervision(context, widget.task!);
+  }
+
   @override
   Widget build(BuildContext context) => TaskForm(
     key: _form,
@@ -140,5 +145,6 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
     onSave: _save,
     onCancel: widget.onClose,
     onDelete: widget.inLibrary ? () => _delete(widget.task!) : null,
+    onStart: widget.inLibrary ? _start : null,
   );
 }

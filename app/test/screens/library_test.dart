@@ -13,6 +13,7 @@ import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/domain/task_bank.dart';
 import 'package:el_patron/screens/library_screen.dart';
+import 'package:el_patron/screens/supervision_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute;
@@ -299,6 +300,55 @@ void main() {
       expect(find.text('1 part, 45 s, not in a routine yet'), findsOneWidget);
     },
   );
+
+  for (final size in [phone, desktop]) {
+    testLibrary(
+      'a saved supervised task starts from its form at ${size.width} px',
+      size: size,
+      library: [
+        english,
+        gym.copyWith(
+          clearGoal: true,
+          supervision: const Supervision(
+            parts: [Part(name: 'Squats', seconds: 45)],
+          ),
+        ),
+      ],
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await tapText(tester, 'English');
+        expect(find.text('Start'), findsNothing);
+        // Supervised, but not saved yet.
+        await tapText(tester, 'Supervised by El Patrón');
+        expect(find.text('Start'), findsNothing);
+        await tapText(tester, 'Simple');
+        await tapText(tester, 'Cancel');
+
+        await tapOn(tester, find.widgetWithText(TaskRow, 'Gym'));
+        expect(
+          tester.getSemantics(find.text('Start')),
+          isSemantics(label: 'Start Gym', hasTapAction: true),
+        );
+        await type(tester, 'Name', 'Gym!');
+        expect(find.text('Start'), findsNothing);
+        expect(hasFocus(tester, 'Name'), isTrue);
+        await type(tester, 'Name', 'Gym');
+
+        await tapText(tester, 'Start');
+        expect(find.byType(SupervisionScreen), findsOneWidget);
+        expect(find.text('Next: Squats'), findsOneWidget);
+        semantics.dispose();
+      },
+    );
+  }
+
+  testLibrary('a supervised task from the bank cannot start before it is '
+      'saved', (tester) async {
+    await tapText(tester, 'Open the task bank');
+    await tapText(tester, 'Read');
+    await tapText(tester, 'Supervised by El Patrón');
+    expect(find.text('Start'), findsNothing);
+  });
 
   testLibrary('the same bank task can be added twice', (tester) async {
     for (final open in ['Open the task bank', 'Task bank']) {

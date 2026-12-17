@@ -876,5 +876,111 @@
   "showEveryTask": "Show every task",
   "yourLibrary": "Your library",
   "libraryNotRead": "Your library could not be opened.",
-  "libraryEmpty": "Your library is empty. Take a task from the bank, or create a new one."
+  "libraryEmpty": "Your library is empty. Take a task from the bank, or create a new one.",
+  "start": "Start",
+  "@start": {
+    "description": "A button that starts a supervised task"
+  },
+  "startTask": "Start {task}",
+  "@startTask": {
+    "description": "What screen readers say of start",
+    "placeholders": {
+      "task": {"type": "String"}
+    }
+  },
+  "getReady": "Get ready",
+  "@getReady": {
+    "description": "Before the first part of a supervised task"
+  },
+  "partOf": "Part {number} of {total}",
+  "@partOf": {
+    "placeholders": {
+      "number": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "rest": "Rest",
+  "@rest": {
+    "description": "The time between two parts of a supervised task"
+  },
+  "nextPart": "Next: {part}",
+  "@nextPart": {
+    "description": "The part that comes, such as \"Squats, 10 reps\"",
+    "placeholders": {
+      "part": {"type": "String"}
+    }
+  },
+  "partDone": "Done",
+  "@partDone": {
+    "description": "A button that ends a part before its time"
+  },
+  "skipRest": "Skip rest",
+  "addOneMinute": "+1 minute",
+  "pauseSupervision": "Pause",
+  "@pauseSupervision": {
+    "description": "A button that stops the time"
+  },
+  "goOn": "Go on",
+  "@goOn": {
+    "description": "A button that ends a pause"
+  },
+  "leaveSupervision": "Leave the supervision?",
+  "leavingSupervision": "Nothing is saved. Next time it starts from the first part.",
+  "stay": "Stay",
+  "@stay": {
+    "description": "The answer to leaveSupervision that does not leave"
+  },
+  "notificationMissing": "Without permission there is no notification with the time and the buttons. The supervision goes on all the same, also when you leave the app.",
+  "supervisionFinished": "Finished",
+  "@supervisionFinished": {
+    "description": "The end of a supervised task"
+  },
+  "partsDoneOf": "{total, plural, =1{{done} of 1 part} other{{done} of {total} parts}}",
+  "@partsDoneOf": {
+    "description": "How many parts of a supervised task were done",
+    "placeholders": {
+      "done": {"type": "int"},
+      "total": {"type": "int"}
+    }
+  },
+  "outOfTheApp": "Out of the app",
+  "@outOfTheApp": {
+    "description": "Before the time the person was out of it. A fact, not a scolding"
+  },
+  "bossStart1": "Put the phone down. I am not going anywhere.",
+  "@bossStart1": {
+    "description": "El Patrón, funny: a new supervised task is about to begin. Written for each language, not translated"
+  },
+  "bossStart2": "I brought a chair and a coffee. This is my favorite show.",
+  "bossStart3": "I cleared my whole afternoon for this. No pressure.",
+  "bossPart1": "Go on. I am watching, and I do not blink.",
+  "@bossPart1": {
+    "description": "El Patrón, funny: a part begins. Written for each language, not translated"
+  },
+  "bossPart2": "Do not look at me. Look at what you are doing.",
+  "bossPart3": "My grandmother does this before breakfast. In heels.",
+  "bossRest1": "Breathe. Today the air is on the house.",
+  "@bossRest1": {
+    "description": "El Patrón, funny: a rest begins. Written for each language, not translated"
+  },
+  "bossRest2": "Rest. I am timing it, not enjoying it.",
+  "bossRest3": "Sit down if you like. The chair also works for me.",
+  "bossHurry1": "Done already? My microwave takes longer than that.",
+  "@bossHurry1": {
+    "description": "El Patrón, funny: the person ended a part in less than a third of its time. Written for each language, not translated"
+  },
+  "bossHurry2": "That was fast. Suspiciously fast.",
+  "bossHurry3": "Finished? I had not even sat down.",
+  "bossInsist1": "Still at it? My coffee went cold, and it blames you.",
+  "@bossInsist1": {
+    "description": "El Patrón, funny: the time of a part ended and the person has not said that it is done. Written for each language, not translated"
+  },
+  "bossInsist2": "Take your time. Well, not that much of it.",
+  "bossInsist3": "I am still here. I have named the chair.",
+  "bossEnd1": "So what do I do now with my angry speech?",
+  "@bossEnd1": {
+    "description": "El Patrón, funny: the last part ended. Written for each language, not translated"
+  },
+  "bossEnd2": "Well done. If anyone asks, I never said that.",
+  "bossEnd3": "I am not crying. It is the air conditioning."
 }

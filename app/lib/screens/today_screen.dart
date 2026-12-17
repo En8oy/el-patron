@@ -22,6 +22,7 @@ import '../domain/routine.dart';
 import '../domain/schedule.dart';
 import '../l10n/texts.dart';
 import 'routine_screen.dart';
+import 'supervision_screen.dart';
 
 /// The plan of today: what the routine that plays asks for, and what is next.
 class TodayScreen extends StatelessWidget {
@@ -119,7 +120,7 @@ class TodayScreen extends StatelessWidget {
     final plan = [
       if (day.isEmpty)
         Text(texts.noAlertsOnDay(routine.name, '${now.weekday}'), style: text),
-      for (final task in day) _task(routine, task, next, now, texts),
+      for (final task in day) _task(context, routine, task, next, now),
     ];
     final silent = routine.entries.where((e) => !routine.canAlert(e)).length;
     final problem = silent == 0
@@ -190,12 +191,13 @@ class TodayScreen extends StatelessWidget {
   }
 
   Widget _task(
+    BuildContext context,
     Routine routine,
     DayTask task,
     List<DayTask> next,
     DateTime now,
-    AppTexts texts,
   ) {
+    final texts = context.texts;
     final entry = task.entry;
     final schedule = routine.scheduleOf(entry)!;
     final state = switch (task) {
@@ -211,7 +213,7 @@ class TodayScreen extends StatelessWidget {
         state: state,
         children: [
           for (final inside in task.inside)
-            _task(routine, inside, next, now, texts),
+            _task(context, routine, inside, next, now),
         ],
       );
     }
@@ -224,6 +226,9 @@ class TodayScreen extends StatelessWidget {
         if (task.alerts.length > 1) schedule.frequency.textIn(texts),
       ].join(', ').capitalized,
       state: state,
+      onStart: entry.task.supervision == null
+          ? null
+          : () => openSupervision(context, entry.task),
     );
   }
 }
