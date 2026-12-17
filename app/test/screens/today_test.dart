@@ -3,14 +3,12 @@ import 'package:el_patron/components/plan_row.dart';
 import 'package:el_patron/components/problem_notice.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/routine_repository.dart';
-import 'package:el_patron/data/settings_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/activation.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/screens/routine_screen.dart';
-import 'package:el_patron/screens/settings_screen.dart';
 import 'package:el_patron/screens/today_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -132,7 +130,6 @@ void main() {
         home: TodayScreen(
           tasks: tasks,
           routines: repository?.call() ?? routines,
-          settings: SettingsRepository(db),
           now: () {
             clockReads++;
             return now;
@@ -390,14 +387,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Choose a routine'), findsNothing);
-      expect(find.text('Settings'), findsOneWidget);
     },
   );
-
-  testToday('opens the settings while a routine plays', (tester) async {
-    await tapOn(tester, find.text('Settings'));
-    expect(find.text('Language'), findsOneWidget);
-  });
 
   testWidgets('says that it is loading', (tester) async {
     setView(tester);
@@ -406,14 +397,12 @@ void main() {
         home: TodayScreen(
           tasks: tasks,
           routines: routines,
-          settings: SettingsRepository(db),
           now: () => now,
           onChooseRoutine: () {},
         ),
       ),
     );
     expect(find.text('Opening your day'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Choose a routine'), findsNothing);
     await tester.pumpAndSettle();
     expect(find.text('Choose a routine'), findsOneWidget);
@@ -464,18 +453,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('$longName 2').hitTestable(), findsOneWidget);
 
-        final actions = [find.text(t.switchRoutine), find.text(t.settings)];
-        await tester.ensureVisible(actions.first);
-        await tester.pumpAndSettle();
-        for (final action in actions) {
-          expect(action.hitTestable(), findsOneWidget);
-        }
-        await expectFits(tester, names: [longName]);
-        await tapOn(tester, actions.first);
+        await tapOn(tester, find.text(t.switchRoutine));
         expect(choices, 1);
-        await tapOn(tester, actions.last);
-        expect(find.byType(SettingsScreen), findsOneWidget);
-        await tapOn(tester, find.text(t.back));
+        await expectFits(tester, names: [longName]);
 
         await tapOn(tester, find.text(t.openRoutine(longName)).first);
         expect(find.byType(RoutineScreen), findsOneWidget);

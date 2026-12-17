@@ -207,7 +207,7 @@ Each device keeps a complete SQLite database through Drift, a Dart library with 
 | `routines` | Plans |
 | `routine_entries` | A task in a routine, its parent block, and its own schedule or none if inherited |
 | `activations` | Which routine was active and when |
-| `device_settings` | Choices for this device only, such as the language; never synced |
+| `device_settings` | Choices for this device only, such as the language and the appearance; never synced |
 | `occurrences` | What was due, its state, and a copy of the name and goal at that time |
 | `sessions` | Recorded time, quantity and note |
 

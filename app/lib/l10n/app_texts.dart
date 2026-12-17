@@ -154,7 +154,7 @@ abstract class AppTexts {
   /// **'Language'**
   String get language;
 
-  /// The app uses the language of the system
+  /// The app uses the language of the system, or is light or dark like it
   ///
   /// In en, this message translates to:
   /// **'Same as the system'**
@@ -165,6 +165,30 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'The language was not saved'**
   String get languageNotSaved;
+
+  /// Whether the app is light or dark
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get appearance;
+
+  /// An appearance
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get light;
+
+  /// An appearance
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get dark;
+
+  /// No description provided for @appearanceNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The appearance was not saved'**
+  String get appearanceNotSaved;
 
   /// The end of a list. The items before the last one are separated by commas already
   ///

@@ -48,6 +48,18 @@ class AppTextsEn extends AppTexts {
   String get languageNotSaved => 'The language was not saved';
 
   @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get light => 'Light';
+
+  @override
+  String get dark => 'Dark';
+
+  @override
+  String get appearanceNotSaved => 'The appearance was not saved';
+
+  @override
   String listWithAnd(String items, String last) {
     return '$items and $last';
   }

@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:drift/drift.dart' show LazyDatabase, TableUpdate;
 import 'package:drift/native.dart';
 import 'package:el_patron/app.dart';
+import 'package:el_patron/components/choice_picker.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/settings_repository.dart';
+import 'package:el_patron/domain/appearance.dart';
 import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/theme.dart';
 import 'package:flutter/widgets.dart';
@@ -77,11 +79,24 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  bool isChosen(WidgetTester tester, String choice) => tester
+  /// The option called [name] among those of [T], the language or the
+  /// appearance: both offer the one of the system.
+  Finder choice<T>(String name) => find.descendant(
+    of: find.byType(ChoicePicker<T?>),
+    matching: find.text(name),
+  );
+
+  bool isChosen<T>(WidgetTester tester, String name) => tester
       .widget<ShadToggle>(
-        find.ancestor(of: find.text(choice), matching: find.byType(ShadToggle)),
+        find.ancestor(of: choice<T>(name), matching: find.byType(ShadToggle)),
       )
       .value;
+
+  /// The color behind the sections, which tells light from dark.
+  Color background(WidgetTester tester) =>
+      ShadTheme.of(tester.element(item('today'))).colorScheme.background;
+  Color backgroundIn(Brightness brightness) =>
+      patronTheme(brightness).colorScheme.background;
 
   for (final (system, today) in [
     ([spanish], 'Hoy'),
@@ -102,16 +117,16 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    await tapOn(tester, find.text('Settings'));
+    await tapOn(tester, item('settings'));
     expect(find.text('Language'), findsOneWidget);
-    expect(isChosen(tester, 'Same as the system'), isTrue);
+    expect(isChosen<AppLanguage>(tester, 'Same as the system'), isTrue);
 
     await tapOn(tester, find.text('Español'));
-    expect(find.text('Ajustes'), findsOneWidget);
+    expect(find.text('Ajustes'), findsNWidgets(2));
     expect(find.text('Idioma'), findsOneWidget);
     expect(find.text('English'), findsOneWidget);
-    expect(isChosen(tester, 'Español'), isTrue);
-    expect(isChosen(tester, 'Igual que el sistema'), isFalse);
+    expect(isChosen<AppLanguage>(tester, 'Español'), isTrue);
+    expect(isChosen<AppLanguage>(tester, 'Igual que el sistema'), isFalse);
 
     await close(tester);
     await open(tester);
@@ -123,22 +138,57 @@ void main() {
   ) async {
     await tester.runAsync(() => settings.setLanguage(AppLanguage.spanish));
     await open(tester);
-    await tapOn(tester, find.text('Ajustes'));
-    expect(isChosen(tester, 'Español'), isTrue);
-    await tapOn(tester, find.text('Igual que el sistema'));
-    expect(isChosen(tester, 'Same as the system'), isTrue);
+    await tapOn(tester, item('settings'));
+    expect(isChosen<AppLanguage>(tester, 'Español'), isTrue);
+    await tapOn(tester, choice<AppLanguage>('Igual que el sistema'));
+    expect(isChosen<AppLanguage>(tester, 'Same as the system'), isTrue);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Today'), findsNWidgets(2));
   });
 
-  testSettings('the Back button returns to Today', (tester) async {
+  testSettings('the appearance follows the system until one is chosen', (
+    tester,
+  ) async {
+    final system = tester.platformDispatcher;
+    system.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(system.clearPlatformBrightnessTestValue);
     await open(tester);
-    await tapOn(tester, find.text('Settings'));
-    await tapOn(tester, find.text('Back'));
-    expect(find.text('Language'), findsNothing);
-    expect(find.text('Today'), findsNWidgets(2));
+    expect(background(tester), backgroundIn(Brightness.dark));
+
+    await tapOn(tester, item('settings'));
+    expect(isChosen<Appearance>(tester, 'Same as the system'), isTrue);
+    await tapOn(tester, find.text('Light'));
+    expect(isChosen<Appearance>(tester, 'Light'), isTrue);
+    expect(background(tester), backgroundIn(Brightness.light));
+
+    await close(tester);
+    await open(tester);
+    expect(background(tester), backgroundIn(Brightness.light));
+
+    await tapOn(tester, item('settings'));
+    await tapOn(tester, find.text('Dark'));
+    system.platformBrightnessTestValue = Brightness.light;
+    await tester.pumpAndSettle();
+    expect(background(tester), backgroundIn(Brightness.dark));
+    await tapOn(tester, choice<Appearance>('Same as the system'));
+    expect(background(tester), backgroundIn(Brightness.light));
+  });
+
+  testSettings('says so when the appearance is not saved', (tester) async {
+    await open(tester);
+    await tapOn(tester, item('settings'));
+    await tester.runAsync(
+      () => db.customStatement(
+        'CREATE TRIGGER full BEFORE INSERT ON device_settings '
+        "BEGIN SELECT RAISE(FAIL, 'disk full'); END",
+      ),
+    );
+    await tapOn(tester, find.text('Dark'));
+    expect(find.text('The appearance was not saved'), findsOneWidget);
+    expect(isChosen<Appearance>(tester, 'Same as the system'), isTrue);
+    await tester.pumpAndSettle(const Duration(seconds: 10));
   });
 
   // On phones the form is a page over the sections.
@@ -203,11 +253,11 @@ void main() {
       findsOneWidget,
     );
 
-    await tapOn(tester, find.text('Ajustes'));
-    expect(isChosen(tester, 'Igual que el sistema'), isTrue);
+    await tapOn(tester, item('settings'));
+    expect(isChosen<AppLanguage>(tester, 'Igual que el sistema'), isTrue);
     await tapOn(tester, find.text('English'));
     expect(find.text('El idioma no se guardó'), findsOneWidget);
-    expect(isChosen(tester, 'Igual que el sistema'), isTrue);
+    expect(isChosen<AppLanguage>(tester, 'Igual que el sistema'), isTrue);
     // The message goes away by itself.
     await tester.pumpAndSettle(const Duration(seconds: 10));
     await close(tester);
@@ -216,15 +266,15 @@ void main() {
   testSettings('a later error keeps the language already read', (tester) async {
     await tester.runAsync(() => settings.setLanguage(AppLanguage.spanish));
     await open(tester);
-    await tapOn(tester, find.text('Ajustes'));
+    await tapOn(tester, item('settings'));
     await breakLanguage(tester);
-    expect(find.text('Ajustes'), findsOneWidget);
-    expect(isChosen(tester, 'Español'), isTrue);
+    expect(find.text('Ajustes'), findsNWidgets(2));
+    expect(isChosen<AppLanguage>(tester, 'Español'), isTrue);
   });
 
   testSettings('says so when the language is not saved', (tester) async {
     await open(tester);
-    await tapOn(tester, find.text('Settings'));
+    await tapOn(tester, item('settings'));
     await tester.runAsync(
       () => db.customStatement(
         'CREATE TRIGGER full BEFORE INSERT ON device_settings '
@@ -233,7 +283,7 @@ void main() {
     );
     await tapOn(tester, find.text('Español'));
     expect(find.text('The language was not saved'), findsOneWidget);
-    expect(isChosen(tester, 'Same as the system'), isTrue);
+    expect(isChosen<AppLanguage>(tester, 'Same as the system'), isTrue);
     await tester.pumpAndSettle(const Duration(seconds: 10));
   });
 
@@ -252,8 +302,10 @@ void main() {
         final semantics = tester.ensureSemantics();
         await open(tester);
         await expectFits(tester);
-        await tapOn(tester, find.byIcon(LucideIcons.settings));
+        await tapOn(tester, item('settings'));
         expect(find.text('Español'), findsOneWidget);
+        await expectFits(tester);
+        await tapOn(tester, choice<Appearance>(textsIn('$system').dark));
         await expectFits(tester);
         semantics.dispose();
       },

@@ -79,8 +79,8 @@ for them: the time column of a row and the alert times of the schedule summary.
 
 ## Layout
 
-The app has three sections: Today, Routines and Library. The pages opened from
-them, such as a routine, a task or Settings, cover the bar.
+The app has four sections: Today, Routines, Library and Settings. The pages opened
+from them, such as a routine or a task, cover the bar.
 
 Every screen exists in English and Spanish, which is often longer. Text wraps and
 buttons grow; no text is shortened to fit.
@@ -88,18 +88,17 @@ buttons grow; no text is shortened to fit.
 ### Phone
 
 One column, 24 side padding, the band at the top, and a bottom bar with Today,
-Routines and Library.
+Routines, Library and Settings.
 
 - **Today**: the band has the next task and its time as title, the routine that
-  plays and until when, the date, and buttons to switch routine and open
-  Settings. With nothing playing, the one for Settings stays. Rows below show
+  plays and until when, the date, and a button to switch routine. Rows below show
   time, name and detail, and mark the next alert and those that passed. A block
   is a block card around its rows. When tasks will not alert, a notice above
   them says so.
-- **Settings**: opened from the band of Today. Band with the title and a button to
-  go back. The language is a choice between the one of the system, English and
-  Español, each language in its own words. A choice is saved at once, on this
-  device only, and the whole app changes with it.
+- **Settings**: band with the title. The language is a choice between the one of the
+  system, English and Español, each language in its own words. The appearance is a
+  choice between the one of the system, light and dark. A choice is saved at once,
+  on this device only, and the whole app changes with it.
 - **Routines**: band with the title and a button for a new routine. Each row
   opens its routine, with Play or Pause, Duplicate and Delete below it. The one
   that plays sits on a card and says until when.
@@ -164,7 +163,7 @@ The bottom bar becomes a 240 wide side bar on the left. The content is capped at
   have no limit of their own. Where the app's longest word, such as
   "Biblioteca", would not fit, a title, a heading or the bottom bar stops at the
   size that fits: on a 320 wide phone, about 120% in the band, 165% in headings
-  and 135% in the bar. Only a long word in the name of a task or routine can
+  and 104% in the bar. Only a long word in the name of a task or routine can
   break. At 320 wide that includes names from the app's own bank, such as
   "Estiramiento". Cancel and Save go below each other before a label breaks.
   Check every screen in both languages at 200% text and a 320 wide phone.

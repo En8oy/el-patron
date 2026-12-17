@@ -3,10 +3,11 @@ import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/choice_picker.dart';
-import '../components/language_builder.dart';
 import '../components/screen_band.dart';
+import '../components/setting_builder.dart';
 import '../components/single_write.dart';
 import '../data/settings_repository.dart';
+import '../domain/appearance.dart';
 import '../domain/language.dart';
 import '../l10n/texts.dart';
 
@@ -21,37 +22,59 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> with SingleWrite {
-  Future<void> _choose(AppLanguage? language) => write(
+  Future<void> _chooseLanguage(AppLanguage? language) => write(
     context.texts.languageNotSaved,
     () => widget.settings.setLanguage(language),
+  );
+
+  Future<void> _chooseAppearance(Appearance? appearance) => write(
+    context.texts.appearanceNotSaved,
+    () => widget.settings.setAppearance(appearance),
   );
 
   @override
   Widget build(BuildContext context) {
     final texts = context.texts;
-    return PopScope(
-      // A write that fails has to be able to say so.
-      canPop: !isBusy,
-      child: Scaffold(
-        backgroundColor: ShadTheme.of(context).colorScheme.background,
-        body: BandPage(
-          title: texts.settings,
-          // Unlike pop, it obeys the PopScope.
-          onBack: () => Navigator.maybePop(context),
-          child: LanguageBuilder(
-            settings: widget.settings,
-            loading: const SizedBox.shrink(),
-            builder: (context, language) => ChoicePicker<AppLanguage?>(
-              label: texts.language,
-              choices: [
-                Choice(null, texts.sameAsSystem),
-                for (final language in AppLanguage.values)
-                  Choice(language, language.ownName),
-              ],
-              value: language,
-              onChanged: _choose,
+    return Scaffold(
+      backgroundColor: ShadTheme.of(context).colorScheme.background,
+      body: BandPage(
+        title: texts.settings,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 24,
+          children: [
+            SettingBuilder(
+              watch: widget.settings.watchLanguage,
+              loading: const SizedBox.shrink(),
+              builder: (context, language) => ChoicePicker<AppLanguage?>(
+                label: texts.language,
+                choices: [
+                  Choice(null, texts.sameAsSystem),
+                  for (final language in AppLanguage.values)
+                    Choice(language, language.ownName),
+                ],
+                value: language,
+                onChanged: _chooseLanguage,
+              ),
             ),
-          ),
+            SettingBuilder(
+              watch: widget.settings.watchAppearance,
+              loading: const SizedBox.shrink(),
+              builder: (context, appearance) => ChoicePicker<Appearance?>(
+                label: texts.appearance,
+                choices: [
+                  Choice(null, texts.sameAsSystem),
+                  for (final appearance in Appearance.values)
+                    Choice(appearance, switch (appearance) {
+                      Appearance.light => texts.light,
+                      Appearance.dark => texts.dark,
+                    }),
+                ],
+                value: appearance,
+                onChanged: _chooseAppearance,
+              ),
+            ),
+          ],
         ),
       ),
     );

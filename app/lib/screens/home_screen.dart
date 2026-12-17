@@ -11,12 +11,14 @@ import '../l10n/texts.dart';
 import '../theme.dart';
 import 'library_screen.dart';
 import 'routines_screen.dart';
+import 'settings_screen.dart';
 import 'today_screen.dart';
 
 enum _Section {
   today(LucideIcons.sun),
   routines(LucideIcons.calendarDays),
-  library(LucideIcons.libraryBig);
+  library(LucideIcons.libraryBig),
+  settings(LucideIcons.settings);
 
   const _Section(this.icon);
 
@@ -26,6 +28,7 @@ enum _Section {
     today => texts.today,
     routines => texts.routines,
     library => texts.library,
+    settings => texts.settings,
   };
 }
 
@@ -57,7 +60,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _goTo(_Section section) async {
     if (section == _current) return;
     final mayLeave = switch (_current) {
-      _Section.today => true,
+      // A choice saves itself, also from another section.
+      _Section.today || _Section.settings => true,
       _Section.routines => !_routines.currentState!.isBusy,
       _Section.library => await _library.currentState!.closeForm(),
     };
@@ -102,7 +106,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       TodayScreen(
                         tasks: widget.tasks,
                         routines: widget.routines,
-                        settings: widget.settings,
                         now: widget.now,
                         onChooseRoutine: () => _goTo(_Section.routines),
                       ),
@@ -117,6 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         tasks: widget.tasks,
                         routines: widget.routines,
                       ),
+                      SettingsScreen(settings: widget.settings),
                     ],
                   ),
                 ),
@@ -150,9 +154,9 @@ class _BottomBar extends StatelessWidget {
         top: false,
         child: LayoutBuilder(
           builder: (context, constraints) => MediaQuery.withClampedTextScaling(
-            // Three names side by side, with 4 free on each side.
+            // The names side by side, with 2 free on each side.
             maxScaleFactor: growthIn(
-              constraints.maxWidth / _Section.values.length - 8,
+              constraints.maxWidth / _Section.values.length - 4,
               longest: _longestName,
               limit: 1.4,
             ),
@@ -279,7 +283,7 @@ class _BarItem extends StatelessWidget {
           child: ShadButton.ghost(
             // Zero lets the item grow with its text.
             height: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
             onPressed: onPressed,
             child: Expanded(
               child: beside

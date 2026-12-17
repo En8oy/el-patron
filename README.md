@@ -37,7 +37,7 @@ Run the tests with `flutter test`.
 ## Languages
 
 The app speaks English and Spanish. It follows the language of the system, or the
-one chosen in Settings. A system in any other language gets English.
+one chosen in the Settings section. A system in any other language gets English.
 
 No text is written in the code of the screens: each one is a message in
 `app/lib/l10n`, with one file per language. To add a text:

@@ -16,6 +16,7 @@ import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/screens/library_screen.dart';
 import 'package:el_patron/screens/routine_screen.dart';
 import 'package:el_patron/screens/routines_screen.dart';
+import 'package:el_patron/screens/settings_screen.dart';
 import 'package:el_patron/screens/today_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:el_patron/theme.dart';
@@ -110,7 +111,7 @@ void main() {
   /// Which section is shown, and marked as the current one.
   void expectSection(WidgetTester tester, Type screen, String name) {
     expect(find.byType(screen), findsOneWidget);
-    for (final other in ['Today', 'Routines', 'Library']) {
+    for (final other in ['Today', 'Routines', 'Library', 'Settings']) {
       expect(
         tester.getSemantics(item(other)),
         isSemantics(
@@ -167,6 +168,8 @@ void main() {
       expect(find.text('Back'), findsNothing);
       await goTo(tester, 'Library');
       expectSection(tester, LibraryScreen, 'Library');
+      await goTo(tester, 'Settings');
+      expectSection(tester, SettingsScreen, 'Settings');
       await goTo(tester, 'Today');
       expectSection(tester, TodayScreen, 'Today');
       semantics.dispose();
@@ -290,7 +293,9 @@ void main() {
     testWholeApp('goes to Today first, and then closes the app', (
       tester,
     ) async {
-      await goTo(tester, 'Library');
+      await goTo(tester, 'Settings');
+      expect(await closes(tester), isFalse);
+      expect(find.byType(TodayScreen), findsOneWidget);
       await goTo(tester, 'Routines');
       await tapText(tester, 'Work week');
       expect(await closes(tester), isFalse);
@@ -369,7 +374,7 @@ void main() {
       textScale: textScale,
       (tester) async {
         final semantics = tester.ensureSemantics();
-        for (final name in ['Routines', 'Library', 'Today']) {
+        for (final name in ['Routines', 'Library', 'Settings', 'Today']) {
           await goTo(tester, name);
           await expectFits(tester, names: [longName]);
           expectWholeWords(tester, buttonTexts, names: [longName]);
@@ -415,7 +420,11 @@ void main() {
         );
         if (size.width > 320) {
           expect(growth(title), 1.4);
-          expect(growth(inBar), size.width < 900 ? 1.4 : 1.8);
+          // Four names share the bottom bar.
+          expect(
+            growth(inBar),
+            size.width < 900 ? greaterThan(1.15) : equals(1.8),
+          );
         }
         await expectFits(tester);
         expectWholeWords(tester, buttonTexts);

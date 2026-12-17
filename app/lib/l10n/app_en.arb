@@ -19,9 +19,22 @@
   "language": "Language",
   "sameAsSystem": "Same as the system",
   "@sameAsSystem": {
-    "description": "The app uses the language of the system"
+    "description": "The app uses the language of the system, or is light or dark like it"
   },
   "languageNotSaved": "The language was not saved",
+  "appearance": "Appearance",
+  "@appearance": {
+    "description": "Whether the app is light or dark"
+  },
+  "light": "Light",
+  "@light": {
+    "description": "An appearance"
+  },
+  "dark": "Dark",
+  "@dark": {
+    "description": "An appearance"
+  },
+  "appearanceNotSaved": "The appearance was not saved",
   "listWithAnd": "{items} and {last}",
   "@listWithAnd": {
     "description": "The end of a list. The items before the last one are separated by commas already",
