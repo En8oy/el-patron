@@ -44,6 +44,8 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
+  audioplayers: ^6.8.1
+  wakelock_plus: ^1.8.2
 
 dev_dependencies:
   flutter_test:
@@ -91,3 +93,5 @@ flutter:
   assets:
     - assets/fonts/OFL-chango.txt
     - assets/fonts/OFL-archivo.txt
+    # Made by tool/make_sounds.dart.
+    - assets/sounds/
