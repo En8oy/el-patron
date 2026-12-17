@@ -89,19 +89,35 @@ class _SupervisionScreenState extends State<SupervisionScreen>
       run.ask();
       // It ended at that very moment: the result is worth seeing.
       if (run.view.value.result != null) return;
-      final texts = context.texts;
-      final leaves = await confirm(
-        context,
-        title: texts.leaveSupervision,
-        message: texts.leavingSupervision,
-        action: texts.leave,
-        cancel: texts.stay,
-      );
+      final leaves = await _confirmLeaving(run);
       if (!mounted) return;
       if (!leaves) return run.stay();
       run.close();
     }
     Navigator.pop(context);
+  }
+
+  /// Going on from the notification answers the question too, and closes it.
+  Future<bool> _confirmLeaving(SupervisionRun run) async {
+    final texts = context.texts;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final page = ModalRoute.of(context);
+    void closeIfGoesOn() {
+      if (!run.view.value.paused) {
+        navigator.popUntil((route) => route == page || route.isFirst);
+      }
+    }
+
+    run.view.addListener(closeIfGoesOn);
+    final leaves = await confirm(
+      context,
+      title: texts.leaveSupervision,
+      message: texts.leavingSupervision,
+      action: texts.leave,
+      cancel: texts.stay,
+    );
+    run.view.removeListener(closeIfGoesOn);
+    return leaves;
   }
 
   @override

@@ -49,7 +49,7 @@ class SystemDevice implements SupervisionDevice {
     } catch (_) {
       // A failure is not kept: the next cue tries again.
       _players.remove(cue);
-      unawaited(player.dispose());
+      unawaited(player.dispose().catchError((_) {}));
       rethrow;
     }
   });

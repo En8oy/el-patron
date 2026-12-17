@@ -29,9 +29,10 @@ class SupervisionNotice {
   /// Whether [remaining] stands still.
   final bool paused;
 
-  final String nextLabel;
+  /// Null when the button would do nothing, like [addLabel]: there is none.
+  final String? nextLabel;
   final String pauseLabel;
-  final String addLabel;
+  final String? addLabel;
 
   @override
   bool operator ==(Object other) =>

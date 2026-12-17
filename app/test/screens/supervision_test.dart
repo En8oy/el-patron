@@ -79,7 +79,9 @@ class BrokenDevice implements SupervisionDevice {
   @override
   Stream<DeviceAction> get actions => throw StateError('actions');
   @override
-  Stream<bool> get locked => Stream.error(StateError('locked'));
+  Stream<bool> get locked => (StreamController<bool>(
+    onCancel: () => Future.error(StateError('cancel')),
+  )..addError(StateError('locked'))).stream;
 }
 
 /// 4 seconds for each repetition: 100 in all, and 60 of rest.
@@ -358,6 +360,32 @@ void main() {
     expect(find.text('0:08'), findsOneWidget);
   });
 
+  testWidgets('a double touch on Pause does not undo it', (tester) async {
+    await open(tester);
+    await wait(tester, second * 8);
+    await tap(tester, 'Pause');
+    await tap(tester, 'Go on');
+    expect(find.text('Go on'), findsOneWidget);
+    await wait(tester, const Duration(milliseconds: 400));
+    device.touches.add(DeviceAction.pauseOrResume);
+    await tester.pump();
+    expect(find.text('Go on'), findsOneWidget);
+    await wait(tester, tick);
+    await tap(tester, 'Go on');
+    expect(find.text('Pause'), findsOneWidget);
+
+    // The same from the notification, also right after the part started.
+    device.touches
+      ..add(DeviceAction.pauseOrResume)
+      ..add(DeviceAction.pauseOrResume);
+    await tester.pump();
+    expect(find.text('Go on'), findsOneWidget);
+    await wait(tester, second);
+    device.touches.add(DeviceAction.pauseOrResume);
+    await tester.pump();
+    expect(find.text('Pause'), findsOneWidget);
+  });
+
   testWidgets('the 5 seconds can be paused', (tester) async {
     await open(tester);
     await wait(tester, second * 2);
@@ -411,13 +439,16 @@ void main() {
         text: 'Next: 3 reps',
         remaining: Duration(seconds: 5),
         paused: false,
-        nextLabel: 'Done',
+        // They would do nothing yet.
+        nextLabel: null,
         pauseLabel: 'Pause',
-        addLabel: '+1 minute',
+        addLabel: null,
       ),
     );
     await wait(tester, second * 8);
     expect(device.notices, hasLength(2));
+    expect(device.notices.last.nextLabel, 'Done');
+    expect(device.notices.last.addLabel, '+1 minute');
     expect(device.notices.last.title, '3 reps');
     expect(device.notices.last.text, 'Part 1 of 5');
     expect(device.notices.last.remaining, const Duration(seconds: 12));
@@ -431,6 +462,8 @@ void main() {
     expect(device.notices, hasLength(5));
     expect(device.notices.last.paused, isTrue);
     expect(device.notices.last.pauseLabel, 'Go on');
+    expect(device.notices.last.nextLabel, isNull);
+    expect(device.notices.last.addLabel, isNull);
     await wait(tester, second * 5);
     expect(device.notices, hasLength(5));
     await tap(tester, 'Go on');
@@ -442,6 +475,23 @@ void main() {
     expect(device.notices.last.title, 'Rest');
     expect(device.notices.last.text, 'Next: 4 reps');
     expect(device.notices.last.nextLabel, 'Skip rest');
+  });
+
+  testWidgets('waiting, one notice says that the time counts up from 0:00', (
+    tester,
+  ) async {
+    await open(tester, task: waiting(ladder));
+    await wait(tester, second * 16);
+    expect(device.notices, hasLength(2));
+    await wait(tester, second * 20);
+    expect(device.notices, hasLength(3));
+    expect(device.notices.last.title, '3 reps');
+    expect(device.notices.last.remaining, Duration.zero);
+    expect(device.notices.last.paused, isFalse);
+
+    await tap(tester, '+1 minute');
+    expect(device.notices, hasLength(4));
+    expect(device.notices.last.remaining, const Duration(minutes: 1));
   });
 
   testWidgets('back after 10 minutes it is in the right part, with at most '
@@ -579,6 +629,45 @@ void main() {
         'stop',
         'screen off',
       ]);
+    });
+
+    testWidgets('going on from the notification closes the question', (
+      tester,
+    ) async {
+      await open(tester);
+      await wait(tester, second * 8);
+      await tap(tester, 'Leave');
+      // It was for "Pause", which the notification said until now.
+      device.touches.add(DeviceAction.pauseOrResume);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadDialog), findsOneWidget);
+
+      await wait(tester, second);
+      device.touches.add(DeviceAction.pauseOrResume);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadDialog), findsNothing);
+      expect(find.text('Pause'), findsOneWidget);
+      expect(device.calls, isNot(contains('stop')));
+      await wait(tester, second * 170);
+      expect(find.text('5 of 5 parts'), findsOneWidget);
+    });
+
+    testWidgets('a page taken away with the question open lets all go', (
+      tester,
+    ) async {
+      await open(tester);
+      await wait(tester, second * 8);
+      await tap(tester, 'Leave');
+      await tester.pumpAndSettle();
+      expect(find.byType(ShadDialog), findsOneWidget);
+      device.calls.clear();
+      await tester.pumpWidget(const SizedBox());
+      expect(device.calls, ['stop', 'screen off']);
+      expect(device.touches.hasListener, isFalse);
+      expect(device.locks.hasListener, isFalse);
+      await wait(tester, second * 5);
+      expect(device.calls, ['stop', 'screen off']);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('at the end Back closes without asking', (tester) async {

@@ -83,7 +83,8 @@ class SupervisionRun {
   /// Whether the device was let go, at the end or on leaving.
   bool _released = false;
 
-  (Stage, int) _place = (Stage.ready, 0);
+  /// Where it is and whether it is paused: what the first button depends on.
+  (Stage, int, bool) _place = (Stage.ready, 0, false);
   Duration _touchableFrom = Duration.zero;
   int _minutesAdded = 0;
 
@@ -119,12 +120,12 @@ class SupervisionRun {
         : _course.skipRest(now);
   });
 
-  void pauseOrResume() => _check((now) {
+  /// Does not go on just after pausing: that is a double touch on "Pause".
+  void pauseOrResume() => _check((_) {
     final resumes = _shownPaused;
+    if (resumes && !takesTouch) return const [];
     _pausedByPerson = !resumes;
     _asking = false;
-    // "Done" appears where "Go on" was.
-    if (resumes) _touchableFrom = now + _guard;
     return const [];
   });
 
@@ -207,7 +208,7 @@ class SupervisionRun {
     }
     _course.setAway(_out && !_locked, now);
 
-    final place = (_course.stage, _course.partIndex);
+    final place = (_course.stage, _course.partIndex, _shownPaused);
     if (place != _place) {
       _place = place;
       _touchableFrom = now + _guard;
@@ -281,10 +282,18 @@ class SupervisionRun {
   }
 
   void _syncNotice(Duration now) {
-    final about = (_place, _shownPaused, _minutesAdded, _texts.localeName);
+    final remaining = _course.remaining(now);
+    final about = (
+      _place,
+      _minutesAdded,
+      _texts.localeName,
+      // From here the time counts up.
+      remaining <= Duration.zero,
+    );
     if (about == _noticed) return;
     _noticed = about;
-    final (stage, index) = _place;
+    final (stage, index, paused) = _place;
+    final running = stage != Stage.ready && !paused;
     final notice = SupervisionNotice(
       title: stage == Stage.part
           ? parts[index].part.textIn(_texts)
@@ -292,11 +301,15 @@ class SupervisionRun {
       text: stage == Stage.part
           ? stageText(stage, index, _texts)
           : nextText(stage, index, _texts),
-      remaining: _course.remaining(now),
-      paused: _shownPaused,
-      nextLabel: stage == Stage.rest ? _texts.skipRest : _texts.partDone,
-      pauseLabel: _shownPaused ? _texts.goOn : _texts.pauseSupervision,
-      addLabel: _texts.addOneMinute,
+      remaining: remaining,
+      paused: paused,
+      nextLabel: switch (stage) {
+        _ when !running => null,
+        Stage.rest => _texts.skipRest,
+        _ => _texts.partDone,
+      },
+      pauseLabel: paused ? _texts.goOn : _texts.pauseSupervision,
+      addLabel: running ? _texts.addOneMinute : null,
     );
     unawaited(_safely(() => _device.show(notice)));
   }
@@ -327,7 +340,7 @@ class SupervisionRun {
     _released = true;
     _timer?.cancel();
     for (final subscription in _subscriptions) {
-      unawaited(subscription.cancel());
+      unawaited(_safely(subscription.cancel));
     }
     unawaited(_safely(_device.stop));
     unawaited(_safely(() => _device.keepScreenOn(false)));
