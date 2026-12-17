@@ -157,6 +157,13 @@ void main() {
       ]);
     });
 
+    test('repetitions are enough without a name', () {
+      expect(
+        of(const Supervision(parts: [Part(reps: 3)], totalSeconds: 60)),
+        isEmpty,
+      );
+    });
+
     test('no total and no time', () {
       final s = Supervision(parts: [named('A', seconds: 60), named('B')]);
       expect(of(s), [(problem: SupervisionProblem.missingTime, part: 1)]);

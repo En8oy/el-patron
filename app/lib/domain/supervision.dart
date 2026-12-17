@@ -3,8 +3,8 @@ import 'package:collection/collection.dart';
 /// What happens when the time of a part runs out.
 enum WhenTimeEnds { advance, wait }
 
-/// One step of a supervised task. Everything is optional: the name is
-/// required to be useful, the rest depends on how the time is shared.
+/// One step of a supervised task. Everything is optional, but it needs a name
+/// or repetitions, and a time of its own when there is no total to share.
 class Part {
   const Part({this.name, this.reps, this.seconds, this.restSeconds});
 
@@ -163,7 +163,7 @@ List<FoundProblem> problemsOf(Supervision supervision) {
   final shared = _secondsShared(s);
   for (var i = 0; i < s.parts.length; i++) {
     final part = s.parts[i];
-    if (part.name == null || part.name!.trim().isEmpty) {
+    if (part.reps == null && (part.name ?? '').trim().isEmpty) {
       add(SupervisionProblem.namelessPart, i);
     }
     final reps = part.reps;
