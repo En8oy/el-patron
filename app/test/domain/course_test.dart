@@ -345,6 +345,38 @@ void main() {
     expect(c.part.part.name, 'p0');
     expect(c.next!.part.name, 'p1');
   });
+
+  group('reading past a stage end without advance', () {
+    Course early() {
+      final c = course(2);
+      c.advance(s(1));
+      c.setAway(true, s(1));
+      c.advance(s(6));
+      return c;
+    }
+
+    test('remaining and timeAway match what advance gives', () {
+      final c = early();
+      expect(c.remaining(s(70)), s(10));
+      expect(c.stage, Stage.rest);
+      final d = early()..advance(s(70));
+      expect(d.timeAway(s(70)), s(60));
+      expect(early().timeAway(s(70)), s(60));
+    });
+
+    test('timeSpent and timeAway stop at the finish', () {
+      expect(early().timeSpent(s(300)), s(135));
+      expect(early().timeAway(s(300)), s(120));
+    });
+
+    test('events passed by a read are given once by the next advance', () {
+      final c = early();
+      c.remaining(s(70));
+      final events = c.advance(s(70));
+      expect(events.last, ev(CourseEventKind.restStarted, 65));
+      expect(c.advance(s(71)), isEmpty);
+    });
+  });
 }
 
 final results = <Duration, Object?>{};

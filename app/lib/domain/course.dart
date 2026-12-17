@@ -65,20 +65,27 @@ class Course {
   TimedPart? get next => _index + 1 < _parts.length ? _parts[_index + 1] : null;
   int get partsDone => _partsDone;
 
-  /// Negative while waiting in extra time.
+  /// Negative while waiting in extra time. Reading advances to [now] too; the
+  /// events it passes come with the next call that returns them.
   Duration remaining(Duration now) {
+    _sync(now);
     if (_stage == Stage.finished) return Duration.zero;
     return _end - (_paused ? _pausedAt : now);
   }
 
   /// Parts and rests, without pauses. The 5 seconds of [Stage.ready] do not
-  /// count.
-  Duration timeSpent(Duration now) =>
-      _spent + (_counts(spent: true) ? _open(now) : Duration.zero);
+  /// count. Advances to [now] like [remaining].
+  Duration timeSpent(Duration now) {
+    _sync(now);
+    return _spent + (_counts(spent: true) ? _open(now) : Duration.zero);
+  }
 
-  /// Only parts, and only while not paused.
-  Duration timeAway(Duration now) =>
-      _awayTotal + (_counts(spent: false) ? _open(now) : Duration.zero);
+  /// Only parts, and only while not paused. Advances to [now] like
+  /// [remaining].
+  Duration timeAway(Duration now) {
+    _sync(now);
+    return _awayTotal + (_counts(spent: false) ? _open(now) : Duration.zero);
+  }
 
   /// Everything that happened until [now], in order.
   List<CourseEvent> advance(Duration now) {
