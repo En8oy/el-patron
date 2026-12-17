@@ -19,6 +19,11 @@ const _readySeconds = 5;
 const _insistEvery = Duration(seconds: 30);
 const _minute = Duration(minutes: 1);
 
+/// The app is hidden a moment before the phone says that it is locked, and
+/// shown a moment after it is unlocked. Less than this beside a lock is not an
+/// absence.
+const _besideLock = Duration(seconds: 2);
+
 /// The course of a supervision: which part or rest it is in and when each
 /// stage ends. It has no timers: whoever draws it calls [advance] often, and
 /// the result does not depend on how often. Times are from a clock that only
@@ -39,7 +44,6 @@ class Course {
   Stage _stage = Stage.ready;
   int _index = 0;
   bool _paused = false;
-  bool _away = false;
   late Duration _end;
   late Duration _pausedAt;
 
@@ -51,6 +55,18 @@ class Course {
 
   int _partsDone = 0;
   Duration _spent = Duration.zero;
+
+  /// Out of the app, and not because of the lock.
+  bool _away = false;
+  bool _locked = false;
+
+  /// The absence that is going on: since when, in any stage, whether a lock or
+  /// an unlock is at one of its ends, and its time in the parts.
+  Duration _awaySince = Duration.zero;
+  bool _awayByLock = false;
+  Duration _awayNow = Duration.zero;
+
+  /// The time in the parts of the absences before that one.
   Duration _awayTotal = Duration.zero;
 
   /// Events passed while a method that returns none was advancing.
@@ -80,11 +96,13 @@ class Course {
     return _spent + (_counts(spent: true) ? _open(now) : Duration.zero);
   }
 
-  /// Only parts, and only while not paused. Advances to [now] like
+  /// Only parts, and only while not paused or locked. Advances to [now] like
   /// [remaining].
   Duration timeAway(Duration now) {
     _sync(now);
-    return _awayTotal + (_counts(spent: false) ? _open(now) : Duration.zero);
+    if (!_away || _isOnlyLock(now)) return _awayTotal;
+    final open = _counts(spent: false) ? _open(now) : Duration.zero;
+    return _awayTotal + _awayNow + open;
   }
 
   /// Everything that happened until [now], in order.
@@ -145,12 +163,35 @@ class Course {
     _since = now;
   }
 
-  /// Whether the person is out of the app; remembered in every stage.
-  void setAway(bool away, Duration now) {
+  /// Whether the app is out of sight, and whether the device is [locked], which
+  /// is never an absence; remembered in every stage.
+  void setAway(bool out, Duration now, {bool locked = false}) {
     _sync(now);
     _settle(now);
-    _away = away;
+    final lockChanges = locked != _locked;
+    _locked = locked;
+    final away = out && !locked;
+    if (away == _away || _stage == Stage.finished) return;
+    if (away) {
+      _away = true;
+      _awaySince = now;
+      _awayByLock = lockChanges;
+    } else {
+      _awayByLock |= lockChanges;
+      _endAbsence(now);
+    }
   }
+
+  void _endAbsence(Duration at) {
+    if (_away && !_isOnlyLock(at)) _awayTotal += _awayNow;
+    _away = false;
+    _awayNow = Duration.zero;
+  }
+
+  /// Whether the absence that is going on is so far only what a lock or an
+  /// unlock takes.
+  bool _isOnlyLock(Duration now) =>
+      _awayByLock && now - _awaySince < _besideLock;
 
   void _sync(Duration now) => _run(now);
 
@@ -189,7 +230,7 @@ class Course {
       if (time > Duration.zero) {
         _inStage += time;
         if (_counts(spent: true)) _spent += time;
-        if (_counts(spent: false) && _away) _awayTotal += time;
+        if (_counts(spent: false)) _awayNow += time;
       }
     }
     _since = at;
@@ -237,6 +278,7 @@ class Course {
   }
 
   void _finish(Duration at) {
+    _endAbsence(at);
     _stage = Stage.finished;
     _pending.add((kind: CourseEventKind.finished, at: at));
   }

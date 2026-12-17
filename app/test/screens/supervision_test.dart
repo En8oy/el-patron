@@ -708,6 +708,33 @@ void main() {
     );
 
     testWidgets(
+      'a phone that is only locked was never away',
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+      (tester) async {
+        await open(tester);
+        await wait(tester, second * 6);
+        for (final hiddenFirst in [true, false]) {
+          void hide() => become(tester, AppLifecycleState.paused);
+          void lock() => device.locks.add(true);
+          hiddenFirst ? hide() : lock();
+          await wait(tester, tick * 3);
+          hiddenFirst ? lock() : hide();
+          await wait(tester, second);
+
+          void unlock() => device.locks.add(false);
+          void show() => become(tester, AppLifecycleState.resumed);
+          hiddenFirst ? unlock() : show();
+          await wait(tester, tick * 3);
+          hiddenFirst ? show() : unlock();
+          await wait(tester, second);
+        }
+        await finish(tester);
+        expect(find.text('5 of 5 parts'), findsOneWidget);
+        expect(find.text('Out of the app'), findsNothing);
+      },
+    );
+
+    testWidgets(
       'on a computer it is the time without the focus',
       variant: const TargetPlatformVariant({
         TargetPlatform.linux,

@@ -206,7 +206,7 @@ class SupervisionRun {
     if (pauses != _course.isPaused) {
       pauses ? _course.pause(now) : _course.resume(now);
     }
-    _course.setAway(_out && !_locked, now);
+    _course.setAway(_out, now, locked: _locked);
 
     final place = (_course.stage, _course.partIndex, _shownPaused);
     if (place != _place) {

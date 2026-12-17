@@ -11,6 +11,12 @@ class MainActivity : FlutterActivity() {
         supervision = SupervisionChannel(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
+    /** Before `super`, which tells Dart that the app is hidden. */
+    override fun onStop() {
+        supervision?.tellIfLocked()
+        super.onStop()
+    }
+
     /** Called when the activity is destroyed, while Dart can still be answered. */
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         supervision?.release()

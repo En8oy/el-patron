@@ -322,6 +322,126 @@ void main() {
     expect(c.timeAway(s(60)), s(10));
   });
 
+  group('a lock', () {
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+
+    /// Away in a part of 60 seconds that starts at 5, with the changes of
+    /// [steps], each with its milliseconds.
+    Duration away(List<(int, {bool out, bool locked})> steps, {int at = 60}) {
+      final c = course(1)..advance(s(5));
+      for (final (time, :out, :locked) in steps) {
+        c.setAway(out, ms(time), locked: locked);
+      }
+      return c.timeAway(s(at));
+    }
+
+    test('is not away, whatever comes first', () {
+      // Locking: hidden first, or locked first.
+      expect(
+        away([
+          (10000, out: true, locked: false),
+          (11999, out: true, locked: true),
+        ]),
+        Duration.zero,
+      );
+      expect(
+        away([
+          (10000, out: false, locked: true),
+          (10500, out: true, locked: true),
+        ]),
+        Duration.zero,
+      );
+      // Unlocking: unlocked first, or visible first.
+      const locked = (10000, out: true, locked: true);
+      expect(
+        away([
+          locked,
+          (20000, out: true, locked: false),
+          (21999, out: false, locked: false),
+        ]),
+        Duration.zero,
+      );
+      expect(
+        away([
+          locked,
+          (20000, out: false, locked: true),
+          (20500, out: false, locked: false),
+        ]),
+        Duration.zero,
+      );
+    });
+
+    test('several times in a row adds nothing', () {
+      expect(
+        away([
+          for (var i = 10000; i < 50000; i += 8000) ...[
+            (i, out: true, locked: false),
+            (i + 1500, out: true, locked: true),
+            (i + 3000, out: true, locked: false),
+            (i + 4500, out: true, locked: true),
+            (i + 6000, out: true, locked: false),
+            (i + 7500, out: false, locked: false),
+          ],
+        ]),
+        Duration.zero,
+      );
+    });
+
+    test('ends an absence, which counts whole from 2 seconds', () {
+      expect(
+        away([
+          (10000, out: true, locked: false),
+          (12000, out: true, locked: true),
+          (30000, out: true, locked: false),
+          (33000, out: false, locked: false),
+        ]),
+        s(5),
+      );
+      // After unlocking it went to another app, and is still there.
+      const unlocked = [
+        (10000, out: true, locked: true),
+        (20000, out: true, locked: false),
+      ];
+      expect(away(unlocked, at: 21), Duration.zero);
+      expect(away(unlocked, at: 22), s(2));
+      expect(away(unlocked), s(40));
+    });
+
+    test('is what makes a short absence not count', () {
+      expect(
+        away([
+          (10000, out: true, locked: false),
+          (11000, out: false, locked: false),
+        ]),
+        s(1),
+      );
+    });
+
+    test('an absence is measured whole, also over a rest', () {
+      // The first part ends at 65 and its rest at 80.
+      final c = course(2)..advance(s(5));
+      c
+        ..setAway(true, s(64))
+        ..setAway(true, s(67), locked: true);
+      expect(c.timeAway(s(70)), s(1));
+      c
+        ..setAway(true, s(79), locked: false)
+        ..setAway(false, ms(80500));
+      expect(c.timeAway(s(90)), s(1));
+    });
+
+    test('after the end it changes nothing', () {
+      final c = course(1)..advance(s(5));
+      c
+        ..setAway(true, s(60), locked: true)
+        ..setAway(true, ms(64500));
+      expect(c.timeAway(s(65)), Duration.zero);
+      expect(c.timeAway(s(300)), Duration.zero);
+      c.setAway(true, s(301), locked: true);
+      expect(c.timeAway(s(302)), Duration.zero);
+    });
+  });
+
   test('a rest of 0 goes straight to the next part', () {
     final c = course(3, rest: 0);
     final events = c.advance(s(70));

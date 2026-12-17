@@ -58,6 +58,14 @@ class SupervisionChannel(private val activity: Activity, messenger: BinaryMessen
         }
     }
 
+    /**
+     * The app may be hidden before SCREEN_OFF arrives, and Dart would take it
+     * for an absence.
+     */
+    fun tellIfLocked() {
+        if (lockReceiver != null && isLocked()) tellLocked(true)
+    }
+
     /** Also when nothing was asked, because it was denied for good before. */
     fun onPermissionsAnswered(requestCode: Int) {
         if (requestCode == PERMISSION_REQUEST) answerStart()
@@ -98,7 +106,7 @@ class SupervisionChannel(private val activity: Activity, messenger: BinaryMessen
     private fun answerStart() {
         if (starting.isEmpty()) return
         // It may have been locked while the question was there.
-        tellLocked(!power.isInteractive || keyguard.isKeyguardLocked)
+        tellLocked(isLocked())
         val answered = starting.toList()
         starting.clear()
         answered.forEach { it.success(null) }
@@ -141,6 +149,8 @@ class SupervisionChannel(private val activity: Activity, messenger: BinaryMessen
         }
         lockReceiver = receiver
     }
+
+    private fun isLocked() = !power.isInteractive || keyguard.isKeyguardLocked
 
     private fun tellLocked(locked: Boolean) = channel.invokeMethod("locked", locked)
 
