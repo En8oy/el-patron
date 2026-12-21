@@ -2121,6 +2121,18 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'I am not crying. It is the air conditioning.'**
   String get bossEnd3;
+
+  /// The page that the browser shows after continuing with Google on a PC
+  ///
+  /// In en, this message translates to:
+  /// **'Done. You can go back to El Patrón.'**
+  String get browserSignedIn;
+
+  /// The same page, when Google was cancelled or failed
+  ///
+  /// In en, this message translates to:
+  /// **'You are not signed in. Go back to El Patrón to try again.'**
+  String get browserNotSignedIn;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

@@ -1323,4 +1323,11 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get bossEnd3 => 'I am not crying. It is the air conditioning.';
+
+  @override
+  String get browserSignedIn => 'Done. You can go back to El Patrón.';
+
+  @override
+  String get browserNotSignedIn =>
+      'You are not signed in. Go back to El Patrón to try again.';
 }

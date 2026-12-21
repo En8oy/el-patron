@@ -1331,4 +1331,11 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get bossEnd3 => 'No estoy llorando. Es que están picando cebolla.';
+
+  @override
+  String get browserSignedIn => 'Listo. Ya puedes volver a El Patrón.';
+
+  @override
+  String get browserNotSignedIn =>
+      'No iniciaste sesión. Vuelve a El Patrón para intentarlo otra vez.';
 }

@@ -347,5 +347,7 @@
   "bossInsist3": "Aquí sigo. Ya hasta le puse nombre a la silla.",
   "bossEnd1": "¿Y ahora qué hago con el regaño que ya traía ensayado?",
   "bossEnd2": "Bien hecho. Si alguien pregunta, yo no dije nada.",
-  "bossEnd3": "No estoy llorando. Es que están picando cebolla."
+  "bossEnd3": "No estoy llorando. Es que están picando cebolla.",
+  "browserSignedIn": "Listo. Ya puedes volver a El Patrón.",
+  "browserNotSignedIn": "No iniciaste sesión. Vuelve a El Patrón para intentarlo otra vez."
 }

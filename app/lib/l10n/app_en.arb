@@ -986,5 +986,13 @@
     "description": "El Patrón, funny: the last part ended. Written for each language, not translated"
   },
   "bossEnd2": "Well done. If anyone asks, I never said that.",
-  "bossEnd3": "I am not crying. It is the air conditioning."
+  "bossEnd3": "I am not crying. It is the air conditioning.",
+  "browserSignedIn": "Done. You can go back to El Patrón.",
+  "@browserSignedIn": {
+    "description": "The page that the browser shows after continuing with Google on a PC"
+  },
+  "browserNotSignedIn": "You are not signed in. Go back to El Patrón to try again.",
+  "@browserNotSignedIn": {
+    "description": "The same page, when Google was cancelled or failed"
+  }
 }

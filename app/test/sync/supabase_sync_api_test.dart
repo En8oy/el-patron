@@ -9,8 +9,8 @@ import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// A session as the client stores it, that ends at [expiresAt].
-String storedSession(DateTime expiresAt) {
+/// A session of [person] as the client stores it, that ends at [expiresAt].
+String storedSession(DateTime expiresAt, {String person = 'person'}) {
   final seconds = expiresAt.millisecondsSinceEpoch ~/ 1000;
   String part(Object json) =>
       base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
@@ -21,7 +21,7 @@ String storedSession(DateTime expiresAt) {
     'expires_in': 3600,
     'expires_at': seconds,
     'user': {
-      'id': 'person',
+      'id': person,
       'aud': 'authenticated',
       'app_metadata': <String, Object>{},
       'user_metadata': <String, Object>{},
@@ -32,6 +32,7 @@ String storedSession(DateTime expiresAt) {
 
 void main() {
   late List<Request> requests;
+  late SupabaseClient client;
 
   /// The api of a person, with a network that answers with [answer].
   Future<SupabaseSyncApi> api(
@@ -39,9 +40,10 @@ void main() {
     bool signedIn = true,
     Duration session = const Duration(hours: 1),
     Duration timeout = const Duration(seconds: 30),
+    Future<String?> Function()? owner,
   }) async {
     requests = [];
-    final client = SupabaseClient(
+    client = SupabaseClient(
       'http://server.test',
       'key',
       authOptions: const AuthClientOptions(autoRefreshToken: false),
@@ -62,7 +64,7 @@ void main() {
         storedSession(DateTime.now().add(session)),
       );
     }
-    return SupabaseSyncApi(client, timeout: timeout);
+    return SupabaseSyncApi(client, owner: owner, timeout: timeout);
   }
 
   Response json(Object body, [int status = 200]) => Response(
@@ -202,5 +204,33 @@ void main() {
       timeout: const Duration(seconds: 1),
     );
     await expectLater(sync.pull(0), throwsA(isA<Offline>()));
+  });
+
+  test('the session of someone who is not the owner sends nothing', () async {
+    final sync = await api((_) => json({}), owner: () async => 'other');
+    await expectLater(sync.push({}), throwsA(isA<SessionEnded>()));
+    expect(requests, isEmpty);
+  });
+
+  test('a request that waited for its session never takes the one of who '
+      'signed in meanwhile', () async {
+    final refused = Completer<Response>();
+    final sync = await api(
+      (_) => refused.future,
+      session: const Duration(hours: -1),
+    );
+    final pushed = expectLater(sync.push({}), throwsA(isA<SessionEnded>()));
+    await pumpEventQueue();
+    await client.auth.setInitialSession(
+      storedSession(
+        DateTime.now().add(const Duration(hours: 1)),
+        person: 'next',
+      ),
+    );
+    refused.complete(
+      json({'code': 'refresh_token_not_found', 'message': 'No'}, 400),
+    );
+    await pushed;
+    expect(requests.single.url.path, '/auth/v1/token');
   });
 }

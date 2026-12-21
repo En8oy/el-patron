@@ -14,6 +14,9 @@ const _revision = 'revision';
 const _owner = 'owner';
 const _ownerEmail = 'owner_email';
 const _lastSync = 'last_sync';
+const _emptied = 'emptied';
+const _leaving = 'leaving';
+const _deleting = 'deleting';
 
 const _sameRow = MapEquality<String, Object?>();
 
@@ -156,8 +159,12 @@ class SyncStore {
 
   Future<String?> ownerEmail() => _get(_ownerEmail);
 
+  /// Gives the data of this device to a person. Without an owner before, they
+  /// take what was made without an account, but never what was left behind by
+  /// someone who signed out.
   Future<void> setOwner(String userId, String email) =>
       _db.transaction(() async {
+        if (await _get(_emptied) != null) await _empty();
         await _set(_owner, userId);
         await _set(_ownerEmail, email);
       });
@@ -168,8 +175,26 @@ class SyncStore {
   Future<void> setLastSync(DateTime at) => _set(_lastSync, _text(at)!);
 
   /// Removes the data of the account from this device. The choices of the
-  /// device stay.
-  Future<void> clearAccount() => _db.transaction(() async {
+  /// device stay. [leaving] is the person whose session is still to be dropped:
+  /// it stays written until [forgetLeaving].
+  Future<void> clearAccount({String? leaving}) => _db.transaction(() async {
+    await _empty();
+    await _set(_emptied, '1');
+    if (leaving != null) await _set(_leaving, leaving);
+  });
+
+  Future<String?> leaving() => _get(_leaving);
+
+  Future<void> forgetLeaving() => _unset(_leaving);
+
+  /// Whether the server was asked to delete the account, without knowing yet
+  /// if it did.
+  Future<bool> isDeleting() async => await _get(_deleting) != null;
+
+  Future<void> setDeleting(bool value) =>
+      value ? _set(_deleting, '1') : _unset(_deleting);
+
+  Future<void> _empty() async {
     for (final table in [
       ..._tables.values,
       _db.pendingChanges,
@@ -177,7 +202,7 @@ class SyncStore {
     ]) {
       await _db.delete(table).go();
     }
-  });
+  }
 
   /// The waiting rows of [table], of the batches up to [through] if given.
   Future<List<SyncRow>> _waiting(String table, {int? through}) async {
@@ -250,6 +275,9 @@ class SyncStore {
     )..where((s) => s.key.equals(key))).getSingleOrNull();
     return row?.value;
   }
+
+  Future<void> _unset(String key) =>
+      (_db.delete(_db.syncState)..where((s) => s.key.equals(key))).go();
 
   Future<void> _set(String key, String value) => _db
       .into(_db.syncState)

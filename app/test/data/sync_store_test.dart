@@ -775,5 +775,27 @@ void main() {
       expect(await store.lastSync(), isNull);
       expect(await settings.watchLanguage().first, AppLanguage.spanish);
     });
+
+    test('the first owner takes what was made without an account', () async {
+      await tasks.save(task('a'));
+      await store.setOwner('person', 'ana@example.com');
+      expect(await store.pending(), 1);
+    });
+
+    test('the next owner never takes what was left behind', () async {
+      await store.setOwner('person', 'ana@example.com');
+      await store.clearAccount(leaving: 'person');
+      expect(await store.leaving(), 'person');
+      await tasks.save(task('late'));
+      await store.setOwner('other', 'eva@example.com');
+      expect(await store.pending(), 0);
+      expect(await tasks.watchAll().first, isEmpty);
+      expect(await store.leaving(), isNull);
+
+      // Only once: what follows is theirs, also with another email.
+      await tasks.save(task('theirs'));
+      await store.setOwner('other', 'eva@example.org');
+      expect(await store.pending(), 1);
+    });
   });
 }

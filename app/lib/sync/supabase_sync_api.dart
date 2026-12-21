@@ -7,11 +7,38 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/sync_store.dart';
 import 'sync_api.dart';
 
+/// Whether [error] of a [SupabaseClient] means that the server was not reached.
+bool isOffline(Object error) => switch (error) {
+  TimeoutException() || ClientException() || IOException() => true,
+  // Of the session: without a status there was no answer.
+  AuthRetryableFetchException(:final statusCode) => statusCode == null,
+  _ => false,
+};
+
+/// Whether [error] of a server function means that it refuses the session.
+bool isSessionRefused(Object error) => switch (error) {
+  // The client only gives the HTTP status when the body has no code.
+  PostgrestException(
+    code: '401' || 'PT401' || 'PGRST301' || 'PGRST302' || 'PGRST303',
+  ) =>
+    true,
+  // Of renewing the session.
+  AuthException() => error is! AuthRetryableFetchException,
+  _ => false,
+};
+
 /// The server functions, for the person signed in to the client.
 class SupabaseSyncApi implements SyncApi {
-  SupabaseSyncApi(this._client, {this._timeout = const Duration(seconds: 30)});
+  /// [owner] gives the id of whose the data of this device is. A session of
+  /// anyone else counts as ended.
+  SupabaseSyncApi(
+    this._client, {
+    this._owner,
+    this._timeout = const Duration(seconds: 30),
+  });
 
   final SupabaseClient _client;
+  final Future<String?> Function()? _owner;
   final Duration _timeout;
 
   late final _changes = _AccountChanges(_client);
@@ -42,17 +69,11 @@ class SupabaseSyncApi implements SyncApi {
   ) async {
     final abort = Completer<void>();
     try {
-      // Without a session the request would go as nobody, to be refused.
-      if (_client.auth.currentSession == null) throw const SessionEnded();
-      final answer = await _client
-          .rpc<Map<String, dynamic>>(
-            function,
-            params: {'p_version': dataVersion, ...params},
-          )
-          .abortSignal(abort.future)
-          // Of all of it, also of renewing the session.
-          .timeout(_timeout);
-      return read(answer);
+      return read(
+        await _request(function, params, abort.future)
+        // Of all of it, also of renewing the session.
+        .timeout(_timeout),
+      );
     } on SyncFailure {
       rethrow;
     } catch (error, stack) {
@@ -61,22 +82,36 @@ class SupabaseSyncApi implements SyncApi {
     }
   }
 
+  Future<Map<String, dynamic>> _request(
+    String function,
+    Map<String, dynamic> params,
+    Future<void> abort,
+  ) async {
+    // Without a session the request would go as nobody, to be refused.
+    final person = _client.auth.currentSession?.user.id;
+    if (person == null) throw const SessionEnded();
+    final owner = _owner == null ? person : await _owner();
+    // Renewing it takes a while, in which another person may sign in. So the
+    // session is checked last, and the request carries that one.
+    final session = await _client.auth.getSession();
+    if (session == null || session.user.id != owner) throw const SessionEnded();
+    return _client
+        .rpc<Map<String, dynamic>>(
+          function,
+          params: {'p_version': dataVersion, ...params},
+        )
+        .setHeader('Authorization', 'Bearer ${session.accessToken}')
+        .abortSignal(abort);
+  }
+
   SyncFailure _toFailure(Object error) => switch (error) {
-    TimeoutException() || ClientException() || IOException() => const Offline(),
-    // The client only gives the HTTP status when the body has no code.
-    PostgrestException(
-      code: '401' || 'PT401' || 'PGRST301' || 'PGRST302' || 'PGRST303',
-    ) =>
-      const SessionEnded(),
+    _ when isOffline(error) => const Offline(),
+    _ when isSessionRefused(error) => const SessionEnded(),
     // The session ended on the way, so it went as nobody.
     PostgrestException(code: '42501')
         when _client.auth.currentSession == null =>
       const SessionEnded(),
     PostgrestException(code: '426' || 'PT426') => const AppTooOld(),
-    // Of renewing the session: without a status there was no answer.
-    AuthRetryableFetchException(statusCode: null) => const Offline(),
-    AuthRetryableFetchException() => ServerFailure(error),
-    AuthException() => const SessionEnded(),
     _ => ServerFailure(error),
   };
 
