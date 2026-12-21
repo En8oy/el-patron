@@ -994,5 +994,114 @@
   "browserNotSignedIn": "You are not signed in. Go back to El Patrón to try again.",
   "@browserNotSignedIn": {
     "description": "The same page, when Google was cancelled or failed"
-  }
+  },
+  "signInWhy": "An account keeps your tasks and routines the same on your phone and your PC.",
+  "@signInWhy": {
+    "description": "Below the name of the app: why it needs an account"
+  },
+  "continueWithGoogle": "Continue with Google",
+  "orWithEmail": "or",
+  "@orWithEmail": {
+    "description": "Between the button of Google and the email with its password"
+  },
+  "email": "Email",
+  "password": "Password",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "signIn": "Sign in",
+  "oneMoment": "One moment…",
+  "@oneMoment": {
+    "description": "A button, while the server answers"
+  },
+  "forgotYourPassword": "Forgot your password?",
+  "createAnAccount": "Create an account",
+  "@createAnAccount": {
+    "description": "Opens the page to create it"
+  },
+  "createAccount": "Create account",
+  "@createAccount": {
+    "description": "Sends the email and the password of the new account"
+  },
+  "createAccountTitle": "Sign your contract",
+  "@createAccountTitle": {
+    "description": "El Patrón, funny: the title of the page to create an account. Written for each language, not translated"
+  },
+  "createAccountHint": "Type your email and choose a password. Then type the code that arrives at that email.",
+  "passwordLength": "8 to 72 characters",
+  "@passwordLength": {
+    "description": "Below a password that the person chooses"
+  },
+  "codeTitle": "Show me the code",
+  "@codeTitle": {
+    "description": "El Patrón, funny: the title of the page that asks for the code of an email. Written for each language, not translated"
+  },
+  "codeHint": "Type the code that arrives at {email}.",
+  "@codeHint": {
+    "description": "It must not say that the code was sent: an email that has an account gets none",
+    "placeholders": {
+      "email": {"type": "String"}
+    }
+  },
+  "code": "Code",
+  "@code": {
+    "description": "The one of an email"
+  },
+  "confirm": "Confirm",
+  "@confirm": {
+    "description": "Sends the code"
+  },
+  "noCode": "No code? You may already have an account: sign in with Google or recover your password.",
+  "recoverPassword": "Recover password",
+  "sendAnotherCode": "Send another code",
+  "anotherCodeIn": "You can ask for another code in {seconds} s",
+  "@anotherCodeIn": {
+    "placeholders": {
+      "seconds": {"type": "int"}
+    }
+  },
+  "anotherCodeAsked": "You asked for another code. Only the last one works.",
+  "@anotherCodeAsked": {
+    "description": "It must not say that the code was sent: an email that has an account gets none"
+  },
+  "neverConfirmed": "This email was never confirmed, so we sent it a new code.",
+  "forgotTitle": "It happens to me too",
+  "@forgotTitle": {
+    "description": "El Patrón, funny: the title of the page for who forgot the password. Written for each language, not translated"
+  },
+  "forgotHint": "Type your email. If it has an account, a code to choose a new password will arrive.",
+  "sendCode": "Send code",
+  "newPasswordTitle": "Do not forget this one",
+  "@newPasswordTitle": {
+    "description": "El Patrón, funny: the title of the page to choose a new password. Written for each language, not translated"
+  },
+  "newPasswordHint": "If {email} has an account, a code will arrive. Type it here and choose a new password.",
+  "@newPasswordHint": {
+    "placeholders": {
+      "email": {"type": "String"}
+    }
+  },
+  "newPassword": "New password",
+  "saveAndSignIn": "Save and sign in",
+  "continueInBrowser": "Continue in the browser, and come back here when you finish.",
+  "typeYourPassword": "Type your password.",
+  "typeTheCode": "Type the code from the email.",
+  "wrongPassword": "That email or password is not right. Check both, or recover your password.",
+  "@wrongPassword": {
+    "description": "It must not say which of them"
+  },
+  "notConfirmed": "This email was never confirmed. Type its code, or ask for another.",
+  "wrongCode": "That code is wrong or no longer works. Check the last email, or ask for another code.",
+  "codeStillWorks": "Your code was accepted and still works, so no other was sent. Type it again.",
+  "@codeStillWorks": {
+    "description": "The code was right, but what came after it failed"
+  },
+  "weakPassword": "Use a password of 8 to 72 characters.",
+  "invalidEmail": "Check your email. It should look like name@example.com.",
+  "serverNotReached": "The server cannot be reached. Check your internet and try again.",
+  "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+  "googleCancelled": "You did not finish signing in with Google. Try again, or use your email.",
+  "otherAccount": "The data on this device belongs to another account. Sign out of that one first.",
+  "somethingFailed": "Something failed. Try again. If it keeps failing, close the app and open it again.",
+  "dataNotOpened": "Your data could not be opened. Try again, or close the app and open it again.",
+  "tryAgain": "Try again"
 }

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:el_patron/app.dart';
 import 'package:el_patron/components/plan_row.dart';
 import 'package:el_patron/components/task_form.dart';
 import 'package:el_patron/components/heading.dart';
@@ -26,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'components/harness.dart';
+import 'screens/signed_in_app.dart';
 
 const phone = Size(390, 844);
 const desktop = Size(1200, 800);
@@ -87,7 +87,7 @@ void main() {
         await tasks.save(task);
       }
     });
-    await tester.pumpWidget(ElPatronApp(database: db, now: () => now));
+    await tester.pumpWidget(signedInApp(db, now: () => now));
     await tester.pumpAndSettle();
     await body(tester);
     // Closing the streams of the database takes one more frame.
@@ -251,7 +251,7 @@ void main() {
       db = AppDatabase(slow);
       await TaskRepository(db).save(gym);
     });
-    await tester.pumpWidget(ElPatronApp(database: db, now: () => now));
+    await tester.pumpWidget(signedInApp(db, now: () => now));
     await tester.pumpAndSettle();
     await goTo(tester, 'Library');
     await tapText(tester, 'Gym');
@@ -329,7 +329,7 @@ void main() {
     await tester.runAsync(db.close);
     // Never closed: it never opened.
     final broken = AppDatabase(LazyDatabase(() => throw Exception('no disk')));
-    await tester.pumpWidget(ElPatronApp(database: broken, now: () => now));
+    await tester.pumpWidget(signedInApp(broken, now: () => now));
     await tester.pumpAndSettle();
     expect(
       find.textContaining('Your tasks could not be opened'),

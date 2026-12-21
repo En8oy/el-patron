@@ -91,6 +91,15 @@ buttons grow; no text is shortened to fit.
 One column, 24 side padding, the band at the top, and a bottom bar with Today,
 Routines, Library and Settings.
 
+- **Signing in**: what the app shows without an account. The band has the name of
+  the app and why it needs an account. Below, an outline `lg` button for Google, a
+  line with "or", the email and the password, Sign in, primary and `lg`, an
+  outline button to create an account and a ghost one for a forgotten password.
+  The other steps have a title in the voice of El Patrón, what to do in plain
+  words below it, and a button to go back. A password has an eye beside it that
+  shows and hides it. A problem goes below its field, or above the primary button
+  when it is about none. While the browser is open for Google, a note and Cancel
+  take the place of the form. Content is capped at 480 and centered. It has no bar.
 - **Today**: the band has the next task and its time as title, the routine that
   plays and until when, the date, and a button to switch routine. Rows below show
   time, name and detail, and mark the next alert and those that passed. A block

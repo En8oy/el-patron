@@ -1,6 +1,5 @@
 import 'package:drift/drift.dart' show LazyDatabase, TableUpdate;
 import 'package:drift/native.dart';
-import 'package:el_patron/app.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/settings_repository.dart';
@@ -17,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/harness.dart';
+import 'signed_in_app.dart';
 
 const spanish = Locale('es', 'MX');
 const workdays = {1, 2, 3, 4, 5};
@@ -115,7 +115,7 @@ void main() {
           }
           if (playing) await routines.play(saved.first.id);
         });
-        await tester.pumpWidget(ElPatronApp(database: db, now: () => now));
+        await tester.pumpWidget(signedInApp(db, now: () => now));
         await tester.pumpAndSettle();
         await body(tester);
         semantics.dispose();
@@ -711,7 +711,7 @@ void main() {
     await tester.runAsync(db.close);
     // Never closed: it never opened.
     final broken = AppDatabase(LazyDatabase(() => throw Exception('no disk')));
-    await tester.pumpWidget(ElPatronApp(database: broken, now: () => now));
+    await tester.pumpWidget(signedInApp(broken, now: () => now));
     await tester.pumpAndSettle();
     const again = 'Cierra la app y vuelve a abrirla.';
     expectTexts(['No se pudieron abrir tus tareas. $again']);

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import 'account/account.dart';
 import 'components/setting_builder.dart';
 import 'data/database.dart';
 import 'data/routine_repository.dart';
@@ -11,40 +14,85 @@ import 'domain/appearance.dart';
 import 'domain/language.dart';
 import 'l10n/texts.dart';
 import 'screens/home_screen.dart';
+import 'screens/opening_failed_screen.dart';
+import 'screens/sign_in_screen.dart';
 import 'theme.dart';
 
-/// The whole app: its theme, its navigation and the data it shows.
+/// The whole app: its theme, its navigation and the data it shows, which needs
+/// an account.
 class ElPatronApp extends StatefulWidget {
   const ElPatronApp({
     super.key,
     required this.database,
+    required this.account,
     this.now = DateTime.now,
   });
 
   final AppDatabase database;
+
+  /// Opened here.
+  final Account account;
+
   final DateTime Function() now;
 
   @override
   State<ElPatronApp> createState() => _ElPatronAppState();
 }
 
+enum _Opening { running, failed, done }
+
 class _ElPatronAppState extends State<ElPatronApp> {
   late final _tasks = TaskRepository(widget.database);
   late final _routines = RoutineRepository(widget.database, now: widget.now);
   late final _settings = SettingsRepository(widget.database);
+  var _opening = _Opening.running;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_openAccount());
+  }
+
+  Future<void> _openAccount() async {
+    var opening = _Opening.done;
+    try {
+      await widget.account.open();
+    } catch (error, stack) {
+      logAccountFailure(error, stack);
+      opening = _Opening.failed;
+    }
+    if (mounted) setState(() => _opening = opening);
+  }
+
+  void _tryAgain() {
+    setState(() => _opening = _Opening.running);
+    unawaited(_openAccount());
+  }
 
   @override
   Widget build(BuildContext context) => SettingBuilder(
     watch: _settings.watchLanguage,
-    loading: const _Opening(),
+    loading: const _Background(),
     builder: (context, language) => SettingBuilder(
       watch: _settings.watchAppearance,
-      loading: const _Opening(),
-      builder: (context, appearance) => _app(language, appearance),
+      loading: const _Background(),
+      builder: (context, appearance) => ValueListenableBuilder(
+        valueListenable: widget.account.state,
+        builder: (context, account, _) => _opening == _Opening.running
+            ? const _Background()
+            : _app(language, appearance, account),
+      ),
     ),
   );
 
-  Widget _app(AppLanguage? language, Appearance? appearance) => ShadApp(
+  Widget _app(
+    AppLanguage? language,
+    Appearance? appearance,
+    AccountState account,
+  ) => ShadApp(
+    // Another app when the person comes or goes, so that no page or dialog of
+    // the one before stays open.
+    key: ValueKey((_opening, account is SignedOut)),
     title: 'El Patrón',
     themeMode: switch (appearance) {
       null => ThemeMode.system,
@@ -60,18 +108,26 @@ class _ElPatronAppState extends State<ElPatronApp> {
       for (final language in AppLanguage.values) Locale(language.code),
     ],
     localizationsDelegates: const [AppTexts.delegate],
-    home: HomeScreen(
-      tasks: _tasks,
-      routines: _routines,
-      settings: _settings,
-      now: widget.now,
-    ),
+    home: switch ((_opening, account)) {
+      (_Opening.failed, _) => OpeningFailedScreen(onTryAgain: _tryAgain),
+      (_, SignedOut()) => SignInScreen(
+        auth: widget.account.auth,
+        now: widget.now,
+      ),
+      // Without a session the data is still theirs.
+      (_, SignedIn() || SessionExpired()) => HomeScreen(
+        tasks: _tasks,
+        routines: _routines,
+        settings: _settings,
+        now: widget.now,
+      ),
+    },
   );
 }
 
 /// Only the background, so that no text shows in the wrong language.
-class _Opening extends StatelessWidget {
-  const _Opening();
+class _Background extends StatelessWidget {
+  const _Background();
 
   @override
   Widget build(BuildContext context) => ColoredBox(

@@ -74,6 +74,10 @@ class SupabaseAuthApi implements AuthApi {
   Future<void> signUp(String email, String password) async {
     _checkLength(password);
     final address = email.trim();
+    if (_isAccepted(address)) {
+      _newAccount = (email: address, password: password);
+      throw const AuthRefused(AuthProblem.codeStillWorks);
+    }
     await _enter((session) async {
       try {
         await session.signUp(email: address, password: password);
@@ -109,11 +113,16 @@ class SupabaseAuthApi implements AuthApi {
   );
 
   @override
-  Future<void> resendSignUp(String email) => _send(
-    email,
-    OtpType.signup,
-    (session) => session.resend(email: email.trim(), type: OtpType.signup),
-  );
+  Future<void> resendSignUp(String email) async {
+    if (_isAccepted(email.trim())) {
+      throw const AuthRefused(AuthProblem.codeStillWorks);
+    }
+    await _send(
+      email,
+      OtpType.signup,
+      (session) => session.resend(email: email.trim(), type: OtpType.signup),
+    );
+  }
 
   @override
   Future<void> signInWithGoogle() async {
@@ -256,6 +265,16 @@ class SupabaseAuthApi implements AuthApi {
     if (from.currentSession case final session?) {
       await _auth.setInitialSession(jsonEncode(session.toJson()));
     }
+  }
+
+  /// Whether the server took the code of a new account, but nobody is signed in
+  /// yet. The account exists since then, so the server sends it no other code,
+  /// and does not say so.
+  bool _isAccepted(String address) {
+    final given = _code;
+    return given != null &&
+        given.isFor(address, OtpType.signup) &&
+        given.session.currentSession != null;
   }
 
   void _forgetCode() {

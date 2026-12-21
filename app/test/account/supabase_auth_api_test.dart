@@ -263,6 +263,63 @@ void main() {
     });
   });
 
+  group('a code that was accepted before its password was set', () {
+    late bool offline;
+    Future<SupabaseAuthApi> accepted() async {
+      offline = true;
+      final auth = await api(
+        (request) => switch (request.url.path) {
+          '/auth/v1/verify' => session(),
+          '/auth/v1/user' =>
+            offline
+                ? throw const SocketException('unreachable')
+                : json({'id': 'person'}),
+          // The account exists by now: the server says yes and sends nothing.
+          _ => json({}),
+        },
+      );
+      await auth.signUp('a@b.c', 'password 1');
+      await expectLater(
+        auth.confirmSignUp('a@b.c', '123456'),
+        refuses(AuthProblem.offline),
+      );
+      requests.clear();
+      return auth;
+    }
+
+    test('stays when another is asked for, which is not sent', () async {
+      final auth = await accepted();
+      await expectLater(
+        auth.resendSignUp(' a@b.c '),
+        refuses(AuthProblem.codeStillWorks),
+      );
+      expect(requests, isEmpty);
+      offline = false;
+      await auth.confirmSignUp('a@b.c', '123456');
+      expect(requests.map((r) => r.url.path), ['/auth/v1/user']);
+      expect(jsonDecode(requests.single.body), {'password': 'password 1'});
+      expect(auth.person?.id, 'person');
+    });
+
+    test('stays when the account is asked for again', () async {
+      final auth = await accepted();
+      await expectLater(
+        auth.signUp('a@b.c', 'password 2'),
+        refuses(AuthProblem.codeStillWorks),
+      );
+      expect(requests, isEmpty);
+      offline = false;
+      await auth.confirmSignUp('a@b.c', '123456');
+      expect(jsonDecode(requests.single.body), {'password': 'password 2'});
+    });
+
+    test('is not of another email', () async {
+      final auth = await accepted();
+      await auth.resendSignUp('other@b.c');
+      expect(requests.single.url.path, '/auth/v1/resend');
+    });
+  });
+
   group('recovering', () {
     Future<SupabaseAuthApi> recovering(Response Function() change) => api(
       (request) => switch (request.url.path) {

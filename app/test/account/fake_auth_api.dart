@@ -38,6 +38,9 @@ class FakeAuthApi implements AuthApi {
   /// Thrown instead of reaching the server, while it is not null.
   AuthProblem? problem;
 
+  /// Like [problem], only when the code of a new account is asked again.
+  AuthProblem? resendProblem;
+
   /// Whether the server does what it is asked but its answer is lost.
   bool loseAnswers = false;
 
@@ -48,6 +51,15 @@ class FakeAuthApi implements AuthApi {
 
   /// The emails that got a code.
   final sent = <String>[];
+
+  /// The passwords of the accounts whose code was never typed.
+  final _unconfirmed = <String, String>{};
+
+  /// What was asked of the server, except with Google.
+  int requests = 0;
+
+  /// While it is not null, the answers wait for it.
+  Completer<void>? answer;
 
   final _people = StreamController<Person?>.broadcast();
   Completer<void>? _google;
@@ -66,13 +78,18 @@ class FakeAuthApi implements AuthApi {
     _people.add(person);
   }
 
-  void _reach() {
+  Future<void> _reach() async {
+    requests++;
+    await answer?.future;
     if (problem case final problem?) throw AuthRefused(problem);
   }
 
   @override
   Future<void> signIn(String email, String password) async {
-    _reach();
+    await _reach();
+    if (_unconfirmed[email] == password) {
+      throw const AuthRefused(AuthProblem.notConfirmed);
+    }
     final account = accounts._accounts[email];
     if (account?.password != password) {
       throw const AuthRefused(AuthProblem.wrongPassword);
@@ -82,31 +99,38 @@ class FakeAuthApi implements AuthApi {
 
   @override
   Future<void> signUp(String email, String password) async {
-    _reach();
-    if (!accounts._accounts.containsKey(email)) sent.add(email);
+    await _reach();
+    if (accounts._accounts.containsKey(email)) return;
+    _unconfirmed[email] = password;
+    sent.add(email);
   }
 
   @override
   Future<void> confirmSignUp(String email, String code) async {
-    _reach();
+    await _reach();
     if (code != FakeAuthApi.code || !sent.contains(email)) {
       throw const AuthRefused(AuthProblem.wrongCode);
     }
-    change(accounts.create(email));
+    final password = _unconfirmed.remove(email)!;
+    change(accounts.create(email, password: password));
   }
 
   @override
   Future<void> sendRecovery(String email) async {
-    _reach();
+    await _reach();
     if (accounts._accounts.containsKey(email)) sent.add(email);
   }
 
   @override
-  Future<void> resendSignUp(String email) => signUp(email, '');
+  Future<void> resendSignUp(String email) async {
+    await _reach();
+    if (resendProblem case final problem?) throw AuthRefused(problem);
+    if (_unconfirmed.containsKey(email)) sent.add(email);
+  }
 
   @override
   Future<void> recover(String email, String code, String newPassword) async {
-    _reach();
+    await _reach();
     if (code != FakeAuthApi.code || !sent.contains(email)) {
       throw const AuthRefused(AuthProblem.wrongCode);
     }
@@ -144,7 +168,7 @@ class FakeAuthApi implements AuthApi {
   @override
   Future<void> deleteAccount() async {
     await onStep?.call();
-    _reach();
+    await _reach();
     if (refuseSession) {
       change(null);
       throw const AuthRefused(AuthProblem.unknown);

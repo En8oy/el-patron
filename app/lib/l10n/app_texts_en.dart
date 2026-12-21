@@ -1330,4 +1330,172 @@ class AppTextsEn extends AppTexts {
   @override
   String get browserNotSignedIn =>
       'You are not signed in. Go back to El Patrón to try again.';
+
+  @override
+  String get signInWhy =>
+      'An account keeps your tasks and routines the same on your phone and your PC.';
+
+  @override
+  String get continueWithGoogle => 'Continue with Google';
+
+  @override
+  String get orWithEmail => 'or';
+
+  @override
+  String get email => 'Email';
+
+  @override
+  String get password => 'Password';
+
+  @override
+  String get showPassword => 'Show password';
+
+  @override
+  String get hidePassword => 'Hide password';
+
+  @override
+  String get signIn => 'Sign in';
+
+  @override
+  String get oneMoment => 'One moment…';
+
+  @override
+  String get forgotYourPassword => 'Forgot your password?';
+
+  @override
+  String get createAnAccount => 'Create an account';
+
+  @override
+  String get createAccount => 'Create account';
+
+  @override
+  String get createAccountTitle => 'Sign your contract';
+
+  @override
+  String get createAccountHint =>
+      'Type your email and choose a password. Then type the code that arrives at that email.';
+
+  @override
+  String get passwordLength => '8 to 72 characters';
+
+  @override
+  String get codeTitle => 'Show me the code';
+
+  @override
+  String codeHint(String email) {
+    return 'Type the code that arrives at $email.';
+  }
+
+  @override
+  String get code => 'Code';
+
+  @override
+  String get confirm => 'Confirm';
+
+  @override
+  String get noCode =>
+      'No code? You may already have an account: sign in with Google or recover your password.';
+
+  @override
+  String get recoverPassword => 'Recover password';
+
+  @override
+  String get sendAnotherCode => 'Send another code';
+
+  @override
+  String anotherCodeIn(int seconds) {
+    return 'You can ask for another code in $seconds s';
+  }
+
+  @override
+  String get anotherCodeAsked =>
+      'You asked for another code. Only the last one works.';
+
+  @override
+  String get neverConfirmed =>
+      'This email was never confirmed, so we sent it a new code.';
+
+  @override
+  String get forgotTitle => 'It happens to me too';
+
+  @override
+  String get forgotHint =>
+      'Type your email. If it has an account, a code to choose a new password will arrive.';
+
+  @override
+  String get sendCode => 'Send code';
+
+  @override
+  String get newPasswordTitle => 'Do not forget this one';
+
+  @override
+  String newPasswordHint(String email) {
+    return 'If $email has an account, a code will arrive. Type it here and choose a new password.';
+  }
+
+  @override
+  String get newPassword => 'New password';
+
+  @override
+  String get saveAndSignIn => 'Save and sign in';
+
+  @override
+  String get continueInBrowser =>
+      'Continue in the browser, and come back here when you finish.';
+
+  @override
+  String get typeYourPassword => 'Type your password.';
+
+  @override
+  String get typeTheCode => 'Type the code from the email.';
+
+  @override
+  String get wrongPassword =>
+      'That email or password is not right. Check both, or recover your password.';
+
+  @override
+  String get notConfirmed =>
+      'This email was never confirmed. Type its code, or ask for another.';
+
+  @override
+  String get wrongCode =>
+      'That code is wrong or no longer works. Check the last email, or ask for another code.';
+
+  @override
+  String get codeStillWorks =>
+      'Your code was accepted and still works, so no other was sent. Type it again.';
+
+  @override
+  String get weakPassword => 'Use a password of 8 to 72 characters.';
+
+  @override
+  String get invalidEmail =>
+      'Check your email. It should look like name@example.com.';
+
+  @override
+  String get serverNotReached =>
+      'The server cannot be reached. Check your internet and try again.';
+
+  @override
+  String get tooManyAttempts =>
+      'Too many attempts. Wait a few minutes and try again.';
+
+  @override
+  String get googleCancelled =>
+      'You did not finish signing in with Google. Try again, or use your email.';
+
+  @override
+  String get otherAccount =>
+      'The data on this device belongs to another account. Sign out of that one first.';
+
+  @override
+  String get somethingFailed =>
+      'Something failed. Try again. If it keeps failing, close the app and open it again.';
+
+  @override
+  String get dataNotOpened =>
+      'Your data could not be opened. Try again, or close the app and open it again.';
+
+  @override
+  String get tryAgain => 'Try again';
 }

@@ -94,4 +94,55 @@ void main() {
     expect(stored.getString('session'), isNull);
     await Supabase.instance.dispose();
   });
+
+  group('when Supabase cannot start', () {
+    late AppDatabase db;
+    late Account account;
+
+    Future<void> start() async {
+      // It cannot be read as a text.
+      SharedPreferences.setMockInitialValues({'session': 5});
+      account = await createAccount(db);
+      addTearDown(() async {
+        await account.dispose();
+        await Supabase.instance.dispose();
+      });
+      await account.open();
+    }
+
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+    });
+
+    test('the data of the device still opens', () async {
+      await SyncStore(db).setOwner('person', 'ana@example.com');
+      await start();
+      expect(account.state.value, const SessionExpired('ana@example.com'));
+    });
+
+    test('nobody can sign in, and it says so', () async {
+      await start();
+      expect(account.state.value, const SignedOut());
+      await expectLater(
+        account.auth.signIn('ana@example.com', 'password'),
+        throwsA(
+          isA<AuthRefused>().having(
+            (refused) => refused.problem,
+            'problem',
+            AuthProblem.unknown,
+          ),
+        ),
+      );
+      expect(account.state.value, const SignedOut());
+    });
+
+    test('a session left to drop is left for the next opening', () async {
+      final store = SyncStore(db);
+      await store.clearAccount(leaving: 'person');
+      await start();
+      expect(account.state.value, const SignedOut());
+      expect(await store.leaving(), 'person');
+    });
+  });
 }

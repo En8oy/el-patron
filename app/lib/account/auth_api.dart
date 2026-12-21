@@ -27,6 +27,12 @@ enum AuthProblem {
 
   /// The code is wrong or no longer works.
   wrongCode,
+
+  /// No other code was sent: the last one was accepted, but what came after it
+  /// failed. It can be given again.
+  codeStillWorks,
+
+  /// Shorter than [minimumPasswordLength], or longer than the server takes.
   weakPassword,
   invalidEmail,
   offline,
@@ -62,7 +68,8 @@ abstract interface class AuthApi {
   Future<void> signIn(String email, String password);
 
   /// Asks for an account, which begins with [confirmSignUp]. An email that
-  /// already has one looks the same, but gets no code.
+  /// already has one looks the same, but gets no code. After an
+  /// [AuthProblem.codeStillWorks], [password] is the one that the account gets.
   Future<void> signUp(String email, String password);
 
   /// Signs in with the code of a new account.

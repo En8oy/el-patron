@@ -1,3 +1,5 @@
+import 'dart:developer';
+
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -15,22 +17,42 @@ import '../sync/sync_runner.dart';
 import 'account.dart';
 import 'google_return.dart';
 import 'supabase_auth_api.dart';
+import 'unavailable_api.dart';
 
 /// Joins the parts of the account of this app, over [database]. Once, when the
 /// app starts. Needs no internet, and neither does the [Account.open] that has
 /// to follow.
+///
+/// When Supabase cannot start, such as when the stored session cannot be read,
+/// the data of this device still opens, without sync until the next opening.
 Future<Account> createAccount(AppDatabase database) async {
   WidgetsFlutterBinding.ensureInitialized();
   final storage = SharedPreferencesLocalStorage(persistSessionKey: 'session');
-  await Supabase.initialize(
-    url: supabaseUrl,
-    publishableKey: supabaseKey,
-    authOptions: FlutterAuthClientOptions(
-      localStorage: storage,
-      // Only GoogleSignIn takes what the browser brings back.
-      detectSessionInUri: false,
-    ),
-  );
+  try {
+    await Supabase.initialize(
+      url: supabaseUrl,
+      publishableKey: supabaseKey,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: storage,
+        // Only GoogleSignIn takes what the browser brings back.
+        detectSessionInUri: false,
+      ),
+    );
+  } catch (error, stack) {
+    log(
+      'Supabase did not start',
+      name: 'account',
+      // Not what it says: it may quote the stored session.
+      error: error.runtimeType,
+      stackTrace: stack,
+    );
+    final store = UnavailableSyncStore(database);
+    return Account(
+      const UnavailableAuthApi(),
+      store,
+      SyncRunner(store, const UnavailableSyncApi()),
+    );
+  }
   final client = Supabase.instance.client;
   final store = SyncStore(database);
   final google = GoogleSignIn(

@@ -1338,4 +1338,171 @@ class AppTextsEs extends AppTexts {
   @override
   String get browserNotSignedIn =>
       'No iniciaste sesión. Vuelve a El Patrón para intentarlo otra vez.';
+
+  @override
+  String get signInWhy =>
+      'Con una cuenta, tus tareas y rutinas son las mismas en tu celular y en tu PC.';
+
+  @override
+  String get continueWithGoogle => 'Continuar con Google';
+
+  @override
+  String get orWithEmail => 'o';
+
+  @override
+  String get email => 'Correo';
+
+  @override
+  String get password => 'Contraseña';
+
+  @override
+  String get showPassword => 'Mostrar contraseña';
+
+  @override
+  String get hidePassword => 'Ocultar contraseña';
+
+  @override
+  String get signIn => 'Iniciar sesión';
+
+  @override
+  String get oneMoment => 'Un momento…';
+
+  @override
+  String get forgotYourPassword => '¿Olvidaste tu contraseña?';
+
+  @override
+  String get createAnAccount => 'Crear una cuenta';
+
+  @override
+  String get createAccount => 'Crear cuenta';
+
+  @override
+  String get createAccountTitle => 'Firma tu contrato';
+
+  @override
+  String get createAccountHint =>
+      'Escribe tu correo y elige una contraseña. Después escribe el código que llegue a ese correo.';
+
+  @override
+  String get passwordLength => 'De 8 a 72 caracteres';
+
+  @override
+  String get codeTitle => 'A ver ese código';
+
+  @override
+  String codeHint(String email) {
+    return 'Escribe el código que llegue a $email.';
+  }
+
+  @override
+  String get code => 'Código';
+
+  @override
+  String get confirm => 'Confirmar';
+
+  @override
+  String get noCode =>
+      '¿No llega el código? Quizá ya tienes una cuenta: entra con Google o recupera tu contraseña.';
+
+  @override
+  String get recoverPassword => 'Recuperar contraseña';
+
+  @override
+  String get sendAnotherCode => 'Enviar otro código';
+
+  @override
+  String anotherCodeIn(int seconds) {
+    return 'Podrás pedir otro código en $seconds s';
+  }
+
+  @override
+  String get anotherCodeAsked => 'Pediste otro código. Solo sirve el último.';
+
+  @override
+  String get neverConfirmed =>
+      'Este correo nunca se confirmó, así que le enviamos un código nuevo.';
+
+  @override
+  String get forgotTitle => 'A mí también me pasa';
+
+  @override
+  String get forgotHint =>
+      'Escribe tu correo. Si tiene una cuenta, le llegará un código para elegir una contraseña nueva.';
+
+  @override
+  String get sendCode => 'Enviar código';
+
+  @override
+  String get newPasswordTitle => 'Que esta no se te olvide';
+
+  @override
+  String newPasswordHint(String email) {
+    return 'Si $email tiene una cuenta, le llegará un código. Escríbelo aquí y elige una contraseña nueva.';
+  }
+
+  @override
+  String get newPassword => 'Contraseña nueva';
+
+  @override
+  String get saveAndSignIn => 'Guardar y entrar';
+
+  @override
+  String get continueInBrowser =>
+      'Sigue en el navegador y vuelve aquí cuando termines.';
+
+  @override
+  String get typeYourPassword => 'Escribe tu contraseña.';
+
+  @override
+  String get typeTheCode => 'Escribe el código del correo.';
+
+  @override
+  String get wrongPassword =>
+      'El correo o la contraseña no son correctos. Revisa los dos o recupera tu contraseña.';
+
+  @override
+  String get notConfirmed =>
+      'Este correo nunca se confirmó. Escribe su código o pide otro.';
+
+  @override
+  String get wrongCode =>
+      'Ese código no es correcto o ya no sirve. Revisa el último correo o pide otro código.';
+
+  @override
+  String get codeStillWorks =>
+      'Tu código se aceptó y todavía sirve, así que no se envió otro. Escríbelo otra vez.';
+
+  @override
+  String get weakPassword => 'Usa una contraseña de 8 a 72 caracteres.';
+
+  @override
+  String get invalidEmail =>
+      'Revisa tu correo. Debe parecerse a nombre@ejemplo.com.';
+
+  @override
+  String get serverNotReached =>
+      'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.';
+
+  @override
+  String get tooManyAttempts =>
+      'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.';
+
+  @override
+  String get googleCancelled =>
+      'No terminaste de entrar con Google. Inténtalo de nuevo o usa tu correo.';
+
+  @override
+  String get otherAccount =>
+      'Los datos de este dispositivo son de otra cuenta. Primero cierra la sesión de esa.';
+
+  @override
+  String get somethingFailed =>
+      'Algo falló. Inténtalo de nuevo. Si sigue fallando, cierra la app y vuelve a abrirla.';
+
+  @override
+  String get dataNotOpened =>
+      'No se pudieron abrir tus datos. Inténtalo de nuevo, o cierra la app y vuelve a abrirla.';
+
+  @override
+  String get tryAgain => 'Intentar de nuevo';
 }

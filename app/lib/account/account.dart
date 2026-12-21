@@ -45,6 +45,11 @@ class SessionExpired extends AccountState {
   int get hashCode => Object.hash(SessionExpired, email);
 }
 
+/// Keeps what failed for who develops the app. [error] must not repeat what a
+/// person typed as a password.
+void logAccountFailure(Object error, StackTrace stack) =>
+    log('The account', name: 'account', error: error, stackTrace: stack);
+
 /// Joins the session, the data of this device and its sync, so that the data of
 /// a person is never under the session of another.
 ///
@@ -235,7 +240,7 @@ class Account {
       await _store.forgetLeaving();
     } catch (error, stack) {
       // The next opening finishes it.
-      _log(error, stack);
+      logAccountFailure(error, stack);
     }
     _state.value = const SignedOut();
   }
@@ -285,10 +290,7 @@ class Account {
 
   /// The same for what nobody waits for.
   void _later(Future<void> Function() action) =>
-      unawaited(_inTurn(action).catchError(_log));
-
-  static void _log(Object error, StackTrace stack) =>
-      log('The account', name: 'account', error: error, stackTrace: stack);
+      unawaited(_inTurn(action).catchError(logAccountFailure));
 }
 
 /// Lets a session in only through [Account._signIn].

@@ -2133,6 +2133,294 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'You are not signed in. Go back to El Patrón to try again.'**
   String get browserNotSignedIn;
+
+  /// Below the name of the app: why it needs an account
+  ///
+  /// In en, this message translates to:
+  /// **'An account keeps your tasks and routines the same on your phone and your PC.'**
+  String get signInWhy;
+
+  /// No description provided for @continueWithGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get continueWithGoogle;
+
+  /// Between the button of Google and the email with its password
+  ///
+  /// In en, this message translates to:
+  /// **'or'**
+  String get orWithEmail;
+
+  /// No description provided for @email.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get email;
+
+  /// No description provided for @password.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get password;
+
+  /// No description provided for @showPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password'**
+  String get showPassword;
+
+  /// No description provided for @hidePassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password'**
+  String get hidePassword;
+
+  /// No description provided for @signIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get signIn;
+
+  /// A button, while the server answers
+  ///
+  /// In en, this message translates to:
+  /// **'One moment…'**
+  String get oneMoment;
+
+  /// No description provided for @forgotYourPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot your password?'**
+  String get forgotYourPassword;
+
+  /// Opens the page to create it
+  ///
+  /// In en, this message translates to:
+  /// **'Create an account'**
+  String get createAnAccount;
+
+  /// Sends the email and the password of the new account
+  ///
+  /// In en, this message translates to:
+  /// **'Create account'**
+  String get createAccount;
+
+  /// El Patrón, funny: the title of the page to create an account. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'Sign your contract'**
+  String get createAccountTitle;
+
+  /// No description provided for @createAccountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your email and choose a password. Then type the code that arrives at that email.'**
+  String get createAccountHint;
+
+  /// Below a password that the person chooses
+  ///
+  /// In en, this message translates to:
+  /// **'8 to 72 characters'**
+  String get passwordLength;
+
+  /// El Patrón, funny: the title of the page that asks for the code of an email. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'Show me the code'**
+  String get codeTitle;
+
+  /// It must not say that the code was sent: an email that has an account gets none
+  ///
+  /// In en, this message translates to:
+  /// **'Type the code that arrives at {email}.'**
+  String codeHint(String email);
+
+  /// The one of an email
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get code;
+
+  /// Sends the code
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get confirm;
+
+  /// No description provided for @noCode.
+  ///
+  /// In en, this message translates to:
+  /// **'No code? You may already have an account: sign in with Google or recover your password.'**
+  String get noCode;
+
+  /// No description provided for @recoverPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Recover password'**
+  String get recoverPassword;
+
+  /// No description provided for @sendAnotherCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Send another code'**
+  String get sendAnotherCode;
+
+  /// No description provided for @anotherCodeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'You can ask for another code in {seconds} s'**
+  String anotherCodeIn(int seconds);
+
+  /// It must not say that the code was sent: an email that has an account gets none
+  ///
+  /// In en, this message translates to:
+  /// **'You asked for another code. Only the last one works.'**
+  String get anotherCodeAsked;
+
+  /// No description provided for @neverConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'This email was never confirmed, so we sent it a new code.'**
+  String get neverConfirmed;
+
+  /// El Patrón, funny: the title of the page for who forgot the password. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'It happens to me too'**
+  String get forgotTitle;
+
+  /// No description provided for @forgotHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your email. If it has an account, a code to choose a new password will arrive.'**
+  String get forgotHint;
+
+  /// No description provided for @sendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Send code'**
+  String get sendCode;
+
+  /// El Patrón, funny: the title of the page to choose a new password. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'Do not forget this one'**
+  String get newPasswordTitle;
+
+  /// No description provided for @newPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If {email} has an account, a code will arrive. Type it here and choose a new password.'**
+  String newPasswordHint(String email);
+
+  /// No description provided for @newPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get newPassword;
+
+  /// No description provided for @saveAndSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and sign in'**
+  String get saveAndSignIn;
+
+  /// No description provided for @continueInBrowser.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue in the browser, and come back here when you finish.'**
+  String get continueInBrowser;
+
+  /// No description provided for @typeYourPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your password.'**
+  String get typeYourPassword;
+
+  /// No description provided for @typeTheCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Type the code from the email.'**
+  String get typeTheCode;
+
+  /// It must not say which of them
+  ///
+  /// In en, this message translates to:
+  /// **'That email or password is not right. Check both, or recover your password.'**
+  String get wrongPassword;
+
+  /// No description provided for @notConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'This email was never confirmed. Type its code, or ask for another.'**
+  String get notConfirmed;
+
+  /// No description provided for @wrongCode.
+  ///
+  /// In en, this message translates to:
+  /// **'That code is wrong or no longer works. Check the last email, or ask for another code.'**
+  String get wrongCode;
+
+  /// The code was right, but what came after it failed
+  ///
+  /// In en, this message translates to:
+  /// **'Your code was accepted and still works, so no other was sent. Type it again.'**
+  String get codeStillWorks;
+
+  /// No description provided for @weakPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a password of 8 to 72 characters.'**
+  String get weakPassword;
+
+  /// No description provided for @invalidEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email. It should look like name@example.com.'**
+  String get invalidEmail;
+
+  /// No description provided for @serverNotReached.
+  ///
+  /// In en, this message translates to:
+  /// **'The server cannot be reached. Check your internet and try again.'**
+  String get serverNotReached;
+
+  /// No description provided for @tooManyAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Wait a few minutes and try again.'**
+  String get tooManyAttempts;
+
+  /// No description provided for @googleCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'You did not finish signing in with Google. Try again, or use your email.'**
+  String get googleCancelled;
+
+  /// No description provided for @otherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'The data on this device belongs to another account. Sign out of that one first.'**
+  String get otherAccount;
+
+  /// No description provided for @somethingFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Something failed. Try again. If it keeps failing, close the app and open it again.'**
+  String get somethingFailed;
+
+  /// No description provided for @dataNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data could not be opened. Try again, or close the app and open it again.'**
+  String get dataNotOpened;
+
+  /// No description provided for @tryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tryAgain;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

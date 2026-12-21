@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show LazyDatabase, TableUpdate;
 import 'package:drift/native.dart';
-import 'package:el_patron/app.dart';
 import 'package:el_patron/components/choice_picker.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/settings_repository.dart';
@@ -14,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/harness.dart';
+import 'signed_in_app.dart';
 
 const phone = Size(390, 844);
 const desktop = Size(1200, 800);
@@ -40,7 +40,7 @@ void main() {
 
   /// Opens the app on [db].
   Future<void> open(WidgetTester tester) async {
-    await tester.pumpWidget(ElPatronApp(database: db));
+    await tester.pumpWidget(signedInApp(db));
     await tester.pumpAndSettle();
   }
 
@@ -245,7 +245,7 @@ void main() {
     await tester.runAsync(db.close);
     // Never closed: it never opened.
     final broken = AppDatabase(LazyDatabase(() => throw Exception('no disk')));
-    await tester.pumpWidget(ElPatronApp(database: broken));
+    await tester.pumpWidget(signedInApp(broken));
     await tester.pumpAndSettle();
     expect(find.text('Hoy'), findsNWidgets(2));
     expect(
