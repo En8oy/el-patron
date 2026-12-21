@@ -1,0 +1,69 @@
+name: Server
+
+on:
+  push:
+    paths:
+      - supabase/**
+      - app/lib/**
+      - app/test/**
+      # The version of the client of Supabase.
+      - app/pubspec.lock
+      - .github/workflows/server.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.50.3
+  # The same that app/test/server/local_server.dart asks for the keys.
+  SUPABASE_CLI: supabase@3.7.0
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache the Supabase CLI and the packages of Dart
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.pub-cache
+          key: server-${{ runner.os }}-${{ env.SUPABASE_CLI }}-${{ hashFiles('app/pubspec.lock') }}
+          restore-keys: server-${{ runner.os }}-
+
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - run: flutter pub get --enforce-lockfile
+        working-directory: app
+
+      # Without the services that no test uses.
+      - name: Start the local Supabase
+        run: npx --yes "$SUPABASE_CLI" start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,supavisor
+
+      - name: Test the database
+        run: npx --yes "$SUPABASE_CLI" test db
+
+      # Without --fail-on it reports the problems and succeeds.
+      - name: Lint the database
+        run: npx --yes "$SUPABASE_CLI" db lint --schema public,private --fail-on warning
+
+      - name: Test the app against the server
+        run: flutter test --run-skipped --tags server
+        working-directory: app
+
+      - name: Show the logs of the server
+        if: failure()
+        run: |
+          docker ps -a
+          for name in $(docker ps -a --format '{{.Names}}' --filter name=el-patron); do
+            echo "::group::$name"
+            docker logs --tail 100 "$name" 2>&1
+            echo "::endgroup::"
+          done
