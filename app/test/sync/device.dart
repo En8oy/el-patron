@@ -473,6 +473,33 @@ void mixesAreRepaired(Future<(Device, Device)> Function() open) {
         });
       }
 
+      test('entries added on both at the end share a place, $order', () async {
+        await add(a, RoutineEntry(id: 'of-a', task: task('work')));
+        await add(b, RoutineEntry(id: 'of-b', task: task('work')));
+        await settle(bFirst: bFirst);
+        List<Object?> placed(List<Map<String, Object?>> rows) => [
+          for (final row in rows)
+            if ((row['id']! as String).startsWith('of-')) row['position'],
+        ];
+        final before = (await b.rows())['routine_entries']!;
+        expect(placed(before), [2, 2]);
+
+        await b.routines.update('r', (latest) => latest.copyWith(name: 'New'));
+        expect((await b.rows())['routine_entries'], before);
+        expect(await b.pending(), 1, reason: 'only the routine');
+
+        // The first one goes between the two.
+        await b.routines.update('r', (latest) {
+          final [block, inside, ofA, ofB] = latest.entries;
+          return latest.copyWith(entries: [inside, ofA, block, ofB]);
+        });
+        final routine = (await settle(bFirst: bFirst))!;
+        expect(
+          [for (final e in routine.entries) e.id],
+          ['inside', 'of-a', 'block', 'of-b'],
+        );
+      });
+
       test('a new order, after one was removed, is the same on both, '
           '$order', () async {
         await haveTea();

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
@@ -522,12 +524,29 @@ Map<String, int> _positions(
 }) {
   final positions = <String, int>{};
   var last = -1;
+  String? previous;
   for (final id in ids) {
     final current = stored[id];
-    last = current != null && current > last ? current : last + 1;
+    final keeps =
+        current != null &&
+        (current > last ||
+            // Two devices added them. The id orders them, as in the queries.
+            current == last && previous != null && _isIdAfter(id, previous));
+    last = keeps ? current : last + 1;
     positions[id] = last;
+    previous = id;
   }
   return positions;
+}
+
+/// Whether SQLite puts the id [a] after [b]. It compares the UTF-8 bytes, which
+/// is not the order of [String.compareTo] for every character.
+bool _isIdAfter(String a, String b) {
+  final (ofA, ofB) = (utf8.encode(a), utf8.encode(b));
+  for (var i = 0; i < ofA.length && i < ofB.length; i++) {
+    if (ofA[i] != ofB[i]) return ofA[i] > ofB[i];
+  }
+  return ofA.length > ofB.length;
 }
 
 /// The base schedule of a block, or that it has none.

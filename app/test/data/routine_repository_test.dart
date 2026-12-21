@@ -310,6 +310,54 @@ void main() {
       );
     });
 
+    group('that are equal', () {
+      /// All in the same place, as when several devices add one at the end.
+      Future<void> saveTied(List<String> ids) async {
+        await routines.save(
+          simple.copyWith(
+            entries: [
+              for (final id in ids) RoutineEntry(id: id, task: english),
+            ],
+          ),
+        );
+        await db.customStatement('UPDATE routine_entries SET position = 5');
+      }
+
+      Future<List<String>> shown() async => [
+        for (final e in (await read('r'))!.entries) e.id,
+      ];
+
+      test('stay while the id gives the order', () async {
+        // The database orders by code point: Dart would put the last first.
+        await saveTied(['x', 'y', '\u{FF5E}', '\u{1F600}']);
+        final before = await stored();
+        expect(await shown(), ['x', 'y', '\u{FF5E}', '\u{1F600}']);
+        await routines.update('r', (latest) => latest.copyWith(name: 'New'));
+        expect((await read('r'))!.name, 'New');
+        expect(await stored(), before);
+      });
+
+      for (final order in [
+        ['x', 'z', 'y'],
+        ['y', 'x', 'z'],
+        ['z', 'y', 'x'],
+        ['x', 'a new one', 'y', 'z'],
+        ['x', 'zz new', 'y', 'z'],
+      ]) {
+        test('end in the order that was saved: $order', () async {
+          await saveTied(['x', 'y', 'z']);
+          await routines.save(
+            simple.copyWith(
+              entries: [
+                for (final id in order) RoutineEntry(id: id, task: english),
+              ],
+            ),
+          );
+          expect(await shown(), order);
+        });
+      }
+    });
+
     test('an entry whose task has not arrived is not written when the one '
         'before it goes', () async {
       await routines.save(
