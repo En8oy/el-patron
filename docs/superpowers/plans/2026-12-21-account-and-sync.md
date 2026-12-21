@@ -124,7 +124,7 @@ class SyncStore {
   Future<void> markSent(SyncRows sent);            // forgets those still as sent
   Future<void> applyDownloaded(SyncRows rows, {int? revision});
   Future<int> revision();                          // 0 at first
-  /// Moves back by [ahead] the waiting rows whose time is after [now], the time of the server.
+  /// Moves back by [ahead] the waiting rows whose time is after [now], the time of the server, and to [now] at most.
   Future<void> correctClock({required Duration ahead, required DateTime now});
   Future<String?> owner(); Future<String?> ownerEmail();
   Future<void> setOwner(String userId, String email);
@@ -181,8 +181,8 @@ class SyncRunner {
 ```
 
 Decisions:
-- One sync: pull until `more` is false, which also gives how far ahead the clock of the device is; then, while something waits, `correctClock` when it is ahead (never when behind) and send `nextToSend`, apply the answer, then `markSent`; then pull until `more` is false; then `repair`; if that left something waiting, once more, at most 5 rounds. Two calls at once share one run.
-- The answer of a push and its `markSent` are one transaction.
+- One sync: pull until `more` is false, which also gives how far ahead the clock of the device is; then, while something waits, `correctClock` before every send (with `ahead` 0 when the clock is right or behind, and `now` as the time of the server at that moment) and send `nextToSend`, apply the answer, then `markSent`; then pull again; then `repair`; if that left something waiting, once more, at most 5 rounds. Two calls at once share one run.
+- The answer of a push and its `markSent` are one transaction. The pages of a download are gathered and applied in one transaction, so the person never edits half of it.
 - The runner syncs on `start`, `settle` after the last change, on `api.changes`, when the app returns to the foreground, and on `syncNow`. After a failure it waits 5 s, doubling up to 5 minutes; `Offline` and `ServerFailure` retry, `SessionEnded` and `AppTooOld` wait for `start` or `syncNow`.
 - `SupabaseSyncApi` maps: no connection or timeout (30 s), `Offline`; HTTP 401, `SessionEnded`; 426, `AppTooOld`; the rest, `ServerFailure`. `changes` listens to the row of `accounts` with Realtime, and also emits when the channel connects again.
 - `config.dart`: `supabaseUrl` and `supabaseKey` from `String.fromEnvironment`, with the local address and an empty key as defaults until Task 10.
@@ -211,7 +211,7 @@ Only live entries of live routines are looked at, from one reading of the stored
 
 A row that is **missing**, not marked deleted, is never a reason to repair: it may still be on its way.
 
-Decisions: a repaired row gets the stored `updatedAt` plus 1 microsecond, never now. A schedule created by a repair has the id `Uuid().v5(Namespace.url.value, 'el-patron:own-schedule:<entry id>')`; if that row exists and is deleted, append `:2`, and so on. One run is one batch. Running it again changes nothing.
+Decisions: a repaired row gets the stored `updatedAt` plus 1 microsecond, never now. A schedule created by a repair has the id `Uuid().v5(Namespace.url.value, 'el-patron:own-schedule:<entry id>')`; if that row exists and is deleted, append `:2`, and so on. One run is one batch. Running it again changes nothing. Also, `RoutineRepository.save` keeps the stored entries whose task row is missing: they may be on their way, and the person never saw them.
 
 - [ ] **Step 1:** Write the tests: one for each row of the table; `'a missing row is not repaired'`; `'two databases with the same rows end with the same rows, times included'`; `'an earlier edit that arrives later beats the repair'` (edit at 9:00 offline, repair at 10:00 on the other); `'two blocks inside each other both come out'`; `'a second run changes nothing'`.
 - [ ] **Step 2:** `flutter test test/data/repair_test.dart`. Expected: FAIL. Implement. Expected: PASS.
