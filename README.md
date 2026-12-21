@@ -14,8 +14,9 @@ characters.
 
 - Only the first sign-in on a device needs internet. After it the app works with
   or without it, and sends your changes when it can.
-- Signing out deletes the tasks and routines from that device. They stay in your
-  account. Language and appearance stay on each device.
+- Signing out deletes the tasks and routines from that device, after sending to
+  your account the changes not sent yet. If some cannot be sent, the app warns
+  you first. Language and appearance stay on each device.
 - You can delete your account, with everything in it, from Settings.
 
 There is no hosted server yet: for now the app uses a Supabase that runs on your

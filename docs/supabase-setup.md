@@ -34,34 +34,38 @@ Google works, once you do steps 1 to 4 and 7.
 
 Google Cloud is where Google learns about the app.
 
-1. Open <https://console.cloud.google.com/> and sign in with your Google
-   account. Accept the terms if it asks.
-2. Open <https://console.cloud.google.com/projectcreate>.
-3. In **Project name**, type `El Patron`.
-4. Click **Create**, and wait until it finishes.
-5. At the top of the page, check that `El Patron` is the chosen project. If it
-   is not, click the name shown there and choose it. The next steps apply to
-   the chosen project.
+1. Open <https://console.cloud.google.com/>.
+2. Sign in with your Google account.
+3. Accept the terms, if it asks.
+4. Open <https://console.cloud.google.com/projectcreate>.
+5. In **Project name**, type `El Patron`.
+6. Click **Create**.
+7. Wait until it finishes.
+8. At the top of the page, check that `El Patron` is the chosen project. The
+   next steps apply to the chosen one. If it is another, click its name and
+   choose `El Patron`.
 
 ## 2. Say who the app is and who can use it
 
 1. Open <https://console.cloud.google.com/auth/overview>.
 2. Click **Get started**.
 3. Under **App Information**, type `El Patrón` in **App name**.
-4. Choose your email in **User support email**, and click **Next**.
-5. Under **Audience**, choose **External**, and click **Next**.
-6. Under **Contact Information**, type your email, and click **Next**.
-7. Accept the Google API Services User Data Policy, click **Continue**, and then
-   **Create**.
-8. Open <https://console.cloud.google.com/auth/audience>.
-9. Under **Test users**, click **Add users**.
-10. Type the Google address of each person who will try the app, yours too.
-11. Click **Save**.
+4. Choose your email in **User support email**.
+5. Click **Next**.
+6. Under **Audience**, choose **External**.
+7. Click **Next**.
+8. Under **Contact Information**, type your email.
+9. Click **Next**.
+10. Accept the Google API Services User Data Policy.
+11. Click **Continue**.
+12. Click **Create**.
 
-While the app is in **Testing**, only those addresses can sign in with Google,
-and there can be at most 100
-([Google's help](https://support.google.com/cloud/answer/15549945)). Before
-opening the app to everyone, publish it from that same page.
+Leave the publishing status in **Testing**, and add no test users. The app asks
+Google only for the name and the email address, and for those Testing does not
+limit who can sign in: nobody has to be in the list, nobody sees a warning, and
+the permission does not expire after seven days
+([Google's help](https://support.google.com/cloud/answer/15549945)). If the app
+ever asks for more, the limits of Testing apply.
 
 ## 3. Create the Google client
 
@@ -105,12 +109,14 @@ The secret never goes into the repository, nor into the app.
 
 1. Open `https://supabase.com/dashboard/project/<project ref>/auth/providers`.
 2. Check that new users can sign up.
-3. Check that **Confirm email** is on, and save.
-4. Open the **Email** provider on the same page.
-5. Set the minimum password length to `8`. The app accepts 8 to 72 characters.
-6. Set the length of the email code to `6`, and its expiration to `3600`
-   seconds. The emails say that the code works for one hour.
-7. Click **Save**.
+3. Check that **Confirm email** is on.
+4. Click **Save**.
+5. Open the **Email** provider on the same page.
+6. Set the minimum password length to `8`. The app accepts 8 to 72 characters.
+7. Set the length of the email code to `6`.
+8. Set the expiration of the code to `3600` seconds. The emails say that it works
+   for one hour.
+9. Click **Save**.
 
 ### Return addresses
 
@@ -119,9 +125,10 @@ in this list.
 
 1. Open
    `https://supabase.com/dashboard/project/<project ref>/auth/url-configuration`.
-2. In **Site URL**, type `http://localhost:47821/sign-in` and save. The app has
-   no website: this is where it waits on a PC.
-3. Under **Redirect URLs**, add these four, exactly as written, and save:
+2. In **Site URL**, type `http://localhost:47821/sign-in`. The app has no
+   website: this is where it waits on a PC.
+3. Click **Save**.
+4. Under **Redirect URLs**, add these four, exactly as written:
 
    ```
    http://localhost:47821/sign-in?state=*
@@ -129,6 +136,8 @@ in this list.
    http://localhost:47823/sign-in?state=*
    dev.elpatron.app://sign-in?state=*
    ```
+
+5. Save the list.
 
 The first three are for Windows and Linux, which use the first of those ports
 that is free. The last one is for Android.
@@ -140,13 +149,14 @@ You need an account in a service that sends email over SMTP.
 has its own conditions, prices and limits, and usually asks you to prove that
 the sending address is yours.
 
-1. In that service, create the SMTP credentials. Note the host, the port, the
-   user and the password, and the address that the emails will come from.
-2. Open `https://supabase.com/dashboard/project/<project ref>/auth/smtp`.
-3. Turn on custom SMTP.
-4. Fill in the sender address, the sender name (`El Patrón`), the host, the
+1. In that service, create the SMTP credentials.
+2. Note the host, the port, the user, the password and the address that the
+   emails will come from.
+3. Open `https://supabase.com/dashboard/project/<project ref>/auth/smtp`.
+4. Turn on custom SMTP.
+5. Fill in the sender address, the sender name (`El Patrón`), the host, the
    port, the user and the password.
-5. Click **Save**.
+6. Click **Save**.
 
 Supabase then limits the project to 30 emails an hour. You can change that in
 `https://supabase.com/dashboard/project/<project ref>/auth/rate-limits`.
@@ -167,23 +177,24 @@ Two templates change. The app asks for the code, so the email must show
 4. In the source of the body, delete what is there and paste the whole content of
    [`supabase/templates/confirmation.html`](../supabase/templates/confirmation.html).
 5. Click **Save**.
-6. Go back and open **Reset password**.
-7. In **Subject**, paste:
+6. Go back to the list of templates.
+7. Open **Reset password**.
+8. In **Subject**, paste:
 
    ```
    Your code for a new password · Tu código para una contraseña nueva
    ```
 
-8. In the body, delete what is there and paste the whole content of
+9. In the body, delete what is there and paste the whole content of
    [`supabase/templates/recovery.html`](../supabase/templates/recovery.html).
-9. Click **Save**.
+10. Click **Save**.
 
 ## 7. Create the tables
 
 This applies the migrations of `supabase/migrations` to the hosted project. It
 needs Node.js. Run it from the root of the repository.
 
-1. Sign in to the Supabase CLI. It opens the browser.
+1. Sign in to the Supabase CLI. The command opens the browser.
 
    ```sh
    npx supabase@3.7.0 login
