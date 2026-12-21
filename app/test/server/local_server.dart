@@ -65,10 +65,7 @@ class LocalServer {
     final client = SupabaseClient(
       _url,
       _publicKey,
-      authOptions: AuthClientOptions(
-        autoRefreshToken: false,
-        pkceAsyncStorage: _Verifiers(),
-      ),
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
     );
     addTearDown(() async {
       await client.dispose();
@@ -123,6 +120,14 @@ class LocalServer {
     return link.properties.redirectTo;
   }
 
+  /// What the app gives to `SupabaseAuthApi`.
+  GoTrueClient newSession(GotrueAsyncStorage verifiers) => GoTrueClient(
+    url: '$_url/auth/v1',
+    headers: {'apikey': _publicKey},
+    autoRefreshToken: false,
+    asyncStorage: verifiers,
+  );
+
   /// The plain client: the one of Flutter needs a platform to keep the session.
   static SupabaseClient _client(String url, String key) => SupabaseClient(
     url,
@@ -157,18 +162,4 @@ class Person {
     await client.auth.signInWithPassword(email: email, password: password);
     return client;
   }
-}
-
-class _Verifiers extends GotrueAsyncStorage {
-  final _values = <String, String>{};
-
-  @override
-  Future<String?> getItem({required String key}) async => _values[key];
-
-  @override
-  Future<void> removeItem({required String key}) async => _values.remove(key);
-
-  @override
-  Future<void> setItem({required String key, required String value}) async =>
-      _values[key] = value;
 }

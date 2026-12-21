@@ -31,8 +31,9 @@ class _Server implements SyncApi {
   FakeSyncApi _open() {
     if (failure case final failure?) throw failure;
     final person = _auth.person;
-    if (!_auth.accounts.has(person)) throw const SessionEnded();
-    return FakeSyncApi(_ofPerson.putIfAbsent(person!.id, FakeServer.new));
+    if (person == null) throw const SessionEnded();
+    if (!_auth.accounts.has(person)) throw const AccountDeleted();
+    return FakeSyncApi(_ofPerson.putIfAbsent(person.id, FakeServer.new));
   }
 
   @override
@@ -58,6 +59,15 @@ class _Store extends SyncStore {
   _Store(super.db);
 
   Future<void> Function()? onStep;
+
+  /// Thrown instead of reading the owner, while it is not null.
+  Object? failure;
+
+  @override
+  Future<String?> owner() async {
+    if (failure case final failure?) throw failure;
+    return super.owner();
+  }
 
   @override
   Future<void> setOwner(String userId, String email) async {
@@ -194,6 +204,19 @@ void main() {
       expect(account.state.value, const SessionExpired('ana@example.com'));
       expect(account.sync.status.value, const Synced(null));
       expect(await rowsHere(), isNonZero);
+    });
+
+    test('can be tried again after a failure', () async {
+      final ana = await withAna();
+      await account.sync.stop();
+      launch();
+      store.failure = StateError('broken');
+      await expectLater(account.open(), throwsStateError);
+      store.failure = null;
+      await account.open();
+      expect(account.state.value, SignedIn(ana));
+      auth.change(null);
+      await until(() => account.state.value is SessionExpired);
     });
 
     test('takes the owner when the app closed before storing it', () async {
@@ -519,6 +542,95 @@ void main() {
       expect(account.state.value, const SessionExpired('ana@example.com'));
     });
 
+    test('that failed never empties the device when the session ends for '
+        'another reason', () async {
+      final ana = await withAna();
+      auth.problem = AuthProblem.offline;
+      server.failure = const Offline();
+      await expectLater(account.deleteAccount(), refuses(AuthProblem.offline));
+      await tasks.save(task('after'));
+      final before = await rowsHere();
+      auth.change(null);
+      await until(() => account.state.value is! SignedIn);
+      expect(account.state.value, const SessionExpired('ana@example.com'));
+      expect(await rowsHere(), before);
+      // Nor when it is the sync that finds it, in the next opening.
+      await account.sync.stop();
+      file.person = ana;
+      launch();
+      server.failure = const SessionEnded();
+      await account.open();
+      await until(() => account.state.value is! SignedIn);
+      expect(account.state.value, const SessionExpired('ana@example.com'));
+      expect(await rowsHere(), before);
+      // And signing in again finds the account there.
+      server.failure = null;
+      await account.auth.signIn('ana@example.com', 'password');
+      await untilSynced();
+      await pumpEventQueue();
+      expect(await store.isDeleting(), isFalse);
+      expect(servers[ana.id]!.row('tasks', 'after'), isNotNull);
+    });
+
+    test('again with a refused session does not end as deleted', () async {
+      final ana = await withAna();
+      final before = await rowsHere();
+      server.failure = const Offline();
+      auth.problem = AuthProblem.offline;
+      await expectLater(account.deleteAccount(), refuses(AuthProblem.offline));
+      auth.problem = null;
+      auth.refuseSession = true;
+      await expectLater(account.deleteAccount(), refuses(AuthProblem.unknown));
+      expect(accounts.has(ana), isTrue);
+      expect(account.state.value, const SessionExpired('ana@example.com'));
+      expect(await rowsHere(), before);
+    });
+
+    test('from another device keeps the copy', () async {
+      final ana = await withAna();
+      final before = await rowsHere();
+      accounts.delete(ana);
+      await account.sync.syncNow();
+      await until(() => account.state.value is! SignedIn);
+      expect(account.state.value, const SessionExpired('ana@example.com'));
+      expect(await rowsHere(), before);
+    });
+
+    test('a sync that ended just before a second try does not erase its '
+        'note', () async {
+      var armed = false;
+      Future<void>? second;
+      // Before the one of the account, so the second try gets its turn first.
+      account.sync.status.addListener(() {
+        if (!armed || account.sync.status.value is! Synced) return;
+        armed = false;
+        server.failure = const Offline();
+        second = expectLater(
+          account.deleteAccount(),
+          refuses(AuthProblem.offline),
+        );
+      });
+      final ana = await withAna();
+      auth.problem = AuthProblem.offline;
+      server.failure = const Offline();
+      await expectLater(account.deleteAccount(), refuses(AuthProblem.offline));
+      await until(() => account.sync.status.value is WaitingForInternet);
+      server.failure = null;
+      auth.problem = null;
+      auth.loseAnswers = true;
+      armed = true;
+      await account.sync.syncNow();
+      await until(() => second != null);
+      await second;
+      await pumpEventQueue();
+      expect(accounts.has(ana), isFalse);
+      expect(await store.isDeleting(), isTrue);
+      server.failure = null;
+      await account.sync.syncNow();
+      await until(() => account.state.value is SignedOut);
+      expect(await rowsHere(), 0);
+    });
+
     test('needs a session', () async {
       await withAna();
       auth.change(null);
@@ -616,14 +728,19 @@ void main() {
       await expectEmptied();
     });
 
-    test('and the session of a deleted account ends before opening', () async {
+    test('and without the word of the server the data stays', () async {
       await withAna();
+      final before = await rowsHere();
       await cut(2, () => account.deleteAccount());
       await account.sync.stop();
+      expect(await rowsHere(), before);
       file.person = null;
       launch();
       await account.open();
-      await expectEmptied();
+      expect(account.state.value, const SessionExpired('ana@example.com'));
+      expect(await rowsHere(), before);
+      await account.signOut();
+      expect(await rowsHere(), 0);
     });
 
     test('while the first person signs in', () async {

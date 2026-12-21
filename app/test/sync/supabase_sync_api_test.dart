@@ -30,6 +30,13 @@ String storedSession(DateTime expiresAt, {String person = 'person'}) {
   });
 }
 
+/// What the server gives when the session is renewed.
+final renewedSession = storedSession(
+  DateTime.now().add(const Duration(hours: 2)),
+);
+final renewedToken =
+    (jsonDecode(renewedSession) as Map<String, dynamic>)['access_token'];
+
 void main() {
   late List<Request> requests;
   late SupabaseClient client;
@@ -138,12 +145,12 @@ void main() {
       isA<Offline>(),
     ),
     '401 of the functions': (
-      () => json({'code': 'PT401', 'message': 'unknown_person'}, 401),
+      () => json({'code': 'PT401', 'message': 'not_signed_in'}, 401),
       isA<SessionEnded>(),
     ),
-    '401 for an expired token': (
-      () => json({'code': 'PGRST303', 'message': 'JWT expired'}, 401),
-      isA<SessionEnded>(),
+    'an account that is gone': (
+      () => json({'code': 'PT401', 'message': 'unknown_person'}, 401),
+      isA<AccountDeleted>(),
     ),
     '401 without a code': (
       () => json({'message': 'Unauthorized'}, 401),
@@ -173,6 +180,59 @@ void main() {
       await expectLater(sync.pull(0), throwsA(failure));
     });
   }
+
+  group('a token that only the server finds expired', () {
+    final page = {
+      'revision': 7,
+      'more': false,
+      'now': '2026-12-21T10:00:00Z',
+      'rows': <String, Object>{},
+    };
+
+    Future<SupabaseSyncApi> expired(
+      FutureOr<Response> Function() renewal, {
+      bool alsoNew = false,
+    }) => api((request) {
+      if (request.url.path == '/auth/v1/token') return renewal();
+      final isNew = request.headers['Authorization'] == 'Bearer $renewedToken';
+      return isNew && !alsoNew
+          ? json(page)
+          : json({'code': 'PGRST303', 'message': 'JWT expired'}, 401);
+    });
+
+    test('is renewed once, and the request repeated', () async {
+      final sync = await expired(() => json(jsonDecode(renewedSession)));
+      expect((await sync.pull(0)).revision, 7);
+      expect(requests, hasLength(3));
+      expect(client.auth.currentSession?.accessToken, renewedToken);
+    });
+
+    test('ends the session when the renewal is refused', () async {
+      final sync = await expired(
+        () => json({'code': 'refresh_token_not_found', 'message': 'No'}, 400),
+      );
+      await expectLater(sync.pull(0), throwsA(isA<SessionEnded>()));
+      expect(requests, hasLength(2));
+    });
+
+    test('is Offline when the renewal has no internet', () async {
+      final sync = await expired(
+        () => throw const SocketException('unreachable'),
+      );
+      await expectLater(sync.pull(0), throwsA(isA<Offline>()));
+      expect(client.auth.currentSession, isNotNull);
+    }, timeout: const Timeout(Duration(seconds: 40)));
+
+    test('keeps the session when the new one looks expired too', () async {
+      final sync = await expired(
+        () => json(jsonDecode(renewedSession)),
+        alsoNew: true,
+      );
+      await expectLater(sync.pull(0), throwsA(isA<ServerFailure>()));
+      expect(requests, hasLength(3));
+      expect(client.auth.currentSession, isNotNull);
+    });
+  });
 
   test('an answer that takes too long is Offline', () async {
     final sync = await api(

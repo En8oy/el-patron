@@ -10,7 +10,8 @@ import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../sync/supabase_sync_api_test.dart' show storedSession;
+import '../sync/supabase_sync_api_test.dart'
+    show renewedSession, renewedToken, storedSession;
 
 /// The return of a browser that always says yes.
 class _Door implements ReturnDoor {
@@ -36,25 +37,10 @@ class _Storage extends EmptyLocalStorage {
   }
 }
 
-class _Verifiers extends GotrueAsyncStorage {
-  final values = <String, String>{};
-
-  @override
-  Future<String?> getItem({required String key}) async => values[key];
-
-  @override
-  Future<void> removeItem({required String key}) async => values.remove(key);
-
-  @override
-  Future<void> setItem({required String key, required String value}) async =>
-      values[key] = value;
-}
-
 void main() {
   late List<Request> requests;
   late List<Uri> pages;
   late SupabaseClient client;
-  late _Verifiers verifiers;
   late _Storage storage;
 
   Future<SupabaseAuthApi> api(
@@ -64,25 +50,22 @@ void main() {
   }) async {
     requests = [];
     pages = [];
-    verifiers = _Verifiers();
     storage = _Storage();
+    final network = MockClient((request) async {
+      requests.add(request);
+      final response = await answer(request);
+      return Response.bytes(
+        response.bodyBytes,
+        response.statusCode,
+        headers: response.headers,
+        request: request,
+      );
+    });
     client = SupabaseClient(
       'http://server.test',
       'key',
-      authOptions: AuthClientOptions(
-        autoRefreshToken: false,
-        pkceAsyncStorage: verifiers,
-      ),
-      httpClient: MockClient((request) async {
-        requests.add(request);
-        final response = await answer(request);
-        return Response.bytes(
-          response.bodyBytes,
-          response.statusCode,
-          headers: response.headers,
-          request: request,
-        );
-      }),
+      authOptions: const AuthClientOptions(autoRefreshToken: false),
+      httpClient: network,
     );
     addTearDown(client.dispose);
     if (signedIn) {
@@ -104,6 +87,13 @@ void main() {
         );
         return true;
       }),
+      newSession: (verifiers) => GoTrueClient(
+        url: 'http://server.test/auth/v1',
+        headers: const {'apikey': 'key'},
+        autoRefreshToken: false,
+        httpClient: network,
+        asyncStorage: verifiers,
+      ),
       timeout: timeout,
     );
   }
@@ -136,7 +126,7 @@ void main() {
     ),
     'an email without its code': (
       () => refusal(400, 'email_not_confirmed'),
-      AuthProblem.wrongPassword,
+      AuthProblem.notConfirmed,
     ),
     'an invalid email': (
       () => refusal(400, 'validation_failed', 'Unable to validate email'),
@@ -213,11 +203,7 @@ void main() {
     );
     await auth.sendRecovery('a@b.c');
     await auth.resendSignUp('a@b.c');
-    // The new password would not be stored.
-    await expectLater(
-      auth.signUp('a@b.c', 'password'),
-      refuses(AuthProblem.tooMany),
-    );
+    await auth.signUp('a@b.c', 'password');
   });
 
   test('the limit of emails of the project is told', () async {
@@ -231,14 +217,97 @@ void main() {
     await expectLater(auth.sendRecovery('a@b.c'), refuses(AuthProblem.tooMany));
   });
 
+  group('an answer that comes too late', () {
+    for (final (name, ask) in <(String, Future<void> Function(AuthApi))>[
+      ('signing in', (auth) => auth.signIn('a@b.c', 'password')),
+      ('a new account', (auth) => auth.confirmSignUp('a@b.c', '123456')),
+      ('recovering', (auth) => auth.recover('a@b.c', '123456', 'password')),
+      ('Google', (auth) => auth.signInWithGoogle()),
+    ]) {
+      test('signs nobody in, $name', () async {
+        final late = Completer<Response>();
+        final auth = await api(
+          (_) => late.future,
+          timeout: const Duration(milliseconds: 20),
+        );
+        final people = <Person?>[];
+        final listening = auth.people.listen(people.add);
+        addTearDown(listening.cancel);
+        await expectLater(ask(auth), refuses(AuthProblem.offline));
+        late.complete(session());
+        await pumpEventQueue();
+        expect(auth.person, isNull);
+        expect(people.whereType<Person>(), isEmpty);
+      });
+    }
+  });
+
+  group('a new account', () {
+    test('ends with the password that was typed last', () async {
+      final auth = await api(
+        (request) => switch (request.url.path) {
+          '/auth/v1/verify' => session(),
+          '/auth/v1/user' => json({'id': 'person'}),
+          _ => refusal(
+            429,
+            'over_email_send_rate_limit',
+            'For security purposes, you can only request this after 9 seconds.',
+          ),
+        },
+      );
+      await auth.signUp('a@b.c', 'password 1');
+      await auth.signUp('a@b.c', 'password 2');
+      await auth.confirmSignUp('a@b.c', '123456');
+      expect(jsonDecode(requests.last.body), {'password': 'password 2'});
+      expect(auth.person?.id, 'person');
+    });
+  });
+
   group('recovering', () {
     Future<SupabaseAuthApi> recovering(Response Function() change) => api(
       (request) => switch (request.url.path) {
         '/auth/v1/verify' => session(),
         '/auth/v1/user' => change(),
+        '/auth/v1/recover' => refusal(
+          429,
+          'over_email_send_rate_limit',
+          'For security purposes, you can only request this after 9 seconds.',
+        ),
         _ => json({}),
       },
     );
+
+    test('can be tried again with the same code', () async {
+      var offline = true;
+      final auth = await recovering(
+        () => offline
+            ? throw const SocketException('unreachable')
+            : json({'id': 'person'}),
+      );
+      await expectLater(
+        auth.recover('a@b.c', '123456', 'password'),
+        refuses(AuthProblem.offline),
+      );
+      // That code is spent, and no other is on its way.
+      await expectLater(
+        auth.sendRecovery('a@b.c'),
+        refuses(AuthProblem.tooMany),
+      );
+      offline = false;
+      await auth.recover('a@b.c', '123456', 'password');
+      expect(auth.person?.id, 'person');
+      final codes = requests.where((r) => r.url.path == '/auth/v1/verify');
+      expect(codes, hasLength(1));
+    });
+
+    test('needs another code when its session ended', () async {
+      final auth = await recovering(() => refusal(403, 'session_not_found'));
+      await expectLater(
+        auth.recover('a@b.c', '123456', 'password'),
+        refuses(AuthProblem.wrongCode),
+      );
+      expect(auth.person, isNull);
+    });
 
     test('with the password they already had signs in', () async {
       final auth = await recovering(() => refusal(422, 'same_password'));
@@ -278,7 +347,6 @@ void main() {
       expect(sent['auth_code'], 'the-code');
       expect(sent['code_verifier'], isNotEmpty);
       expect('$page', isNot(contains(sent['code_verifier'] as String)));
-      expect(verifiers.values, isEmpty);
     });
 
     test('a code that is refused signs nobody in', () async {
@@ -316,9 +384,27 @@ void main() {
       await auth.deleteAccount();
     });
 
-    test('with a refused session drops it', () async {
+    test('renews a token that only the server finds expired', () async {
       final auth = await api(
-        (_) => refusal(401, 'PGRST303', 'JWT expired'),
+        (request) => switch (request) {
+          _ when request.url.path == '/auth/v1/token' => json(
+            jsonDecode(renewedSession) as Object,
+          ),
+          _ when request.headers['Authorization'] == 'Bearer $renewedToken' =>
+            Response('', 204),
+          _ => refusal(401, 'PGRST303', 'JWT expired'),
+        },
+        signedIn: true,
+      );
+      await auth.deleteAccount();
+      expect(requests, hasLength(3));
+    });
+
+    test('with a session that cannot be renewed drops it', () async {
+      final auth = await api(
+        (request) => request.url.path == '/auth/v1/token'
+            ? refusal(400, 'refresh_token_not_found')
+            : refusal(401, 'PGRST303', 'JWT expired'),
         signedIn: true,
       );
       await expectLater(auth.deleteAccount(), refuses(AuthProblem.unknown));

@@ -73,7 +73,8 @@ class Account {
   bool _syncing = false;
 
   /// Whether the server was asked to delete the account and its answer is not
-  /// known. The next sync finds out.
+  /// known. The next sync finds out: only the word of the server that the
+  /// account is gone empties this device. A session that ended proves nothing.
   bool _mayBeDeleted = false;
 
   /// [SignedOut] until [open] ends.
@@ -83,20 +84,38 @@ class Account {
   late final AuthApi auth = _AccountAuth(this);
 
   /// Finds how the device was left. Needs no internet.
+  ///
+  /// After an error it can be tried again.
   Future<void> open() => _opened ??= _open();
 
-  Future<void> _open() {
-    final opened = _inTurn(() async {
-      if (await _store.leaving() case final id?) {
-        if (_auth.person?.id == id) await _auth.signOut();
-        await _store.forgetLeaving();
-      }
-      _mayBeDeleted = await _store.isDeleting();
-      await _settle();
-    });
+  Future<void> _open() async {
+    try {
+      await _inTurn(() async {
+        if (await _store.leaving() case final id?) {
+          if (_auth.person?.id == id) await _auth.signOut();
+          await _store.forgetLeaving();
+        }
+        _mayBeDeleted = await _store.isDeleting();
+        _listen();
+        await _settle();
+      });
+    } catch (_) {
+      _stopListening();
+      _opened = null;
+      rethrow;
+    }
+  }
+
+  /// What comes is taken after the turn that calls this.
+  void _listen() {
     _people = _auth.people.listen((_) => _later(_settle));
     sync.status.addListener(_onSync);
-    return opened;
+  }
+
+  void _stopListening() {
+    unawaited(_people?.cancel());
+    _people = null;
+    sync.status.removeListener(_onSync);
   }
 
   /// Syncs, and returns how many changes are left to send.
@@ -121,7 +140,7 @@ class Account {
   }
 
   /// Deletes the account from the server, and then its data from this device.
-  /// Without the first, nothing changes here.
+  /// Without the first, nothing changes here and it throws.
   Future<void> deleteAccount() {
     _cancelGoogle();
     return _inTurn(() async {
@@ -137,7 +156,6 @@ class Account {
         // lost answer, it may be done: the sync that starts now will tell.
         if (_auth.person == null) await _setMayBeDeleted(before);
         await _settle();
-        if (_state.value is SignedOut) return;
         rethrow;
       }
     });
@@ -146,8 +164,7 @@ class Account {
   /// Stops everything, without signing out.
   Future<void> dispose() async {
     _cancelGoogle();
-    await _people?.cancel();
-    sync.status.removeListener(_onSync);
+    _stopListening();
     await _inTurn(_stopSync);
   }
 
@@ -191,13 +208,9 @@ class Account {
     if (person == null || (owner != null && owner != person.id)) {
       await _stopSync();
       if (person != null) await _auth.signOut();
-      if (owner == null) {
-        _state.value = const SignedOut();
-      } else if (person == null && _mayBeDeleted) {
-        await _leave();
-      } else {
-        _state.value = SessionExpired(await _store.ownerEmail() ?? '');
-      }
+      _state.value = owner == null
+          ? const SignedOut()
+          : SessionExpired(await _store.ownerEmail() ?? '');
       return person == null;
     }
     if (owner == null || await _store.ownerEmail() != person.email) {
@@ -242,15 +255,22 @@ class Account {
       case SignInAgain():
         _later(() async {
           // Someone may have signed in meanwhile.
-          if (sync.status.value is! SignInAgain) return;
+          final status = sync.status.value;
+          if (status is! SignInAgain) return;
           await _stopSync();
+          // On another device, whoever deleted it did not ask to empty this one.
+          if (status.accountDeleted && _mayBeDeleted) return _leave();
           // The server refuses it, so it would only fail again.
           await _auth.signOut();
           await _settle();
         });
       case Synced(at: _?) when _mayBeDeleted:
-        // The account is still there.
-        _later(() => _setMayBeDeleted(false));
+        _later(() async {
+          // The account is still there, unless it was asked for again since.
+          if (sync.status.value case Synced(at: _?)) {
+            await _setMayBeDeleted(false);
+          }
+        });
       case _:
     }
   }

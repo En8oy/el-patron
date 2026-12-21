@@ -276,6 +276,7 @@ void main() {
 
     for (final (failure, status) in const [
       (SessionEnded(), SignInAgain()),
+      (AccountDeleted(), SignInAgain(accountDeleted: true)),
       (AppTooOld(), UpdateApp()),
     ]) {
       run('$status waits for start or syncNow', (async) {
@@ -311,6 +312,7 @@ void main() {
 
   for (final (failure, status) in const [
     (SessionEnded(), SignInAgain()),
+    (AccountDeleted(), SignInAgain(accountDeleted: true)),
     (AppTooOld(), UpdateApp()),
   ]) {
     for (final (name, ask) in <(String, void Function())>[

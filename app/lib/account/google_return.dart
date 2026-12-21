@@ -147,13 +147,14 @@ class LinkDoor implements ReturnDoor {
 /// On a PC: a server that only this PC can reach.
 class LoopbackDoor implements ReturnDoor {
   /// [_texts] gives the language of the page that the browser shows at the end.
-  LoopbackDoor(this._texts);
+  LoopbackDoor(this._texts, {this._ports = ports});
 
   /// The server has these addresses in its list. See `supabase/config.jsonc`.
   static const ports = [47821, 47822, 47823];
   static const path = '/sign-in';
 
   final Future<AppTexts> Function() _texts;
+  final List<int> _ports;
   final _servers = <HttpServer>[];
   final _answers = <Future<void>>[];
 
@@ -164,7 +165,7 @@ class LoopbackDoor implements ReturnDoor {
       InternetAddress.loopbackIPv4,
       if (await _hasIPv6()) InternetAddress.loopbackIPv6,
     ];
-    for (final port in ports) {
+    for (final port in _ports) {
       if (!await _listen(addresses, port)) continue;
       for (final server in _servers) {
         server.listen(

@@ -3,12 +3,16 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:el_patron/account/account.dart';
 import 'package:el_patron/account/create_account.dart';
+import 'package:el_patron/account/google_return.dart';
+import 'package:el_patron/account/supabase_auth_api.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/sync_store.dart';
 import 'package:el_patron/sync/sync_runner.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' show Response;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../sync/supabase_sync_api_test.dart' show storedSession;
 
@@ -52,6 +56,42 @@ void main() {
     final stored = await SharedPreferences.getInstance();
     expect(stored.getString('session'), isNull);
     await account.dispose();
+    await Supabase.instance.dispose();
+  });
+
+  test('the session of a sign-in is stored for the next opening', () async {
+    SharedPreferences.setMockInitialValues({});
+    final session = storedSession(DateTime.now().add(const Duration(hours: 1)));
+    final network = MockClient(
+      (request) async => Response(session, 200, request: request),
+    );
+    final storage = SharedPreferencesLocalStorage(persistSessionKey: 'session');
+    await Supabase.initialize(
+      url: 'http://server.test',
+      publishableKey: 'key',
+      httpClient: network,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: storage,
+        detectSessionInUri: false,
+      ),
+    );
+    final auth = SupabaseAuthApi(
+      Supabase.instance.client,
+      storage,
+      GoogleSignIn(() => throw UnimplementedError(), (_) async => false),
+      newSession: (verifiers) => GoTrueClient(
+        url: 'http://server.test/auth/v1',
+        autoRefreshToken: false,
+        httpClient: network,
+        asyncStorage: verifiers,
+      ),
+    );
+    await auth.signIn('ana@example.com', 'password');
+    await pumpEventQueue();
+    final stored = await SharedPreferences.getInstance();
+    expect(stored.getString('session'), contains('"refresh_token":"refresh"'));
+    await auth.signOut();
+    expect(stored.getString('session'), isNull);
     await Supabase.instance.dispose();
   });
 }

@@ -46,7 +46,17 @@ class WaitingForInternet extends SyncStatus {
 }
 
 class SignInAgain extends SyncStatus {
-  const SignInAgain();
+  const SignInAgain({this.accountDeleted = false});
+
+  /// Whether the server said that the account no longer exists.
+  final bool accountDeleted;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SignInAgain && other.accountDeleted == accountDeleted;
+
+  @override
+  int get hashCode => Object.hash(SignInAgain, accountDeleted);
 }
 
 class UpdateApp extends SyncStatus {
@@ -264,6 +274,8 @@ class _Session {
       }
     } on SessionEnded {
       return const SignInAgain();
+    } on AccountDeleted {
+      return const SignInAgain(accountDeleted: true);
     } on AppTooOld {
       return const UpdateApp();
     } catch (error, stack) {

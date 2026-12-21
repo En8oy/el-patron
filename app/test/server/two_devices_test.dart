@@ -81,12 +81,12 @@ void main() {
     expect(await a.rows(), await b.rows());
   });
 
-  test('the session of a deleted account has ended', () async {
+  test('a deleted account is told apart from an ended session', () async {
     final person = await server.newPerson();
     final a = Device(SupabaseSyncApi(await person.signIn()));
     await a.sync();
     await person.delete();
-    await expectLater(a.sync(), throwsA(isA<SessionEnded>()));
+    await expectLater(a.sync(), throwsA(isA<AccountDeleted>()));
   });
 
   group('changes', () {

@@ -15,17 +15,57 @@ bool isOffline(Object error) => switch (error) {
   _ => false,
 };
 
-/// Whether [error] of a server function means that it refuses the session.
+/// Whether [error] of a server function means that the account of the session
+/// no longer exists.
+bool isAccountDeleted(Object error) =>
+    error is PostgrestException &&
+    error.code == 'PT401' &&
+    error.message == 'unknown_person';
+
+/// Whether [error] of [requestAs] means that the session ended.
 bool isSessionRefused(Object error) => switch (error) {
+  SessionEnded() => true,
   // The client only gives the HTTP status when the body has no code.
-  PostgrestException(
-    code: '401' || 'PT401' || 'PGRST301' || 'PGRST302' || 'PGRST303',
-  ) =>
-    true,
+  PostgrestException(code: '401' || 'PT401' || 'PGRST301' || 'PGRST302') =>
+    !isAccountDeleted(error),
   // Of renewing the session.
   AuthException() => error is! AuthRetryableFetchException,
   _ => false,
 };
+
+/// Sends a request to a server function with the session of [person], and only
+/// theirs. Without it, throws [SessionEnded].
+///
+/// [send] gets the value of the header `Authorization`. When the server finds
+/// the token expired it is called again with a new one: with a clock that is
+/// behind, the client renews it too late.
+Future<T> requestAs<T>(
+  SupabaseClient client,
+  String? person,
+  Future<T> Function(String authorization) send,
+) async {
+  // Renewing it takes a while, in which another person may sign in. So the
+  // session is checked last, and the request carries that one.
+  Future<String> token() async {
+    final session = await client.auth.getSession();
+    if (session == null || session.user.id != person) {
+      throw const SessionEnded();
+    }
+    return session.accessToken;
+  }
+
+  final first = await token();
+  try {
+    return await send('Bearer $first');
+  } on PostgrestException catch (error) {
+    if (error.code != 'PGRST303') rethrow;
+  }
+  // Unless something else renewed it meanwhile.
+  if (client.auth.currentSession?.accessToken == first) {
+    await client.auth.refreshSession();
+  }
+  return send('Bearer ${await token()}');
+}
 
 /// The server functions, for the person signed in to the client.
 class SupabaseSyncApi implements SyncApi {
@@ -90,22 +130,22 @@ class SupabaseSyncApi implements SyncApi {
     // Without a session the request would go as nobody, to be refused.
     final person = _client.auth.currentSession?.user.id;
     if (person == null) throw const SessionEnded();
-    final owner = _owner == null ? person : await _owner();
-    // Renewing it takes a while, in which another person may sign in. So the
-    // session is checked last, and the request carries that one.
-    final session = await _client.auth.getSession();
-    if (session == null || session.user.id != owner) throw const SessionEnded();
-    return _client
-        .rpc<Map<String, dynamic>>(
-          function,
-          params: {'p_version': dataVersion, ...params},
-        )
-        .setHeader('Authorization', 'Bearer ${session.accessToken}')
-        .abortSignal(abort);
+    return requestAs(
+      _client,
+      _owner == null ? person : await _owner(),
+      (authorization) => _client
+          .rpc<Map<String, dynamic>>(
+            function,
+            params: {'p_version': dataVersion, ...params},
+          )
+          .setHeader('Authorization', authorization)
+          .abortSignal(abort),
+    );
   }
 
   SyncFailure _toFailure(Object error) => switch (error) {
     _ when isOffline(error) => const Offline(),
+    _ when isAccountDeleted(error) => const AccountDeleted(),
     _ when isSessionRefused(error) => const SessionEnded(),
     // The session ended on the way, so it went as nobody.
     PostgrestException(code: '42501')

@@ -40,7 +40,17 @@ Future<Account> createAccount(AppDatabase database) async {
     (page) => launchUrl(page, mode: LaunchMode.externalApplication),
   );
   return Account(
-    SupabaseAuthApi(client, storage, google),
+    SupabaseAuthApi(
+      client,
+      storage,
+      google,
+      newSession: (verifiers) => GoTrueClient(
+        url: '$supabaseUrl/auth/v1',
+        headers: const {'apikey': supabaseKey},
+        autoRefreshToken: false,
+        asyncStorage: verifiers,
+      ),
+    ),
     store,
     SyncRunner(
       store,

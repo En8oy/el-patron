@@ -21,6 +21,10 @@ enum AuthProblem {
   /// The email or the password: which of them is never known.
   wrongPassword,
 
+  /// The right password of an email whose code was never typed. A new one can
+  /// be sent with [AuthApi.resendSignUp].
+  notConfirmed,
+
   /// The code is wrong or no longer works.
   wrongCode,
   weakPassword,

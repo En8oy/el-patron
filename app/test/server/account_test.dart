@@ -38,6 +38,7 @@ class _Device {
         client,
         const EmptyLocalStorage(),
         GoogleSignIn(() => throw UnimplementedError(), (_) async => false),
+        newSession: server.newSession,
       ),
       store,
       SyncRunner(
@@ -97,6 +98,11 @@ void main() {
     expect(device.account.state.value, const SignedOut());
     await expectLater(
       auth.signIn(email, 'password'),
+      refuses(AuthProblem.notConfirmed),
+    );
+    // Only to who knows the password.
+    await expectLater(
+      auth.signIn(email, 'other password'),
       refuses(AuthProblem.wrongPassword),
     );
 
@@ -127,6 +133,18 @@ void main() {
     await other.account.auth.signIn(email, 'password');
     await other.account.sync.syncNow();
     expect((await other.tasks.watchAll().first).single.id, 'before');
+  });
+
+  test('sign up twice at once ends with the last password', () async {
+    final device = await newDevice();
+    final auth = device.account.auth;
+    await auth.signUp(email, 'password 1');
+    await auth.signUp(email, 'password 2');
+    expect(await server.emailsTo(email), hasLength(1));
+    await auth.confirmSignUp(email, await server.codeFor(email));
+    await device.account.signOut();
+    await auth.signIn(email, 'password 2');
+    expect(device.account.state.value, isA<SignedIn>());
   });
 
   test('recover and sign in with the new password', () async {

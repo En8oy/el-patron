@@ -45,10 +45,49 @@ void main() {
 
   group('on a PC', () {
     var locale = const Locale('es');
+    late bool hasIPv6;
+    late List<int> ports;
+
+    /// The addresses of localhost on this PC.
+    List<InternetAddress> loopbacks() => [
+      InternetAddress.loopbackIPv4,
+      if (hasIPv6) InternetAddress.loopbackIPv6,
+    ];
+
+    setUp(() async {
+      try {
+        await (await ServerSocket.bind(
+          InternetAddress.loopbackIPv6,
+          0,
+        )).close();
+        hasIPv6 = true;
+      } on SocketException {
+        hasIPv6 = false;
+      }
+      // Three that nobody uses.
+      final taken = <int, List<ServerSocket>>{};
+      while (taken.length < 3) {
+        final first = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        final sockets = taken[first.port] = [first];
+        if (!hasIPv6) continue;
+        try {
+          sockets.add(
+            await ServerSocket.bind(InternetAddress.loopbackIPv6, first.port),
+          );
+        } on SocketException {
+          await first.close();
+          taken.remove(first.port);
+        }
+      }
+      for (final socket in taken.values.expand((sockets) => sockets)) {
+        await socket.close();
+      }
+      ports = [...taken.keys];
+    });
 
     GoogleSignIn google({Duration limit = const Duration(minutes: 5)}) =>
         GoogleSignIn(
-          () => LoopbackDoor(() async => lookupAppTexts(locale)),
+          () => LoopbackDoor(() async => lookupAppTexts(locale), ports: ports),
           browser.open,
           limit: limit,
         );
@@ -71,20 +110,18 @@ void main() {
     }
 
     Future<void> expectFree(int port) async {
-      for (final address in [
-        InternetAddress.loopbackIPv4,
-        InternetAddress.loopbackIPv6,
-      ]) {
+      for (final address in loopbacks()) {
         await (await ServerSocket.bind(address, port)).close();
       }
     }
 
     for (final host in ['localhost', '127.0.0.1', '[::1]']) {
       test('the browser brings the code through $host', () async {
+        if (host == '[::1]' && !hasIPv6) return markTestSkipped('No IPv6');
         final code = google().code(_pageFor);
         final back = await browser.next();
         expect(back.host, 'localhost');
-        expect(back.port, 47821);
+        expect(back.port, ports[0]);
         expect(back.path, '/sign-in');
         final page = await visit(
           Uri.parse(
@@ -97,7 +134,7 @@ void main() {
         expect(page.body, contains('lang="es"'));
         expect(page.body, isNot(contains('the-code')));
         expect(page.headers.value('cache-control'), 'no-store');
-        await expectFree(47821);
+        await expectFree(ports.first);
       });
     }
 
@@ -125,7 +162,7 @@ void main() {
       expect(page.status, 200);
       expect(page.body, contains('No iniciaste sesión'));
       expect(page.body, isNot(contains('said no')));
-      await expectFree(47821);
+      await expectFree(ports.first);
     });
 
     test('cancelling frees the port, and it can start again', () async {
@@ -137,11 +174,11 @@ void main() {
       final old = await browser.next();
       signIn.cancel();
       await refused;
-      await expectFree(47821);
+      await expectFree(ports.first);
 
       final code = signIn.code(_pageFor);
       final back = await browser.next();
-      expect(back.port, 47821);
+      expect(back.port, ports[0]);
       expect(back, isNot(old));
       // The tab of the first request, in the same address.
       expect((await visit(old.and({'code': 'old'}))).status, 404);
@@ -161,7 +198,7 @@ void main() {
       await refused;
       await visit((await browser.next()).and({'code': 'second'}));
       expect(await code, 'second');
-      await expectFree(47821);
+      await expectFree(ports.first);
     });
 
     test('cancelling before the browser opens does not open it', () async {
@@ -175,7 +212,7 @@ void main() {
       );
       await refused;
       expect(browser.pages, isEmpty);
-      await expectFree(47821);
+      await expectFree(ports.first);
     });
 
     test('no answer is cancelled', () async {
@@ -183,7 +220,7 @@ void main() {
         google(limit: const Duration(milliseconds: 50)).code(_pageFor),
         _refuses(AuthProblem.cancelled),
       );
-      await expectFree(47821);
+      await expectFree(ports.first);
     });
 
     test('what is not the return is ignored', () async {
@@ -208,21 +245,21 @@ void main() {
     test('takes the next port when one is in use', () async {
       final other = await ServerSocket.bind(
         InternetAddress.loopbackIPv4,
-        47821,
+        ports[0],
       );
       addTearDown(other.close);
-      // Only in one of the two addresses of localhost.
-      final half = await ServerSocket.bind(InternetAddress.loopbackIPv6, 47822);
+      // Only in one of the addresses of localhost.
+      final half = await ServerSocket.bind(loopbacks().last, ports[1]);
       addTearDown(half.close);
       final code = google().code(_pageFor);
       final back = await browser.next();
-      expect(back.port, 47823);
+      expect(back.port, ports[2]);
       await visit(back.and({'code': 'c'}));
       expect(await code, 'c');
     });
 
     test('fails when no port is free', () async {
-      for (final port in LoopbackDoor.ports) {
+      for (final port in ports) {
         final other = await ServerSocket.bind(
           InternetAddress.loopbackIPv4,
           port,
@@ -236,7 +273,7 @@ void main() {
     test('fails when there is no browser', () async {
       browser.opens = false;
       await expectLater(google().code(_pageFor), _refuses(AuthProblem.unknown));
-      await expectFree(47821);
+      await expectFree(ports.first);
     });
   });
 

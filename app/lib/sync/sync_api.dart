@@ -54,6 +54,12 @@ class SessionEnded extends SyncFailure {
   const SessionEnded();
 }
 
+/// The account of the session no longer exists. Unlike [SessionEnded], it is
+/// the server who says it.
+class AccountDeleted extends SyncFailure {
+  const AccountDeleted();
+}
+
 /// The server no longer accepts the [dataVersion] of this app.
 class AppTooOld extends SyncFailure {
   const AppTooOld();
