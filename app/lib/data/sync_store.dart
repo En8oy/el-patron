@@ -38,12 +38,21 @@ class SyncStore {
         table.actualTableName: table,
   };
 
+  /// Runs [action] so that all it writes is kept, or nothing when it throws.
+  Future<T> transaction<T>(Future<T> Function() action) =>
+      _db.transaction(action);
+
   /// How many rows wait to be sent. Emits after each save, also when the number
   /// stays the same because a waiting row changed again.
-  Stream<int> watchPending() {
+  Stream<int> watchPending() => _countPending().watchSingle();
+
+  /// How many rows wait to be sent now.
+  Future<int> pending() => _countPending().getSingle();
+
+  Selectable<int> _countPending() {
     final count = countAll();
     final query = _db.selectOnly(_db.pendingChanges)..addColumns([count]);
-    return query.watchSingle().map((row) => row.read(count)!);
+    return query.map((row) => row.read(count)!);
   }
 
   /// The oldest batches that wait, whole, until there are [atLeast] rows or no

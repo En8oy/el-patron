@@ -1,0 +1,206 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' show ClientException;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../data/sync_store.dart';
+import 'sync_api.dart';
+
+/// The server functions, for the person signed in to the client.
+class SupabaseSyncApi implements SyncApi {
+  SupabaseSyncApi(this._client, {this._timeout = const Duration(seconds: 30)});
+
+  final SupabaseClient _client;
+  final Duration _timeout;
+
+  late final _changes = _AccountChanges(_client);
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  @override
+  Future<SyncRows> push(SyncRows changes) =>
+      _call('push_changes', {'p_changes': changes}, _toRows);
+
+  @override
+  Future<Pulled> pull(int since) => _call(
+    'pull_changes',
+    {'p_since': since},
+    (answer) => Pulled(
+      rows: _toRows(answer['rows'] as Map<String, dynamic>),
+      revision: answer['revision'] as int,
+      more: answer['more'] as bool,
+      now: DateTime.parse(answer['now'] as String),
+    ),
+  );
+
+  Future<T> _call<T>(
+    String function,
+    Map<String, dynamic> params,
+    T Function(Map<String, dynamic> answer) read,
+  ) async {
+    final abort = Completer<void>();
+    try {
+      // Without a session the request would go as nobody, to be refused.
+      if (_client.auth.currentSession == null) throw const SessionEnded();
+      final answer = await _client
+          .rpc<Map<String, dynamic>>(
+            function,
+            params: {'p_version': dataVersion, ...params},
+          )
+          .abortSignal(abort.future)
+          // Of all of it, also of renewing the session.
+          .timeout(_timeout);
+      return read(answer);
+    } on SyncFailure {
+      rethrow;
+    } catch (error, stack) {
+      if (error is TimeoutException) abort.complete();
+      Error.throwWithStackTrace(_toFailure(error), stack);
+    }
+  }
+
+  SyncFailure _toFailure(Object error) => switch (error) {
+    TimeoutException() || ClientException() || IOException() => const Offline(),
+    // The client only gives the HTTP status when the body has no code.
+    PostgrestException(
+      code: '401' || 'PT401' || 'PGRST301' || 'PGRST302' || 'PGRST303',
+    ) =>
+      const SessionEnded(),
+    // The session ended on the way, so it went as nobody.
+    PostgrestException(code: '42501')
+        when _client.auth.currentSession == null =>
+      const SessionEnded(),
+    PostgrestException(code: '426' || 'PT426') => const AppTooOld(),
+    // Of renewing the session: without a status there was no answer.
+    AuthRetryableFetchException(statusCode: null) => const Offline(),
+    AuthRetryableFetchException() => ServerFailure(error),
+    AuthException() => const SessionEnded(),
+    _ => ServerFailure(error),
+  };
+
+  static SyncRows _toRows(Map<String, dynamic> answer) => {
+    for (final MapEntry(key: table, value: rows) in answer.entries)
+      table: List<SyncRow>.from(rows as List),
+  };
+}
+
+const _firstRejoin = Duration(seconds: 5);
+const _longestRejoin = Duration(minutes: 1);
+
+/// Listens with Realtime to the row of the account, whose number moves with
+/// each change, while someone listens to [stream].
+///
+/// The client connects again by itself when the connection is lost. It does not
+/// come back when the server refuses or closes the channel, as with an expired
+/// token: then this opens another one.
+class _AccountChanges {
+  _AccountChanges(this._client);
+
+  final SupabaseClient _client;
+
+  late final _controller = StreamController<void>.broadcast(
+    onListen: _join,
+    onCancel: _leave,
+  );
+
+  Stream<void> get stream => _controller.stream;
+
+  RealtimeChannel? _channel;
+
+  /// Moves when the channel changes or is left, to ignore what comes late from
+  /// the one before.
+  int _turn = 0;
+
+  /// Whether the server is telling the changes.
+  bool _live = false;
+  int _failures = 0;
+  Timer? _rejoin;
+
+  Future<void> _join() async {
+    _drop();
+    final turn = _turn;
+    try {
+      // Renews the token if it expired.
+      final session = await _client.auth.getSession();
+      if (turn != _turn) return;
+      if (session == null) return _joinLater();
+      await _client.realtime.setAuth(session.accessToken);
+      if (turn != _turn) return;
+
+      final user = session.user.id;
+      // A name of its own: the client closes a channel with a repeated one.
+      final channel = _channel = _client.channel('account-$user-$turn');
+      channel
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'accounts',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'user_id',
+              value: user,
+            ),
+            callback: (_) {
+              if (turn == _turn) _controller.add(null);
+            },
+          )
+          .onSystemEvents((payload) {
+            if (turn == _turn) _onSystem(payload);
+          })
+          .subscribe((status, _) {
+            // Joining is not listening yet: _onSystem tells that.
+            if (turn != _turn || status == RealtimeSubscribeStatus.subscribed) {
+              return;
+            }
+            _live = false;
+            _joinLater();
+          });
+    } catch (_) {
+      // Listening is a help: without it the other triggers are left.
+      if (turn == _turn) _joinLater();
+    }
+  }
+
+  void _onSystem(dynamic payload) {
+    if (payload case {'extension': 'postgres_changes', 'status': 'ok'}) {
+      _live = true;
+      _failures = 0;
+      _rejoin?.cancel();
+      // What moved until now was not told.
+      _controller.add(null);
+    }
+  }
+
+  void _joinLater() {
+    if (_rejoin?.isActive ?? false) return;
+    var delay = _firstRejoin * (1 << _failures.clamp(0, 10));
+    if (delay > _longestRejoin) delay = _longestRejoin;
+    _failures++;
+    _rejoin = Timer(delay, () {
+      if (_live) return;
+      if (_channel != null && !_client.realtime.isConnected) {
+        // The client is on it, and joins the channel again when it connects.
+        _joinLater();
+      } else {
+        unawaited(_join());
+      }
+    });
+  }
+
+  void _leave() {
+    _drop();
+    _failures = 0;
+  }
+
+  void _drop() {
+    _turn++;
+    _live = false;
+    _rejoin?.cancel();
+    final channel = _channel;
+    _channel = null;
+    // Without waiting: it may take as long as the network does.
+    if (channel != null) unawaited(_client.removeChannel(channel));
+  }
+}

@@ -1,0 +1,5 @@
+# Options of the tests: https://github.com/dart-lang/test/blob/master/pkgs/test/doc/configuration.md
+tags:
+  # Uses the local Supabase, so it is left out by default.
+  server:
+    skip: "Needs the local Supabase: flutter test --run-skipped --tags server"
