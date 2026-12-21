@@ -237,6 +237,149 @@ void main() {
     });
   });
 
+  group('the block and the own schedule of an entry count as one', () {
+    /// When all was stored: ahead, as for a clock that is slow. The schedules
+    /// a bit later, to see that both rows take the same time.
+    const entriesAt = '2100-01-01T00:00:00.000Z';
+    const schedulesAt = '2100-01-01T00:00:00.500Z';
+
+    setUp(() async {
+      await routines.save(weekdayPlan);
+      await db.customStatement('UPDATE routine_entries SET updated_at = ?', [
+        entriesAt,
+      ]);
+      await db.customStatement('UPDATE schedules SET updated_at = ?', [
+        schedulesAt,
+      ]);
+    });
+
+    Future<(DateTime, DateTime)> times() async {
+      final entry = await (db.select(
+        db.routineEntries,
+      )..where((e) => e.id.equals('e-pushups'))).getSingle();
+      final own = await (db.select(
+        db.schedules,
+      )..where((s) => s.id.equals(entry.ownScheduleId!))).getSingle();
+      return (entry.updatedAt, own.updatedAt);
+    }
+
+    Future<void> replace({String? block, Schedule? own}) => routines.update(
+      'r',
+      (latest) => latest.copyWith(
+        entries: [
+          for (final e in latest.entries)
+            e.id == 'e-pushups'
+                ? RoutineEntry(
+                    id: e.id,
+                    task: e.task,
+                    blockEntryId: block,
+                    ownSchedule: own,
+                  )
+                : e,
+        ],
+      ),
+    );
+
+    final both = DateTime.parse(schedulesAt)
+        .add(const Duration(milliseconds: 1));
+
+    test('a new block stamps both', () async {
+      await replace(own: hourlyInBlock);
+      expect(await times(), (both, both));
+    });
+
+    test('new hours stamp both', () async {
+      await replace(block: 'e-work', own: evenings);
+      expect(await times(), (both, both));
+    });
+
+    test('the release from a removed block stamps both', () async {
+      await routines.removeEntry('e-work');
+      expect(await times(), (both, both));
+    });
+
+    test('a new position stamps only the entry', () async {
+      await routines.update(
+        'r',
+        (latest) => latest.copyWith(entries: [...latest.entries.reversed]),
+      );
+      expect(await times(), (
+        DateTime.parse(entriesAt).add(const Duration(milliseconds: 1)),
+        DateTime.parse(schedulesAt),
+      ));
+    });
+
+    test('keeping the usual schedule stamps only who inherited it', () async {
+      final before = await times();
+      await routines.keepUsualSchedule('stretch');
+      expect((await read('r'))!.entries[2].ownSchedule, hourlyInBlock);
+      expect((await read('r'))!.entries[2].blockEntryId, 'e-work');
+      expect(await times(), before);
+    });
+  });
+
+  group('while a row of a deleted block has not arrived', () {
+    for (final (table, id) in [
+      ('tasks', "'work'"),
+      ('schedules', "(SELECT usual_schedule_id FROM tasks WHERE id = 'work')"),
+      ('routine_entries', "'e-work'"),
+    ]) {
+      test('its entries stay in it: $table', () async {
+        await routines.save(weekdayPlan);
+        await db.customStatement(
+          "UPDATE routine_entries SET deleted_at = '2026-12-15T09:00:00.000Z' "
+          "WHERE id = 'e-work'",
+        );
+        await db.customStatement('DELETE FROM $table WHERE id = $id');
+        final before = await db.select(db.routineEntries).get();
+        await routines.update('r', (latest) => latest.copyWith(name: 'New'));
+        expect((await read('r'))!.name, 'New');
+        final after = await db.select(db.routineEntries).get();
+        expect(
+          [for (final e in after) (e.id, e.blockEntryId, e.ownScheduleId)],
+          [for (final e in before) (e.id, e.blockEntryId, e.ownScheduleId)],
+        );
+      });
+    }
+
+    test('they take the hours of the block when its own are known', () async {
+      await routines.save(
+        weekdayPlan.copyWith(
+          entries: [
+            RoutineEntry(
+              id: 'e-work',
+              task: work,
+              ownSchedule: work.usualSchedule,
+            ),
+            ...weekdayPlan.entries.skip(1),
+          ],
+        ),
+      );
+      await db.customStatement(
+        "UPDATE routine_entries SET deleted_at = '2026-12-15T09:00:00.000Z' "
+        "WHERE id = 'e-work'",
+      );
+      await db.customStatement("DELETE FROM tasks WHERE id = 'work'");
+      await routines.update('r', (latest) => latest);
+      expect(await read('r'), withoutWork);
+    });
+
+    test('an own schedule that has not arrived stays linked', () async {
+      await routines.save(weekdayPlan);
+      final row = await (db.select(
+        db.routineEntries,
+      )..where((e) => e.id.equals('e-pushups'))).getSingle();
+      await db.customStatement('DELETE FROM schedules WHERE id = ?', [
+        row.ownScheduleId,
+      ]);
+      await routines.update('r', (latest) => latest.copyWith(name: 'New'));
+      final after = await (db.select(
+        db.routineEntries,
+      )..where((e) => e.id.equals('e-pushups'))).getSingle();
+      expect(after, row);
+    });
+  });
+
   group('an entry whose task has not arrived', () {
     /// [weekdayPlan] where the task of [id] is not here yet.
     Future<RoutineEntryRow> hide(String id, String taskId) async {

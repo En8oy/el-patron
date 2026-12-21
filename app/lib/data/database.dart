@@ -260,12 +260,15 @@ class AppDatabase extends _$AppDatabase {
   /// that [SyncedTable.updatedAt] only moves on real changes. Throws when the
   /// row is deleted: a deletion is final.
   ///
-  /// The time of the change is now, unless a repair gives its own in [at].
+  /// The time of the change is now, unless [at] gives another: the one of a
+  /// repair, or the one that several rows share. With [evenIfSame] the row
+  /// takes that time although nothing else changes, for rows that count as one.
   Future<void> put<T extends SyncedTable, R extends Insertable<R>>(
     TableInfo<T, R> table,
     String id,
     Insertable<R> row, {
     DateTime? at,
+    bool evenIfSame = false,
   }) => saving(() async {
     final (idName, updatedName, deletedName) = _syncedNames(table);
     final columns = {...row.toColumns(false), idName: Variable<String>(id)};
@@ -277,13 +280,16 @@ class AppDatabase extends _$AppDatabase {
       if ((storedColumns[deletedName] as Variable?)?.value != null) {
         throw StateError('The row $id of ${table.actualTableName} is deleted');
       }
-      if (columns.entries.every((c) => storedColumns[c.key] == c.value)) return;
+      if (!evenIfSame &&
+          columns.entries.every((c) => storedColumns[c.key] == c.value)) {
+        return;
+      }
       storedTime = (storedColumns[updatedName]! as Variable<DateTime>).value;
     }
     await into(table).insertOnConflictUpdate(
       RawValuesInsertable({
         ...columns,
-        updatedName: Variable(at?.toUtc() ?? _nowOrAfter(storedTime)),
+        updatedName: Variable(at?.toUtc() ?? timeOfChange([storedTime])),
       }),
     );
     await _list(table, id);
@@ -305,7 +311,9 @@ class AppDatabase extends _$AppDatabase {
             .get();
     for (final row in live) {
       final id = row.read(t.id)!;
-      final time = Variable(at?.toUtc() ?? _nowOrAfter(row.read(t.updatedAt)));
+      final time = Variable(
+        at?.toUtc() ?? timeOfChange([row.read(t.updatedAt)]),
+      );
       await (update(table)..where((t) => t.id.equals(id))).write(
         RawValuesInsertable({updatedName: time, deletedName: time}),
       );
@@ -315,32 +323,41 @@ class AppDatabase extends _$AppDatabase {
 
   /// Stores the [schedule] of a task or entry whose current one is
   /// [currentId], and returns the id to keep. A null [schedule] deletes it. A
-  /// current one that is already deleted is replaced by a new one.
-  Future<String?> putSchedule(String? currentId, Schedule? schedule) =>
-      saving(() async {
-        if (schedule == null) {
-          if (currentId != null) await softDelete(schedules, [currentId]);
-          return null;
-        }
-        final current = currentId == null
-            ? null
-            : await (select(
-                schedules,
-              )..where((s) => s.id.equals(currentId))).getSingleOrNull();
-        final id = currentId == null || current?.deletedAt != null
-            ? newId()
-            : currentId;
-        await put(
-          schedules,
-          id,
-          SchedulesCompanion(
-            weekdays: Value(schedule.weekdays),
-            frequency: Value(schedule.frequency),
-            reminderMinutes: Value(schedule.reminderMinutes),
-          ),
-        );
-        return id;
-      });
+  /// current one that is already deleted is replaced by a new one. [at] and
+  /// [evenIfSame] are as in [put].
+  Future<String?> putSchedule(
+    String? currentId,
+    Schedule? schedule, {
+    DateTime? at,
+    bool evenIfSame = false,
+  }) => saving(() async {
+    if (schedule == null) {
+      if (currentId != null) {
+        await softDelete(schedules, [currentId], at: at);
+      }
+      return null;
+    }
+    final current = currentId == null
+        ? null
+        : await (select(
+            schedules,
+          )..where((s) => s.id.equals(currentId))).getSingleOrNull();
+    final id = currentId == null || current?.deletedAt != null
+        ? newId()
+        : currentId;
+    await put(
+      schedules,
+      id,
+      SchedulesCompanion(
+        weekdays: Value(schedule.weekdays),
+        frequency: Value(schedule.frequency),
+        reminderMinutes: Value(schedule.reminderMinutes),
+      ),
+      at: at,
+      evenIfSame: evenIfSame,
+    );
+    return id;
+  });
 }
 
 /// The number of the batch of one [AppDatabase.saving], once it has one.
@@ -357,14 +374,18 @@ class _Batch {
   table.asDslTable.deletedAt.name,
 );
 
-/// Now, or a bit after [stored] when that is later. With a slow clock the change
+/// The time of a change to rows that changed last at [stored]: now, or a bit
+/// after the latest of them when that is later. With a slow clock the change
 /// would look older than what it changes, and lose. The bit is longer than what
 /// repairs add, a microsecond each, so that the change also beats a repair of
-/// [stored] made on another device.
-DateTime _nowOrAfter(DateTime? stored) {
-  final now = DateTime.now().toUtc();
-  final next = stored?.toUtc().add(const Duration(milliseconds: 1));
-  return next != null && next.isAfter(now) ? next : now;
+/// those rows made on another device.
+DateTime timeOfChange(Iterable<DateTime?> stored) {
+  var time = DateTime.now().toUtc();
+  for (final last in stored) {
+    final next = last?.toUtc().add(const Duration(milliseconds: 1));
+    if (next != null && next.isAfter(time)) time = next;
+  }
+  return time;
 }
 
 extension ScheduleRowToDomain on ScheduleRow {

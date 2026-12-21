@@ -33,7 +33,8 @@ class RoutineRepository {
   /// the entries it no longer has. Tasks are only referenced: they must be
   /// saved already. Entries of a deleted task, and those already deleted, are
   /// left out. The stored entries whose task has not arrived yet, which nobody
-  /// saw, stay after the entry they followed. Throws [RoutineGone] when the
+  /// saw, stay after the entry they followed. An entry whose block is gone
+  /// leaves it, once what the block has is known. Throws [RoutineGone] when the
   /// routine was deleted.
   Future<void> save(Routine routine) => _db.saving(() async {
     final stored = await (_db.select(
@@ -60,12 +61,12 @@ class RoutineRepository {
     final entries = _releaseFromMissingBlocks(
       kept,
       unseen: unseen.keys.toSet(),
-      known: [
-        ...await _storedEntries(routine.id, {
+      blocks: {
+        ...await _storedBlocks(routine.id, {
           for (final e in kept) ?e.blockEntryId,
         }),
-        ...routine.entries,
-      ],
+        for (final e in routine.entries) e.id: (schedule: e.baseSchedule),
+      },
     );
 
     await _db.put(
@@ -334,9 +335,10 @@ class RoutineRepository {
     ];
   }
 
-  /// The entries of the routine with these [ids], deleted or not. A removed
-  /// block is still needed when a routine that points to it is saved again.
-  Future<List<RoutineEntry>> _storedEntries(
+  /// The base schedules of the entries of the routine with these [ids], deleted
+  /// or not, without those that need a row that has not arrived. A removed block
+  /// is still needed when a routine that points to it is saved again.
+  Future<Map<String, _BlockSchedule>> _storedBlocks(
     String routineId,
     Set<String> ids,
   ) async {
@@ -353,7 +355,20 @@ class RoutineRepository {
         _usualSchedules.id.equalsExp(tasks.usualScheduleId),
       ),
     ])..where(entries.routineId.equals(routineId) & entries.id.isIn(ids));
-    return [for (final row in await query.get()) ?_toEntry(row)];
+    final blocks = <String, _BlockSchedule>{};
+    for (final row in await query.get()) {
+      final entry = row.readTable(entries);
+      final task = row.readTableOrNull(tasks);
+      final inherits = entry.ownScheduleId == null;
+      final schedule = row.readTableOrNull(
+        inherits ? _usualSchedules : _ownSchedules,
+      );
+      final hasNone = inherits && task != null && task.usualScheduleId == null;
+      if (schedule != null || hasNone) {
+        blocks[entry.id] = (schedule: schedule?.toDomain());
+      }
+    }
+    return blocks;
   }
 
   /// Those of these entry [ids] that are deleted.
@@ -405,14 +420,40 @@ class RoutineRepository {
     }
   });
 
+  /// Stores [entry]. Its block and its own schedule count as one: a change to
+  /// either is a change to both rows, at the same time, so that on another
+  /// device they win or lose together. A new position is only of the entry.
   Future<void> _putEntry(
     String routineId,
     int position,
     RoutineEntry entry,
   ) async {
-    final stored = await (_db.select(
-      _db.routineEntries,
-    )..where((e) => e.id.equals(entry.id))).getSingleOrNull();
+    final found = await (_db.select(_db.routineEntries).join([
+      leftOuterJoin(
+        _ownSchedules,
+        _ownSchedules.id.equalsExp(_db.routineEntries.ownScheduleId),
+      ),
+    ])..where(_db.routineEntries.id.equals(entry.id))).getSingleOrNull();
+    final stored = found?.readTable(_db.routineEntries);
+    final own = found?.readTableOrNull(_ownSchedules);
+    final changed =
+        stored == null ||
+        stored.blockEntryId != entry.blockEntryId ||
+        own?.toDomain() != entry.ownSchedule;
+    final at = changed
+        ? timeOfChange([stored?.updatedAt, own?.updatedAt])
+        : null;
+
+    var ownScheduleId = stored?.ownScheduleId;
+    // One that has not arrived yet stays linked.
+    if (changed && (own != null || entry.ownSchedule != null)) {
+      ownScheduleId = await _db.putSchedule(
+        ownScheduleId,
+        entry.ownSchedule,
+        at: at,
+        evenIfSame: true,
+      );
+    }
     await _db.put(
       _db.routineEntries,
       entry.id,
@@ -420,11 +461,11 @@ class RoutineRepository {
         routineId: Value(routineId),
         taskId: Value(entry.task.id),
         blockEntryId: Value(entry.blockEntryId),
-        ownScheduleId: Value(
-          await _db.putSchedule(stored?.ownScheduleId, entry.ownSchedule),
-        ),
+        ownScheduleId: Value(ownScheduleId),
         position: Value(position),
       ),
+      at: at,
+      evenIfSame: changed,
     );
   }
 
@@ -468,33 +509,35 @@ List<String> _withUnseen(List<String> ids, List<_LiveEntry> live) {
   return order;
 }
 
+/// The base schedule of a block, or that it has none.
+typedef _BlockSchedule = ({Schedule? schedule});
+
 /// Takes out of their block the [entries] whose block is not among them, nor
 /// among the [unseen] ones. Those that borrowed its days or window keep them in
-/// a schedule of their own; the rest go on as they were. [known] is where the
-/// missing blocks are looked up; the last one with an id counts.
+/// a schedule of their own; the rest go on as they were. [blocks] is where the
+/// missing ones are looked up. One that is not there has something on its way,
+/// so its entries wait inside.
 List<RoutineEntry> _releaseFromMissingBlocks(
   List<RoutineEntry> entries, {
   required Set<String> unseen,
-  required List<RoutineEntry> known,
+  required Map<String, _BlockSchedule> blocks,
 }) {
   final present = {for (final e in entries) e.id, ...unseen};
-  final blocks = {for (final e in known) e.id: e};
   return [
     for (final entry in entries)
-      if (entry.blockEntryId == null || present.contains(entry.blockEntryId))
-        entry
+      if (blocks[entry.blockEntryId] case final block?
+          when !present.contains(entry.blockEntryId))
+        RoutineEntry(
+          id: entry.id,
+          task: entry.task,
+          ownSchedule:
+              borrowedFrom(block.schedule, by: entry.baseSchedule) ??
+              entry.ownSchedule,
+        )
       else
-        _release(entry, blocks[entry.blockEntryId]),
+        entry,
   ];
 }
-
-RoutineEntry _release(RoutineEntry entry, RoutineEntry? block) => RoutineEntry(
-  id: entry.id,
-  task: entry.task,
-  ownSchedule:
-      borrowedFrom(block?.baseSchedule, by: entry.baseSchedule) ??
-      entry.ownSchedule,
-);
 
 /// The schedule of its own that an entry needs when it leaves its block: the
 /// one it follows, with what it took from the one of the [block]. Null when it

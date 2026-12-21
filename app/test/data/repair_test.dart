@@ -446,13 +446,7 @@ void main() {
     final a = await withPlan();
     await delete(a, 'tasks', 'work');
     await delete(a, 'tasks', 'english');
-    await a.db.customStatement(
-      'INSERT INTO pending_changes (table_name, row_id, batch) '
-      "SELECT 'routine_entries', id, 1 FROM routine_entries",
-    );
     final b = device();
-    final rows = await a.store.nextToSend();
-    expect(rows['routine_entries'], hasLength(4));
     // The same rows, stored in another order and at another moment.
     for (final MapEntry(key: table, value: ofTable)
         in (await a.rows()).entries) {
@@ -616,6 +610,13 @@ void main() {
         expect(await d.pending(), 0);
         expect(await d.rows(), await devices.first.rows());
         expect(await repair(d), isFalse);
+      }
+      for (final routine in await devices.first.routines.watchAll().first) {
+        for (final e in routine.entries) {
+          if (e.blockEntryId == null) continue;
+          expect(routine.blockOf(e)?.isBlock, isTrue, reason: e.id);
+          expect(e.isBlock, isFalse, reason: e.id);
+        }
       }
       expect(server.revision, revision, reason: 'nobody answers any more');
     });

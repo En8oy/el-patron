@@ -336,6 +336,113 @@ void mixesAreRepaired(Future<(Device, Device)> Function() open) {
       });
     }
 
+    for (final bFirst in [false, true]) {
+      final order = bFirst ? 'B first' : 'A first';
+      const gym = Schedule(
+        weekdays: {6},
+        frequency: Block(Window(ClockTime(18, 0), ClockTime(20, 0))),
+      );
+      const halfHourly = Schedule(weekdays: {}, frequency: Every(30));
+
+      RoutineEntry tea({String? block = 'block', Schedule own = _borrowing}) =>
+          RoutineEntry(
+            id: 'tea',
+            task: task('tea'),
+            blockEntryId: block,
+            ownSchedule: own,
+          );
+
+      Future<void> replace(Device device, RoutineEntry entry) =>
+          device.routines.update(
+            'r',
+            (latest) => latest.copyWith(
+              entries: [
+                for (final e in latest.entries) e.id == entry.id ? entry : e,
+              ],
+            ),
+          );
+
+      Future<RoutineEntry> settledTea() async =>
+          (await settle(bFirst: bFirst))!.entries
+              .firstWhere((e) => e.id == 'tea');
+
+      /// Both have the entries `gym`, a block, and `tea`, inside `block`.
+      Future<void> haveTea() async {
+        await a.tasks.save(task('gym', usual: gym));
+        await a.tasks.save(task('tea'));
+        await add(
+          a,
+          RoutineEntry(
+            id: 'gym',
+            task: task('gym', usual: gym),
+          ),
+        );
+        await add(a, tea());
+        await a.sync();
+        await b.sync();
+      }
+
+      test('an entry moved to another block takes nothing from the deleted '
+          'one, $order', () async {
+        await haveTea();
+        await a.routines.removeEntry('block');
+        await replace(b, tea(block: 'gym'));
+        final entry = await settledTea();
+        expect(entry.blockEntryId, 'gym');
+        expect(entry.ownSchedule, _borrowing);
+      });
+
+      test('an entry moved after another device repaired it takes nothing from '
+          'the deleted block, $order', () async {
+        await b.tasks.save(task('gym', usual: gym));
+        await b.tasks.save(task('tea'));
+        await add(
+          b,
+          RoutineEntry(
+            id: 'gym',
+            task: task('gym', usual: gym),
+          ),
+        );
+        await b.sync();
+        await a.routines.removeEntry('block');
+        await add(b, tea());
+        await b.sync();
+        await replace(b, tea(block: 'gym'));
+        final entry = await settledTea();
+        expect(entry.blockEntryId, 'gym');
+        expect(entry.ownSchedule, _borrowing);
+      });
+
+      test('an entry whose hours change while its block is deleted keeps those '
+          'of the block, $order', () async {
+        await haveTea();
+        await a.routines.removeEntry('block');
+        await replace(b, tea(own: halfHourly));
+        final entry = await settledTea();
+        expect(entry.blockEntryId, isNull);
+        expect(
+          entry.ownSchedule,
+          const Schedule(
+            weekdays: {1, 2},
+            frequency: Every(30, window: _hours),
+          ),
+        );
+      });
+
+      test('a later reorder does not beat an edit of the hours, '
+          '$order', () async {
+        await haveTea();
+        await replace(a, tea(own: halfHourly));
+        await b.routines.update(
+          'r',
+          (latest) => latest.copyWith(entries: [...latest.entries.reversed]),
+        );
+        final entry = await settledTea();
+        expect(entry.ownSchedule, halfHourly);
+        expect((await a.routines.watch('r').first)!.entries.first.id, 'tea');
+      });
+    }
+
     test('an earlier edit that arrives later beats the repair', () async {
       // B edits without internet: another task in the same block.
       await b.tasks.save(task('tea', usual: _borrowing));
