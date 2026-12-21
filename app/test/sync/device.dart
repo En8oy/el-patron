@@ -429,6 +429,69 @@ void mixesAreRepaired(Future<(Device, Device)> Function() open) {
         );
       });
 
+      for (final (name, change)
+          in <(String, List<RoutineEntry> Function(List<RoutineEntry>))>[
+            ('removing the task before it', (all) => all.sublist(1)),
+            (
+              'adding one at the end',
+              (all) => [
+                ...all,
+                RoutineEntry(
+                  id: 'new',
+                  task: task('gym', usual: gym),
+                ),
+              ],
+            ),
+          ]) {
+        test('$name does not lose the first hours of its own of an entry, '
+            '$order', () async {
+          await a.tasks.save(task('gym', usual: gym));
+          await add(
+            a,
+            RoutineEntry(
+              id: 'gym',
+              task: task('gym', usual: gym),
+            ),
+          );
+          await a.sync();
+          await b.sync();
+          await replace(
+            a,
+            RoutineEntry(
+              id: 'gym',
+              task: task('gym', usual: gym),
+              ownSchedule: evenings,
+            ),
+          );
+          await b.routines.update(
+            'r',
+            (latest) => latest.copyWith(entries: change(latest.entries)),
+          );
+          final routine = (await settle(bFirst: bFirst))!;
+          final entry = routine.entries.firstWhere((e) => e.id == 'gym');
+          expect(entry.ownSchedule, evenings);
+        });
+      }
+
+      test('a new order, after one was removed, is the same on both, '
+          '$order', () async {
+        await haveTea();
+        await a.routines.removeEntry('inside');
+        await a.sync();
+        await b.sync();
+        await b.routines.update(
+          'r',
+          (latest) => latest.copyWith(
+            entries: [latest.entries.last, ...latest.entries.take(2)],
+          ),
+        );
+        final routine = (await settle(bFirst: bFirst))!;
+        expect(
+          [for (final e in routine.entries) e.id],
+          ['tea', 'block', 'gym'],
+        );
+      });
+
       test('a later reorder does not beat an edit of the hours, '
           '$order', () async {
         await haveTea();

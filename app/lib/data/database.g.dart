@@ -1665,7 +1665,8 @@ class RoutineEntryRow extends DataClass implements Insertable<RoutineEntryRow> {
   /// Null when the entry inherits the task's usual schedule.
   final String? ownScheduleId;
 
-  /// The place in the routine, from 0.
+  /// The place in the routine: the lowest goes first. There may be gaps, and
+  /// two devices can give the same one, where the id decides.
   final int position;
   const RoutineEntryRow({
     required this.id,

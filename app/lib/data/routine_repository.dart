@@ -78,8 +78,12 @@ class RoutineRepository {
       routine.id,
       except: {for (final e in entries) e.id, ...unseen.keys},
     );
-    final order = _withUnseen([for (final e in entries) e.id], live);
-    final positions = {for (final (i, id) in order.indexed) id: i};
+    final positions = _positions(
+      _withUnseen([for (final e in entries) e.id], live),
+      stored: {
+        for (final (:entry, hasTask: _) in live) entry.id: entry.position,
+      },
+    );
     for (final entry in entries) {
       await _putEntry(routine.id, positions[entry.id]!, entry);
     }
@@ -507,6 +511,23 @@ List<String> _withUnseen(List<String> ids, List<_LiveEntry> live) {
     previous = entry.id;
   }
   return order;
+}
+
+/// The position of each of these [ids], in their order. Each keeps its [stored]
+/// one while the order allows it, so that saving does not write the entries that
+/// nobody touched: they would beat what another device changed in them.
+Map<String, int> _positions(
+  List<String> ids, {
+  required Map<String, int> stored,
+}) {
+  final positions = <String, int>{};
+  var last = -1;
+  for (final id in ids) {
+    final current = stored[id];
+    last = current != null && current > last ? current : last + 1;
+    positions[id] = last;
+  }
+  return positions;
 }
 
 /// The base schedule of a block, or that it has none.

@@ -237,6 +237,96 @@ void main() {
     });
   });
 
+  group('positions', () {
+    Future<Map<String, RoutineEntryRow>> stored() async => {
+      for (final row in await db.select(db.routineEntries).get()) row.id: row,
+    };
+
+    /// Three entries that need no block.
+    final simple = Routine(
+      id: 'r',
+      name: 'Plan',
+      entries: [
+        for (final id in ['a', 'b', 'c']) RoutineEntry(id: id, task: english),
+      ],
+    );
+    setUp(() => routines.save(simple));
+
+    test('removing an entry writes no other', () async {
+      final before = await stored();
+      await routines.removeEntry('a');
+      final after = await stored();
+      expect(after['a']!.deletedAt, isNotNull);
+      expect(after['b'], before['b']);
+      expect(after['c'], before['c']);
+    });
+
+    test('adding one at the end writes no other, also after a gap', () async {
+      await routines.removeEntry('b');
+      final before = await stored();
+      await routines.update(
+        'r',
+        (latest) => latest.copyWith(
+          entries: [
+            ...latest.entries,
+            RoutineEntry(id: 'new', task: english),
+          ],
+        ),
+      );
+      final after = await stored();
+      expect({...after}..remove('new'), before);
+      expect(after['new']!.position, 3);
+    });
+
+    test('a new order moves only what it needs', () async {
+      await routines.removeEntry('a');
+      final before = await stored();
+      final [b, c] = (await read('r'))!.entries;
+      await routines.save(simple.copyWith(entries: [c, b]));
+      final after = await stored();
+      expect(after['c'], before['c']);
+      expect(after['b']!.position, 3);
+      expect([for (final e in (await read('r'))!.entries) e.id], ['c', 'b']);
+    });
+
+    test('one added in between moves those after it', () async {
+      final [a, b, c] = simple.entries;
+      final before = await stored();
+      await routines.save(
+        simple.copyWith(
+          entries: [
+            a,
+            RoutineEntry(id: 'new', task: english),
+            b,
+            c,
+          ],
+        ),
+      );
+      final after = await stored();
+      expect(after['a'], before['a']);
+      expect(
+        [for (final e in (await read('r'))!.entries) e.id],
+        ['a', 'new', 'b', 'c'],
+      );
+    });
+
+    test('an entry whose task has not arrived is not written when the one '
+        'before it goes', () async {
+      await routines.save(
+        simple.copyWith(
+          entries: [
+            simple.entries.first,
+            RoutineEntry(id: 'unseen', task: pushUps),
+          ],
+        ),
+      );
+      await db.customStatement("DELETE FROM tasks WHERE id = 'pushups'");
+      final before = await stored();
+      await routines.removeEntry('a');
+      expect((await stored())['unseen'], before['unseen']);
+    });
+  });
+
   group('the block and the own schedule of an entry count as one', () {
     /// When all was stored: ahead, as for a clock that is slow. The schedules
     /// a bit later, to see that both rows take the same time.
@@ -399,10 +489,9 @@ void main() {
                   (e) => OrderingTerm(expression: e.id),
                 ]))
               .get();
-      expect(
-        [for (final row in rows) row.position],
-        [for (var i = 0; i < rows.length; i++) i],
-      );
+      // There may be gaps, but no two in the same place.
+      final positions = [for (final row in rows) row.position];
+      expect(positions.toSet(), hasLength(rows.length));
       return [for (final row in rows) row.id];
     }
 
