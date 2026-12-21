@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(72);
+select plan(77);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values
@@ -28,6 +28,7 @@ select ok(not has_schema_privilege('anon', 'private', 'usage'), 'anon cannot use
 
 -- The app listens to the account row, never to the synced tables.
 select ok(exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'accounts'), 'accounts is published to realtime');
+select is((select pubinsert and pubupdate and not pubdelete and not pubtruncate from pg_publication where pubname = 'supabase_realtime'), true, 'realtime broadcasts inserts and updates only');
 select is((select count(*)::int from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('tasks', 'schedules', 'routines', 'routine_entries', 'activations')), 0, 'the synced tables are not published to realtime');
 
 set local role anon;
@@ -127,6 +128,18 @@ select is(
     union all select revision from public.activations) r),
   1, 'every row of the request has the same revision');
 select is((select count(*)::int from public.routine_entries where revision = 4), 2, 'two entries share the revision');
+
+-- A repeated push of an old change cannot beat a later edit (what a device relies on).
+select is(
+  public.push_changes(4, $$ {"tasks": [{"id": "rep", "updated_at": "2026-06-01T10:00:00Z", "name": "first", "type": "normal", "closing": "c", "messages": "[]", "steps": "[]"}]} $$::jsonb),
+  '{}'::jsonb, 'a change with a past time is stored');
+select public.push_changes(4, $$ {"tasks": [{"id": "rep", "updated_at": "2026-06-02T10:00:00Z", "name": "later"}]} $$::jsonb);
+select revision as before_repeat from public.accounts \gset
+select is(
+  public.push_changes(4, $$ {"tasks": [{"id": "rep", "updated_at": "2026-06-01T10:00:00Z", "name": "first", "type": "normal", "closing": "c", "messages": "[]", "steps": "[]"}]} $$::jsonb) #>> '{tasks,0,name}',
+  'later', 'the repeated push returns the later row');
+select is((select name from public.tasks where id = 'rep'), 'later', 'the later edit stays');
+select is((select revision from public.accounts), :before_repeat::bigint, 'the revision does not move');
 
 -- Rule 3: deletions.
 select public.push_changes(4, $$ {"tasks": [{"id": "d1", "updated_at": "2026-03-01T10:00:00Z", "deleted_at": "2026-03-02T10:00:00Z",

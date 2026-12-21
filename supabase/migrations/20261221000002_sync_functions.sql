@@ -4,7 +4,9 @@
 
 -- The app listens to the row of the account to know that the revision moved.
 -- The synced tables are not published: a device downloads them with pull_changes.
+-- Only inserts and updates are broadcast: the deletion of an account is not news.
 alter publication supabase_realtime add table public.accounts;
+alter publication supabase_realtime set (publish = 'insert, update');
 
 -- Helpers live in a schema that the API does not expose.
 create schema private;
@@ -84,6 +86,8 @@ begin
     execute format('select to_jsonb(t) from public.%I t where t.user_id = $1 and t.id = $2', p_table)
       into v_current using p_user, v_change ->> 'id';
 
+    -- Note: new rows are populated from a null record, so a later column that is
+    -- not null and has a default would not get it from a request of an older app.
     -- What the request says, as the table would read it. Keys that are no
     -- column are dropped, and keys that are not mentioned stay as stored.
     execute format('select to_jsonb(r) from jsonb_populate_record(null::public.%I, $1) r', p_table)
@@ -193,6 +197,7 @@ set timezone = 'UTC'
 as $$
 declare
   v_user uuid := private.check_session(p_version);
+  v_now timestamptz := now();
   v_last bigint;
   v_more boolean;
   v_rows jsonb := '{}'::jsonb;
@@ -220,7 +225,7 @@ begin
   ) cumulative;
 
   if v_last is null then
-    return jsonb_build_object('revision', p_since, 'more', false, 'rows', jsonb_build_object(
+    return jsonb_build_object('revision', p_since, 'more', false, 'now', v_now, 'rows', jsonb_build_object(
       'tasks', '[]'::jsonb, 'schedules', '[]'::jsonb, 'routines', '[]'::jsonb,
       'routine_entries', '[]'::jsonb, 'activations', '[]'::jsonb));
   end if;
@@ -241,7 +246,7 @@ begin
     union all select 1 from public.activations where user_id = v_user and revision > v_last
   ) into v_more;
 
-  return jsonb_build_object('revision', v_last, 'more', v_more, 'rows', v_rows);
+  return jsonb_build_object('revision', v_last, 'more', v_more, 'now', v_now, 'rows', v_rows);
 end;
 $$;
 revoke execute on function public.pull_changes(int, bigint) from public, anon;
@@ -259,6 +264,8 @@ begin
   if v_user is null then
     raise exception 'not_signed_in' using errcode = 'PT401';
   end if;
+  -- Same order as push_changes: the account row first, so they cannot deadlock.
+  perform 1 from public.accounts where user_id = v_user for update;
   -- The rows of every table go with the person (on delete cascade).
   delete from auth.users where id = v_user;
   if not found then

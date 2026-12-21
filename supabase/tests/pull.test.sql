@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(25);
+select plan(29);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values
@@ -17,11 +17,14 @@ select throws_ok($$select public.pull_changes(4, 0)$$, 'PT401', null, 'a person 
 select set_config('request.jwt.claims', '{"sub":"aaaaaaaa-0000-0000-0000-00000000000a","role":"authenticated"}', true);
 select throws_ok($$select public.pull_changes(3, 0)$$, 'PT426', 'app_too_old', 'version 3: PT426');
 select throws_ok($$select public.pull_changes(4, null)$$, '22023', null, 'no starting point: 22023');
+select throws_ok($$select public.pull_changes(4, -1)$$, '22023', null, 'a negative starting point: 22023');
 
 -- Nothing yet.
-select is(public.pull_changes(4, 0),
+select is(public.pull_changes(4, 0) - 'now',
   '{"revision": 0, "more": false, "rows": {"tasks": [], "schedules": [], "routines": [], "routine_entries": [], "activations": []}}'::jsonb,
   'an empty account pulls nothing and keeps the revision');
+select is((public.pull_changes(4, 0) ->> 'now')::timestamptz, now(), 'the empty answer carries the time of the server');
+select ok((public.pull_changes(4, 0) ->> 'now') like '%+00:00', 'in UTC with an explicit zone');
 select is((public.pull_changes(4, 7)) -> 'revision', '7'::jsonb, 'with nothing new the revision is the one asked for');
 
 -- B writes, A must not see it.
@@ -38,8 +41,9 @@ select is(public.pull_changes(4, 0) #> '{rows,tasks,0}',
     "goal": null, "messages": "[ 1 ]", "steps": "[]", "usual_schedule_id": null, "supervision": "{\"a\": 1}"}'::jsonb,
   'a row comes without user_id and revision, with an explicit zone');
 select is(public.pull_changes(4, 0) -> 'revision', '1'::jsonb, 'the revision is the last one included');
+select is((public.pull_changes(4, 0) ->> 'now')::timestamptz, now(), 'an answer with rows carries the time of the server');
 select is(public.pull_changes(4, 0) -> 'more', 'false'::jsonb, 'nothing is left');
-select is(public.pull_changes(4, 1), '{"revision": 1, "more": false, "rows": {"tasks": [], "schedules": [], "routines": [], "routine_entries": [], "activations": []}}'::jsonb,
+select is(public.pull_changes(4, 1) - 'now', '{"revision": 1, "more": false, "rows": {"tasks": [], "schedules": [], "routines": [], "routine_entries": [], "activations": []}}'::jsonb,
   'asking after the last revision returns nothing');
 
 -- The zone of the session does not change the text.
