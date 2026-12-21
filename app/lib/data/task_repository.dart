@@ -46,13 +46,15 @@ class TaskRepository {
     if (stored != null && task.usualSchedule?.frequency is! Block) {
       await _checkBlockNotInUse(stored, task.usualSchedule);
     }
-    if (stored?.usualScheduleId != null && task.usualSchedule == null) {
+    var scheduleId = stored?.usualScheduleId;
+    if (task.usualSchedule case final schedule?) {
+      scheduleId = await _db.putSchedule(scheduleId, schedule);
+    } else if (await _usualScheduleOf(stored) != null) {
       await RoutineRepository(_db).keepUsualSchedule(task.id);
+      // Only unlinked, see [AppDatabase.putSchedule]. One that has not arrived
+      // yet stays linked.
+      scheduleId = null;
     }
-    final scheduleId = await _db.putSchedule(
-      stored?.usualScheduleId,
-      task.usualSchedule,
-    );
     await _db.put(
       _db.tasks,
       task.id,
@@ -98,14 +100,19 @@ class TaskRepository {
   });
 
   Future<void> _checkBlockNotInUse(TaskRow stored, Schedule? next) async {
-    final current =
-        await (_db.select(_db.schedules)
-              ..where((s) => s.id.equalsNullable(stored.usualScheduleId)))
-            .getSingleOrNull();
+    final current = await _usualScheduleOf(stored);
     if (current?.toDomain() == next) return;
     final routines = await RoutineRepository(_db)
         .routinesNeedingBlock(stored.id);
     if (routines.isNotEmpty) throw BlockInUse(stored.name, routines);
+  }
+
+  Future<ScheduleRow?> _usualScheduleOf(TaskRow? task) async {
+    final id = task?.usualScheduleId;
+    if (id == null) return null;
+    return (_db.select(
+      _db.schedules,
+    )..where((s) => s.id.equals(id))).getSingleOrNull();
   }
 
   Future<TaskRow?> _rowOf(String id) =>

@@ -323,21 +323,18 @@ class AppDatabase extends _$AppDatabase {
   });
 
   /// Stores the [schedule] of a task or entry whose current one is
-  /// [currentId], and returns the id to keep. A null [schedule] deletes it. A
-  /// current one that is already deleted is replaced by a new one. [at] and
-  /// [evenIfSame] are as in [put].
-  Future<String?> putSchedule(
+  /// [currentId], and returns the id to keep. A current one that is already
+  /// deleted is replaced by a new one. [at] and [evenIfSame] are as in [put].
+  ///
+  /// A task or entry that no longer has one is only unlinked from it: a deletion
+  /// is final, and would win over a change that another device makes later. It
+  /// is deleted together with its task or entry.
+  Future<String> putSchedule(
     String? currentId,
-    Schedule? schedule, {
+    Schedule schedule, {
     DateTime? at,
     bool evenIfSame = false,
   }) => saving(() async {
-    if (schedule == null) {
-      if (currentId != null) {
-        await softDelete(schedules, [currentId], at: at);
-      }
-      return null;
-    }
     final current = currentId == null
         ? null
         : await (select(

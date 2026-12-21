@@ -327,11 +327,11 @@ void main() {
 
     test('for a schedule, which gets a new id', () async {
       final id = await db.putSchedule(null, evenings);
-      await db.putSchedule(id, null);
+      await db.softDelete(db.schedules, [id]);
       final next = await db.putSchedule(id, evenings);
       expect(next, isNot(id));
-      expect((await raw('schedules', id!))['deleted_at'], isNotNull);
-      expect((await raw('schedules', next!))['deleted_at'], isNull);
+      expect((await raw('schedules', id))['deleted_at'], isNotNull);
+      expect((await raw('schedules', next))['deleted_at'], isNull);
     });
   });
 

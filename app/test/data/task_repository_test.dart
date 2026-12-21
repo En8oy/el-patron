@@ -111,12 +111,39 @@ void main() {
     ]);
   });
 
-  test('clearing the usual schedule deletes its row', () async {
+  test('clearing the usual schedule unlinks its row, which goes on as it '
+      'was', () async {
+    Future<Map<String, Object?>> old(String id) async =>
+        (await db
+                .customSelect("SELECT * FROM schedules WHERE id = '$id'")
+                .getSingle())
+            .data;
+    Future<String?> link() async =>
+        (await db.select(db.tasks).getSingle()).usualScheduleId;
+
     await tasks.save(gym);
+    final id = (await link())!;
+    final before = await old(id);
     await tasks.save(gym.copyWith(clearUsualSchedule: true));
     expect((await tasks.watchAll().first).single.usualSchedule, isNull);
-    final schedule = await db.select(db.schedules).getSingle();
-    expect(schedule.deletedAt, isNotNull);
+    expect(await link(), isNull);
+    expect(await old(id), before);
+
+    await tasks.save(gym);
+    expect((await tasks.watchAll().first).single, gym);
+    expect(await link(), isNot(id), reason: 'a new one');
+    expect(await old(id), before);
+  });
+
+  test('a usual schedule that has not arrived stays linked', () async {
+    await tasks.save(gym);
+    await db.customStatement('DELETE FROM schedules');
+    final before = await db.select(db.tasks).getSingle();
+    final shown = (await tasks.watchAll().first).single;
+    await tasks.save(shown.copyWith(name: 'New'));
+    final after = await db.select(db.tasks).getSingle();
+    expect(after.name, 'New');
+    expect(after.usualScheduleId, before.usualScheduleId);
   });
 
   test('names are in alphabetical order, also those with accents', () async {

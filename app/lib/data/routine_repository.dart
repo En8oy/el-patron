@@ -464,9 +464,8 @@ class RoutineRepository {
         evenIfSame: true,
       );
     } else if (entry.inherits && own != null) {
-      // Only unlinked: a deletion is final, and would win over new hours that
-      // another device gives it later. Nothing points to it any more, unless
-      // that later change wins. One that has not arrived yet stays linked.
+      // Only unlinked, see [AppDatabase.putSchedule]. One that has not arrived
+      // yet stays linked.
       ownScheduleId = null;
     }
     await _db.put(

@@ -500,6 +500,24 @@ void mixesAreRepaired(Future<(Device, Device)> Function() open) {
         );
       });
 
+      test('one removes the usual schedule and the other later edits the name '
+          'and the hours, $order', () async {
+        const newer = Schedule(
+          weekdays: {7},
+          frequency: ExactTimes([ClockTime(12, 0)]),
+        );
+        await a.tasks.save(task('english', usual: evenings));
+        await a.sync();
+        await b.sync();
+        await a.tasks.save(task('english'));
+        final edited = task('english', name: 'French', usual: newer);
+        await b.tasks.save(edited);
+        await settle(bFirst: bFirst);
+        for (final device in [a, b]) {
+          expect(await device.tasks.watchAll().first, contains(edited));
+        }
+      });
+
       for (final bLater in [true, false]) {
         test('one goes back to the usual schedule and the other changes the '
             'hours: the last one wins, ${bLater ? 'the hours' : 'the usual'}, '

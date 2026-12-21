@@ -542,7 +542,7 @@ void main() {
         await d.sync();
       }
 
-      Future<void> act(Device<FakeSyncApi> d) async {
+      Future<void> act(Device<FakeSyncApi> d, int i) async {
         final all = await d.tasks.watchAll().first;
         final routines = await d.routines.watchAll().first;
         switch (random.nextInt(14)) {
@@ -552,7 +552,15 @@ void main() {
             await d.routines.delete(any(routines).id);
           case 2 || 3 when all.isNotEmpty:
             try {
-              await d.tasks.save(task(any(all).id, usual: any(schedules)));
+              // Often without a usual schedule, or with another name.
+              final old = any(all);
+              await d.tasks.save(
+                task(
+                  old.id,
+                  name: random.nextBool() ? old.name : 'Name $i',
+                  usual: random.nextInt(3) == 0 ? null : any(schedules),
+                ),
+              );
             } on Exception {
               // Refused: a block with tasks inside.
             }
@@ -619,7 +627,7 @@ void main() {
           await d.sync();
           d.api.afterPull = null;
         } else {
-          await act(d);
+          await act(d, i);
         }
       }
       for (var i = 0; i < 3; i++) {
@@ -642,6 +650,10 @@ void main() {
       for (final e in rows['routine_entries']!) {
         if (e['deleted_at'] != null) continue;
         expect(deleted, isNot(contains(e['own_schedule_id'])));
+      }
+      for (final t in rows['tasks']!) {
+        if (t['deleted_at'] != null) continue;
+        expect(deleted, isNot(contains(t['usual_schedule_id'])));
       }
       for (final routine in await devices.first.routines.watchAll().first) {
         for (final e in routine.entries) {
