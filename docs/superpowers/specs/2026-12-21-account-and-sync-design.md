@@ -93,6 +93,7 @@ The last change wins, row by row. [Approved] In detail [Proposal]:
 
 - The server compares the update times: the newer one stays; when equal, the one already there. The device that lost receives the row that won.
 - Two changes to different rows are both kept. Two changes to the same task, such as its name and its goal, are one conflict: the last one wins whole.
+- The place of a task in a routine and its own hours there count as one: changing its block or its hours is a change to both. Changing only the order is not.
 - **A deletion is final.** What one device deleted stays deleted, even if another edited it later without internet. Otherwise a routine could come back without its tasks. This is the only case where a change made offline is dropped on purpose.
 - If something is deleted elsewhere while its form is open, saving says so and offers to save it as a new one, so what was typed is not lost.
 - A time in the future is stored as the time of the server, so a device with a wrong clock cannot win forever. The device corrects those times itself before sending, so that repeating a request does not make an old change look new.
