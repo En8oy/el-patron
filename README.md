@@ -6,6 +6,22 @@ An invasive routine reminder for Android, Windows and Linux. Find your pattern.
 see its plan for today. It does not alert you yet, and there is nothing to
 install yet: the only way to try it is to run it from source.
 
+## Your account
+
+The app needs an account, so that your phone and your PC have the same tasks and
+routines. You sign in with Google, or with an email and a password of 8 to 72
+characters.
+
+- Only the first sign-in on a device needs internet. After it the app works with
+  or without it, and sends your changes when it can.
+- Signing out deletes the tasks and routines from that device. They stay in your
+  account. Language and appearance stay on each device.
+- You can delete your account, with everything in it, from Settings.
+
+There is no hosted server yet: for now the app uses a Supabase that runs on your
+own PC. [Setting up the hosted project](docs/supabase-setup.md) lists what is
+missing.
+
 ## Run it from source
 
 Install [Flutter](https://docs.flutter.dev/install) 3.50.3 and what your
@@ -19,14 +35,37 @@ platform needs:
 - **Windows:** Visual Studio with the "Desktop development with C++" workload.
 - **Android:** the Android SDK and JDK 17, and a phone with USB debugging on.
 
-Then, from the `app` folder:
+The local server also needs [Docker](https://docs.docker.com/get-started/get-docker/),
+running, and [Node.js](https://nodejs.org/), for `npx`. Start it from the root of
+the repository. The first time it downloads several images.
+
+```sh
+npx supabase@3.7.0 start
+npx supabase@3.7.0 status    # shows the publishable key
+```
+
+Then, from the `app` folder, with that key, which begins with `sb_publishable_`:
 
 ```sh
 flutter pub get
-flutter run -d linux    # or windows, or the id that `flutter devices` shows
+flutter run -d linux --dart-define=SUPABASE_KEY=<publishable key>
 ```
 
-To build it instead:
+Use `-d windows`, or the id that `flutter devices` shows. The app looks for the
+server at `http://127.0.0.1:54321`, and `--dart-define=SUPABASE_URL=...` gives it
+another address. On an Android phone or emulator that address is the device
+itself, so send its port to your PC first:
+
+```sh
+adb reverse tcp:54321 tcp:54321
+```
+
+Create an account with any email: the local server sends nothing out, and shows
+the email with the code at <http://127.0.0.1:54324>. Signing in with Google is
+not set up in the local server. When you finish, `npx supabase@3.7.0 stop` stops
+it and keeps its data.
+
+To build it instead, adding the same `--dart-define` options:
 
 | Command | Result, inside `app` |
 |---|---|
@@ -34,7 +73,8 @@ To build it instead:
 | `flutter build windows --release` | `build/windows/x64/runner/Release/` |
 | `flutter build apk --release` | `build/app/outputs/flutter-apk/app-release.apk` |
 
-Run the tests with `flutter test`.
+Run the tests with `flutter test`. Those that need the local server are left out:
+[CONTRIBUTING.md](CONTRIBUTING.md#server-tests) explains how to run them.
 
 The sounds in `app/assets/sounds` are made by `tool/make_sounds.dart`. To change
 them, edit it and run `dart run tool/make_sounds.dart` from `app`.

@@ -37,6 +37,57 @@ After changing a table in `lib/data/database.dart`:
    dart run drift_dev schema generate drift_schemas/ test/data/schemas/
    ```
 
+4. If the table is one that syncs (`tasks`, `schedules`, `routines`,
+   `routine_entries` or `activations`), change the server too, as below.
+
+### A change to a synced table
+
+A new column needs two migrations: the local one above and one of the server.
+The server drops the keys that are no column of its table, so without the second
+one the value never reaches the other devices, and nothing fails.
+
+1. From the root of the repository, create the file and write the change in it:
+
+   ```sh
+   npx supabase@3.7.0 migration new <name>
+   ```
+
+   Let the column accept null. An older app does not send it, and the server
+   would not give it a default.
+2. Apply it to the local database with `npx supabase@3.7.0 migration up`.
+3. Set `dataVersion`, in `app/lib/sync/sync_api.dart`, to the new
+   `schemaVersion`. A test fails while they differ.
+4. Run the [server tests](#server-tests).
+
+The hosted project has to get the migration before anyone gets the app that
+sends the column. [Create the tables](docs/supabase-setup.md#7-create-the-tables)
+has the commands.
+
+## Server tests
+
+`flutter test` needs no server. The tests of the database, in `supabase/tests`,
+and those of the app tagged `server`, in `app/test/server`, need the local
+Supabase, which needs Docker running and Node.js. From the root of the
+repository:
+
+```sh
+npx supabase@3.7.0 start
+npx supabase@3.7.0 test db
+npx supabase@3.7.0 db lint --schema public,private --fail-on warning
+```
+
+Then, from `app`:
+
+```sh
+flutter test --run-skipped --tags server
+```
+
+The tests ask the running server for its keys: none is written in the
+repository. `npx supabase@3.7.0 db reset` empties the local database and applies
+the migrations again. After changing `supabase/config.jsonc` or a template, stop
+the server and start it again. GitHub Actions runs these tests in
+`.github/workflows/server.yml`.
+
 ## Commit messages
 
 We follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
