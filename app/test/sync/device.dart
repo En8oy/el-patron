@@ -500,6 +500,45 @@ void mixesAreRepaired(Future<(Device, Device)> Function() open) {
         );
       });
 
+      for (final bLater in [true, false]) {
+        test('one goes back to the usual schedule and the other changes the '
+            'hours: the last one wins, ${bLater ? 'the hours' : 'the usual'}, '
+            '$order', () async {
+          const usual = Schedule(
+            weekdays: {5},
+            frequency: ExactTimes([ClockTime(9, 0)]),
+          );
+          const newer = Schedule(
+            weekdays: {7},
+            frequency: ExactTimes([ClockTime(12, 0)]),
+          );
+          RoutineEntry entry(Schedule? own) => RoutineEntry(
+            id: 'e',
+            task: task('english', usual: usual),
+            ownSchedule: own,
+          );
+          await a.tasks.save(task('english', usual: usual));
+          await add(a, entry(evenings));
+          await a.sync();
+          await b.sync();
+
+          if (bLater) {
+            await replace(a, entry(null));
+            await replace(b, entry(newer));
+          } else {
+            await replace(b, entry(newer));
+            await replace(a, entry(null));
+          }
+          final routine = (await settle(bFirst: bFirst))!;
+          expect(routine.entries.last, entry(bLater ? newer : null));
+
+          // Hours of its own again reach the other one.
+          await replace(a, entry(evenings));
+          final again = (await settle(bFirst: bFirst))!;
+          expect(again.entries.last, entry(evenings));
+        });
+      }
+
       test('a new order, after one was removed, is the same on both, '
           '$order', () async {
         await haveTea();

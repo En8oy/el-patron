@@ -56,13 +56,14 @@ class RoutineRepository {
     ];
     final live = await _liveEntries(routine.id);
     final unseen = {
-      for (final (:entry, :hasTask) in live)
+      for (final (:entry, :hasTask, hasOwnSchedule: _) in live)
         if (!hasTask && !routine.entries.any((e) => e.id == entry.id))
           entry.id: entry,
     };
     final entries = _releaseFromMissingBlocks(
       kept,
       unseen: unseen.keys.toSet(),
+      waiting: _waitingForOwn(live),
       blocks: {
         ...await _storedBlocks(routine.id, {
           for (final e in kept) ?e.blockEntryId,
@@ -82,9 +83,7 @@ class RoutineRepository {
     );
     final positions = _positions(
       _withUnseen([for (final e in entries) e.id], live),
-      stored: {
-        for (final (:entry, hasTask: _) in live) entry.id: entry.position,
-      },
+      stored: {for (final row in live) row.entry.id: row.entry.position},
     );
     for (final entry in entries) {
       await _putEntry(routine.id, positions[entry.id]!, entry);
@@ -158,16 +157,17 @@ class RoutineRepository {
 
   /// Gives every entry that inherits the usual schedule of the task a copy of
   /// it as its own. For before the task loses it: the routines go on as they
-  /// were.
+  /// were. An entry whose own schedule has not arrived does not inherit it.
   Future<void> keepUsualSchedule(String taskId) => _db.saving(() async {
     bool inherits(RoutineEntry e) => e.task.id == taskId && e.inherits;
     for (final routine in _toRoutines(await _select().get())) {
       if (!routine.entries.any(inherits)) continue;
+      final waiting = _waitingForOwn(await _liveEntries(routine.id));
       await save(
         routine.copyWith(
           entries: [
             for (final entry in routine.entries)
-              inherits(entry)
+              inherits(entry) && !waiting.contains(entry.id)
                   ? RoutineEntry(
                       id: entry.id,
                       task: entry.task,
@@ -317,13 +317,17 @@ class RoutineRepository {
       _toRoutines(await _select(id: id).get()).singleOrNull;
 
   /// The entries of the routine that are not deleted, in their order, and
-  /// whether their task is stored, deleted or not.
+  /// whether their task and their own schedule are stored, deleted or not.
   Future<List<_LiveEntry>> _liveEntries(String routineId) async {
     final entries = _db.routineEntries;
     final tasks = _db.tasks;
     final query =
         _db.select(entries).join([
             leftOuterJoin(tasks, tasks.id.equalsExp(entries.taskId)),
+            leftOuterJoin(
+              _ownSchedules,
+              _ownSchedules.id.equalsExp(entries.ownScheduleId),
+            ),
           ])
           ..where(
             entries.routineId.equals(routineId) & entries.deletedAt.isNull(),
@@ -337,6 +341,7 @@ class RoutineRepository {
         (
           entry: row.readTable(entries),
           hasTask: row.readTableOrNull(tasks) != null,
+          hasOwnSchedule: row.readTableOrNull(_ownSchedules) != null,
         ),
     ];
   }
@@ -451,14 +456,18 @@ class RoutineRepository {
         : null;
 
     var ownScheduleId = stored?.ownScheduleId;
-    // One that has not arrived yet stays linked.
-    if (changed && (own != null || entry.ownSchedule != null)) {
+    if (entry.ownSchedule case final schedule? when changed) {
       ownScheduleId = await _db.putSchedule(
         ownScheduleId,
-        entry.ownSchedule,
+        schedule,
         at: at,
         evenIfSame: true,
       );
+    } else if (entry.inherits && own != null) {
+      // Only unlinked: a deletion is final, and would win over new hours that
+      // another device gives it later. Nothing points to it any more, unless
+      // that later change wins. One that has not arrived yet stays linked.
+      ownScheduleId = null;
     }
     await _db.put(
       _db.routineEntries,
@@ -495,14 +504,25 @@ class RoutineRepository {
   }
 }
 
-typedef _LiveEntry = ({RoutineEntryRow entry, bool hasTask});
+typedef _LiveEntry = ({
+  RoutineEntryRow entry,
+  bool hasTask,
+  bool hasOwnSchedule,
+});
+
+/// The ids of the [live] entries whose own schedule has not arrived yet. They
+/// look as if they inherited the usual one.
+Set<String> _waitingForOwn(List<_LiveEntry> live) => {
+  for (final (:entry, :hasOwnSchedule, hasTask: _) in live)
+    if (entry.ownScheduleId != null && !hasOwnSchedule) entry.id,
+};
 
 /// The [ids] to save, in their order, with those of the [live] entries without
 /// a task in between: each after the entry it followed that is still there.
 List<String> _withUnseen(List<String> ids, List<_LiveEntry> live) {
   final order = [...ids];
   String? previous;
-  for (final (:entry, :hasTask) in live) {
+  for (final (:entry, :hasTask, hasOwnSchedule: _) in live) {
     if (!order.contains(entry.id)) {
       if (hasTask) continue;
       order.insert(
@@ -556,17 +576,19 @@ typedef _BlockSchedule = ({Schedule? schedule});
 /// among the [unseen] ones. Those that borrowed its days or window keep them in
 /// a schedule of their own; the rest go on as they were. [blocks] is where the
 /// missing ones are looked up. One that is not there has something on its way,
-/// so its entries wait inside.
+/// so its entries wait inside, and so do those [waiting] for their own schedule.
 List<RoutineEntry> _releaseFromMissingBlocks(
   List<RoutineEntry> entries, {
   required Set<String> unseen,
+  required Set<String> waiting,
   required Map<String, _BlockSchedule> blocks,
 }) {
   final present = {for (final e in entries) e.id, ...unseen};
   return [
     for (final entry in entries)
       if (blocks[entry.blockEntryId] case final block?
-          when !present.contains(entry.blockEntryId))
+          when !present.contains(entry.blockEntryId) &&
+              !(entry.inherits && waiting.contains(entry.id)))
         RoutineEntry(
           id: entry.id,
           task: entry.task,

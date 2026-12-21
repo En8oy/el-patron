@@ -187,7 +187,8 @@ void main() {
       expect(entry.task.usualSchedule, mornings);
     });
 
-    test('going back to inheriting deletes the own schedule', () async {
+    test('going back to inheriting unlinks the own schedule, which goes on as '
+        'it was', () async {
       Routine plan({Schedule? own}) => Routine(
         id: 'r',
         name: 'R',
@@ -195,12 +196,26 @@ void main() {
       );
       await routines.save(plan(own: mornings));
       final row = await db.select(db.routineEntries).getSingle();
+      Future<Map<String, Object?>> old() async =>
+          (await db
+                  .customSelect(
+                    "SELECT * FROM schedules WHERE id = '${row.ownScheduleId}'",
+                  )
+                  .getSingle())
+              .data;
+      final before = await old();
       await routines.save(plan());
       expect(await read('r'), plan());
-      final schedule = await (db.select(
-        db.schedules,
-      )..where((s) => s.id.equals(row.ownScheduleId!))).getSingle();
-      expect(schedule.deletedAt, isNotNull);
+      final unlinked = await db.select(db.routineEntries).getSingle();
+      expect(unlinked.ownScheduleId, isNull);
+      expect(await old(), before);
+
+      // Hours of its own again are a new schedule.
+      await routines.save(plan(own: evenings));
+      expect(await read('r'), plan(own: evenings));
+      final again = await db.select(db.routineEntries).getSingle();
+      expect(again.ownScheduleId, isNot(row.ownScheduleId));
+      expect(await old(), before);
     });
 
     test('never writes to the tasks', () async {
@@ -500,6 +515,47 @@ void main() {
       await db.customStatement("DELETE FROM tasks WHERE id = 'work'");
       await routines.update('r', (latest) => latest);
       expect(await read('r'), withoutWork);
+    });
+
+    /// The own schedule of `e-pushups` has not arrived.
+    Future<RoutineEntryRow> loseOwn() async {
+      await routines.save(weekdayPlan);
+      final row = await (db.select(
+        db.routineEntries,
+      )..where((e) => e.id.equals('e-pushups'))).getSingle();
+      await db.customStatement('DELETE FROM schedules WHERE id = ?', [
+        row.ownScheduleId,
+      ]);
+      return row;
+    }
+
+    Future<void> expectWaits(RoutineEntryRow row) async {
+      final after = await (db.select(
+        db.routineEntries,
+      )..where((e) => e.id.equals('e-pushups'))).getSingle();
+      expect(after, row);
+      expect(
+        await (db.select(
+          db.schedules,
+        )..where((s) => s.id.equals(row.ownScheduleId!))).get(),
+        isEmpty,
+      );
+    }
+
+    test('an entry whose own schedule has not arrived stays in a removed '
+        'block', () async {
+      // It has a usual schedule that would borrow, which is not the one it has.
+      await tasks.save(pushUps.copyWith(usualSchedule: hourlyInBlock));
+      final row = await loseOwn();
+      await routines.removeEntry('e-work');
+      await expectWaits(row);
+    });
+
+    test('keeping the usual schedule leaves who waits for its own', () async {
+      await tasks.save(pushUps.copyWith(usualSchedule: evenings));
+      final row = await loseOwn();
+      await routines.keepUsualSchedule('pushups');
+      await expectWaits(row);
     });
 
     test('an own schedule that has not arrived stays linked', () async {

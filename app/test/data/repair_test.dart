@@ -545,7 +545,7 @@ void main() {
       Future<void> act(Device<FakeSyncApi> d) async {
         final all = await d.tasks.watchAll().first;
         final routines = await d.routines.watchAll().first;
-        switch (random.nextInt(12)) {
+        switch (random.nextInt(14)) {
           case 0 when all.isNotEmpty && random.nextInt(3) == 0:
             await d.tasks.delete(any(all).id);
           case 1 when routines.isNotEmpty && random.nextInt(4) == 0:
@@ -556,6 +556,29 @@ void main() {
             } on Exception {
               // Refused: a block with tasks inside.
             }
+          case 4 || 5 when routines.isNotEmpty:
+            // Back to the usual schedule.
+            final routine = any(routines);
+            final own = [
+              for (final e in routine.entries)
+                if (!e.inherits) e.id,
+            ];
+            if (own.isEmpty) return;
+            final id = any(own);
+            await d.routines.save(
+              routine.copyWith(
+                entries: [
+                  for (final e in routine.entries)
+                    e.id == id
+                        ? RoutineEntry(
+                            id: e.id,
+                            task: e.task,
+                            blockEntryId: e.blockEntryId,
+                          )
+                        : e,
+                ],
+              ),
+            );
           case _ when all.isNotEmpty && routines.isNotEmpty:
             final routine = any(routines);
             final id = '${routine.id}-${any(entryIds)}';
@@ -610,6 +633,15 @@ void main() {
         expect(await d.pending(), 0);
         expect(await d.rows(), await devices.first.rows());
         expect(await repair(d), isFalse);
+      }
+      final rows = await devices.first.rows();
+      final deleted = {
+        for (final s in rows['schedules']!)
+          if (s['deleted_at'] != null) s['id'],
+      };
+      for (final e in rows['routine_entries']!) {
+        if (e['deleted_at'] != null) continue;
+        expect(deleted, isNot(contains(e['own_schedule_id'])));
       }
       for (final routine in await devices.first.routines.watchAll().first) {
         for (final e in routine.entries) {
