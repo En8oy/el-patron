@@ -1,3 +1,6 @@
+/// The name of the app, the same in every language.
+const appName = 'El Patrón';
+
 /// The address of the Supabase project, by default the local one.
 const supabaseUrl = String.fromEnvironment(
   'SUPABASE_URL',

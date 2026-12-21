@@ -1498,4 +1498,8 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get tryAgain => 'Try again';
+
+  @override
+  String get signInUnavailable =>
+      'Signing in does not work on this device right now. Your data is safe here. Close the app and open it again later.';
 }

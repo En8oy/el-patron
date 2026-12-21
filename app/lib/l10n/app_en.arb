@@ -1103,5 +1103,6 @@
   "otherAccount": "The data on this device belongs to another account. Sign out of that one first.",
   "somethingFailed": "Something failed. Try again. If it keeps failing, close the app and open it again.",
   "dataNotOpened": "Your data could not be opened. Try again, or close the app and open it again.",
-  "tryAgain": "Try again"
+  "tryAgain": "Try again",
+  "signInUnavailable": "Signing in does not work on this device right now. Your data is safe here. Close the app and open it again later."
 }

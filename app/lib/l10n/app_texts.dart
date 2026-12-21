@@ -2421,6 +2421,12 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Try again'**
   String get tryAgain;
+
+  /// No description provided for @signInUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in does not work on this device right now. Your data is safe here. Close the app and open it again later.'**
+  String get signInUnavailable;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

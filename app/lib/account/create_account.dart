@@ -23,35 +23,35 @@ import 'unavailable_api.dart';
 /// app starts. Needs no internet, and neither does the [Account.open] that has
 /// to follow.
 ///
-/// When Supabase cannot start, such as when the stored session cannot be read,
-/// the data of this device still opens, without sync until the next opening.
-Future<Account> createAccount(AppDatabase database) async {
+/// When Supabase cannot start, the data of this device still opens, without
+/// sync until the next opening.
+///
+/// [startSupabase] is for tests.
+Future<Account> createAccount(
+  AppDatabase database, {
+  @visibleForTesting Future<void> Function(LocalStorage storage)? startSupabase,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
-  final storage = SharedPreferencesLocalStorage(persistSessionKey: 'session');
-  try {
-    await Supabase.initialize(
-      url: supabaseUrl,
-      publishableKey: supabaseKey,
-      authOptions: FlutterAuthClientOptions(
-        localStorage: storage,
-        // Only GoogleSignIn takes what the browser brings back.
-        detectSessionInUri: false,
-      ),
-    );
-  } catch (error, stack) {
-    log(
-      'Supabase did not start',
-      name: 'account',
-      // Not what it says: it may quote the stored session.
-      error: error.runtimeType,
-      stackTrace: stack,
-    );
-    final store = UnavailableSyncStore(database);
-    return Account(
-      const UnavailableAuthApi(),
-      store,
-      SyncRunner(store, const UnavailableSyncApi()),
-    );
+  final start = startSupabase ?? _startSupabase;
+  var storage = _newStorage();
+  if (!await _tryToStart(start, storage)) {
+    // Supabase only fails when the stored session cannot be read at all, and
+    // it would not be at any later opening either. The data and its owner
+    // stay: the same person signs in again.
+    try {
+      await storage.removePersistedSession();
+    } catch (_) {
+      // The storage itself cannot be read.
+    }
+    storage = _newStorage();
+    if (!await _tryToStart(start, storage)) {
+      final store = UnavailableSyncStore(database);
+      return Account(
+        const UnavailableAuthApi(),
+        store,
+        SyncRunner(store, const UnavailableSyncApi()),
+      );
+    }
   }
   final client = Supabase.instance.client;
   final store = SyncStore(database);
@@ -80,6 +80,46 @@ Future<Account> createAccount(AppDatabase database) async {
       repair: Repair(database).run,
     ),
   );
+}
+
+/// Each one can be initialized only once.
+SharedPreferencesLocalStorage _newStorage() =>
+    SharedPreferencesLocalStorage(persistSessionKey: 'session');
+
+Future<void> _startSupabase(LocalStorage storage) => Supabase.initialize(
+  url: supabaseUrl,
+  publishableKey: supabaseKey,
+  authOptions: FlutterAuthClientOptions(
+    localStorage: storage,
+    // Only GoogleSignIn takes what the browser brings back.
+    detectSessionInUri: false,
+  ),
+);
+
+/// Whether Supabase started. When it did not, it can be started again.
+Future<bool> _tryToStart(
+  Future<void> Function(LocalStorage storage) start,
+  LocalStorage storage,
+) async {
+  try {
+    await start(storage);
+    return true;
+  } catch (error, stack) {
+    log(
+      'Supabase did not start',
+      name: 'account',
+      // Not what it says: it may quote the stored session.
+      error: error.runtimeType,
+      stackTrace: stack,
+    );
+    try {
+      // It counts as started even after failing.
+      await Supabase.instance.dispose();
+    } catch (_) {
+      // It never got that far.
+    }
+    return false;
+  }
 }
 
 /// The texts in the language of the app, for what is shown outside of it.

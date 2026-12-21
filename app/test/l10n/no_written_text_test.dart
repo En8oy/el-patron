@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// What may be written in the code, with its reason.
-const _exceptions = {'El Patrón': 'the name of the app, in every language'};
+const _exceptions = <String, String>{};
 
 final _word = RegExp(r'\p{L}{2}', unicode: true);
 final _directive = RegExp(r'(^|;)\s*(import|export|part)\b[^;(]*$');
@@ -97,6 +97,7 @@ void main() {
     }
     expect(written, isEmpty, reason: written.join('\n'));
     expect(used, _exceptions.keys.toSet(), reason: 'exceptions to take out');
+    // The name of the app is in lib/config.dart.
   });
 
   for (final (code, texts) in const [

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'account/account.dart';
+import 'config.dart';
 import 'components/setting_builder.dart';
 import 'data/database.dart';
 import 'data/routine_repository.dart';
@@ -93,7 +94,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
     // Another app when the person comes or goes, so that no page or dialog of
     // the one before stays open.
     key: ValueKey((_opening, account is SignedOut)),
-    title: 'El Patrón',
+    title: appName,
     themeMode: switch (appearance) {
       null => ThemeMode.system,
       Appearance.light => ThemeMode.light,

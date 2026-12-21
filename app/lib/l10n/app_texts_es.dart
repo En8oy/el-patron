@@ -1505,4 +1505,8 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get tryAgain => 'Intentar de nuevo';
+
+  @override
+  String get signInUnavailable =>
+      'Ahora no se puede iniciar sesión en este dispositivo. Tus datos están a salvo aquí. Cierra la app y vuelve a abrirla más tarde.';
 }

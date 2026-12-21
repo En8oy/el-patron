@@ -14,6 +14,7 @@ extension AccountProblem on AuthProblem {
     AuthProblem.tooMany => t.tooManyAttempts,
     AuthProblem.cancelled => t.googleCancelled,
     AuthProblem.otherAccount => t.otherAccount,
+    AuthProblem.unavailable => t.signInUnavailable,
     AuthProblem.unknown => t.somethingFailed,
   };
 }

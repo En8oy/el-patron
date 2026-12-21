@@ -397,5 +397,6 @@
   "otherAccount": "Los datos de este dispositivo son de otra cuenta. Primero cierra la sesión de esa.",
   "somethingFailed": "Algo falló. Inténtalo de nuevo. Si sigue fallando, cierra la app y vuelve a abrirla.",
   "dataNotOpened": "No se pudieron abrir tus datos. Inténtalo de nuevo, o cierra la app y vuelve a abrirla.",
-  "tryAgain": "Intentar de nuevo"
+  "tryAgain": "Intentar de nuevo",
+  "signInUnavailable": "Ahora no se puede iniciar sesión en este dispositivo. Tus datos están a salvo aquí. Cierra la app y vuelve a abrirla más tarde."
 }

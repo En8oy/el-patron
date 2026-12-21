@@ -95,18 +95,45 @@ void main() {
     await Supabase.instance.dispose();
   });
 
+  test(
+    'a session that cannot be read is removed, and the next one stored',
+    () async {
+      // It cannot be read as a text.
+      SharedPreferences.setMockInitialValues({'session': 5});
+      HttpOverrides.global = _Offline();
+      addTearDown(() => HttpOverrides.global = null);
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      await SyncStore(db).setOwner('person', 'ana@example.com');
+
+      for (var opening = 1; opening <= 2; opening++) {
+        final account = await createAccount(db);
+        await account.open();
+        expect(account.state.value, const SessionExpired('ana@example.com'));
+        final stored = await SharedPreferences.getInstance();
+        expect(stored.get('session'), isNull);
+        // It reaches the server, which this PC cannot.
+        await expectLater(
+          account.auth.signIn('ana@example.com', 'password'),
+          _refuses(AuthProblem.offline),
+        );
+        await account.dispose();
+        await Supabase.instance.dispose();
+      }
+    },
+  );
+
   group('when Supabase cannot start', () {
     late AppDatabase db;
     late Account account;
 
     Future<void> start() async {
-      // It cannot be read as a text.
-      SharedPreferences.setMockInitialValues({'session': 5});
-      account = await createAccount(db);
-      addTearDown(() async {
-        await account.dispose();
-        await Supabase.instance.dispose();
-      });
+      SharedPreferences.setMockInitialValues({});
+      account = await createAccount(
+        db,
+        startSupabase: (_) async => throw Exception('broken'),
+      );
+      addTearDown(account.dispose);
       await account.open();
     }
 
@@ -126,13 +153,7 @@ void main() {
       expect(account.state.value, const SignedOut());
       await expectLater(
         account.auth.signIn('ana@example.com', 'password'),
-        throwsA(
-          isA<AuthRefused>().having(
-            (refused) => refused.problem,
-            'problem',
-            AuthProblem.unknown,
-          ),
-        ),
+        _refuses(AuthProblem.unavailable),
       );
       expect(account.state.value, const SignedOut());
     });
@@ -146,3 +167,7 @@ void main() {
     });
   });
 }
+
+Matcher _refuses(AuthProblem problem) => throwsA(
+  isA<AuthRefused>().having((refused) => refused.problem, 'problem', problem),
+);

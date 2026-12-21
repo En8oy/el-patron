@@ -8,7 +8,7 @@ class UnavailableAuthApi implements AuthApi {
   const UnavailableAuthApi();
 
   static Future<void> _refuse() async =>
-      throw const AuthRefused(AuthProblem.unknown);
+      throw const AuthRefused(AuthProblem.unavailable);
 
   @override
   Person? get person => null;

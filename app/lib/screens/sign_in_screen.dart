@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../account/account.dart';
@@ -8,12 +7,11 @@ import '../components/account_fields.dart';
 import '../components/account_problem.dart';
 import '../components/another_code.dart';
 import '../components/growing_button.dart';
+import '../components/narrow_page.dart';
 import '../components/note.dart';
 import '../components/problem_notice.dart';
-import '../components/screen_band.dart';
+import '../config.dart';
 import '../l10n/texts.dart';
-
-const _formWidth = 480.0;
 
 enum _Step { signIn, create, code, forgot, newPassword }
 
@@ -157,13 +155,18 @@ class _SignInScreenState extends State<SignInScreen> {
     _open(step);
   }
 
-  void _open(_Step step) => setState(() {
-    _before.add(_step);
-    _step = step;
-    _problem = null;
-    _neverConfirmed = false;
-    _askedAgain = false;
-  });
+  /// Goes to [step]. With [after], back goes through those steps instead of the
+  /// ones before, which belong to another code. Then [change] is part of it.
+  void _open(_Step step, {List<_Step>? after, VoidCallback? change}) =>
+      setState(() {
+        if (after != null) _before.clear();
+        _before.addAll(after ?? [_step]);
+        _step = step;
+        _problem = null;
+        _neverConfirmed = false;
+        _askedAgain = false;
+        change?.call();
+      });
 
   void _back() {
     if (_inBrowser) return _cancelGoogle();
@@ -226,9 +229,14 @@ class _SignInScreenState extends State<SignInScreen> {
       sent = true;
     } finally {
       if (mounted) {
-        _askedCode(email, well: sent);
-        _open(_Step.code);
-        _neverConfirmed = sent;
+        _open(
+          _Step.code,
+          after: [_Step.signIn],
+          change: () {
+            _askedCode(email, well: sent);
+            _neverConfirmed = sent;
+          },
+        );
       }
     }
   }
@@ -246,8 +254,11 @@ class _SignInScreenState extends State<SignInScreen> {
       }
       if (!mounted) return;
       if (well) _offerToSave();
-      _askedCode(email, well: well);
-      _open(_Step.code);
+      _open(
+        _Step.code,
+        after: [_Step.signIn, _Step.create],
+        change: () => _askedCode(email, well: well),
+      );
       if (!well) {
         _showProblem(_Field.code, AuthProblem.codeStillWorks.textIn);
       }
@@ -265,9 +276,14 @@ class _SignInScreenState extends State<SignInScreen> {
     _ask(() async {
       await widget.auth.sendRecovery(email);
       if (!mounted) return;
-      _newPassword.clear();
-      _askedCode(email);
-      _open(_Step.newPassword);
+      _open(
+        _Step.newPassword,
+        after: [_Step.signIn, _Step.forgot],
+        change: () {
+          _newPassword.clear();
+          _askedCode(email);
+        },
+      );
     });
   }
 
@@ -299,7 +315,7 @@ class _SignInScreenState extends State<SignInScreen> {
   Widget build(BuildContext context) {
     final texts = context.texts;
     final (title, subtitle) = switch (_step) {
-      _Step.signIn => ('El Patrón', texts.signInWhy),
+      _Step.signIn => (appName, texts.signInWhy),
       _Step.create => (texts.createAccountTitle, texts.createAccountHint),
       _Step.code => (texts.codeTitle, texts.codeHint(_codeEmail)),
       _Step.forgot => (texts.forgotTitle, texts.forgotHint),
@@ -313,38 +329,17 @@ class _SignInScreenState extends State<SignInScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: Scaffold(
-        backgroundColor: ShadTheme.of(context).colorScheme.background,
-        body: SingleChildScrollView(
+      child: AutofillGroup(
+        // One for each step. What was not accepted is not offered to be saved.
+        key: ValueKey((_step, _inBrowser)),
+        onDisposeAction: AutofillContextAction.cancel,
+        child: NarrowPage(
           // Each step begins at its top.
-          key: ValueKey((_step, _inBrowser)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ScreenBand(
-                title: title,
-                subtitle: _inBrowser ? null : subtitle,
-                onBack: _before.isEmpty || _inBrowser ? null : _back,
-                maxWidth: _formWidth,
-              ),
-              SafeArea(
-                top: false,
-                child: PageColumn(
-                  maxWidth: _formWidth,
-                  padding: const EdgeInsets.all(24),
-                  child: AutofillGroup(
-                    // What was not accepted is not offered to be saved.
-                    onDisposeAction: AutofillContextAction.cancel,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 16,
-                      children: _inBrowser ? _waiting(texts) : _form(texts),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          scrollKey: ValueKey((_step, _inBrowser)),
+          title: title,
+          subtitle: _inBrowser ? null : subtitle,
+          onBack: _before.isEmpty || _inBrowser ? null : _back,
+          children: _inBrowser ? _waiting(texts) : _form(texts),
         ),
       ),
     );

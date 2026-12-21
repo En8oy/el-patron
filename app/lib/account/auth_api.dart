@@ -41,6 +41,9 @@ enum AuthProblem {
 
   /// The data of this device belongs to another account.
   otherAccount,
+
+  /// The server cannot be used on this device until the app opens again.
+  unavailable,
   unknown,
 }
 

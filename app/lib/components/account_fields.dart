@@ -144,7 +144,11 @@ class CodeField extends StatelessWidget {
       action: action,
       isProse: false,
       autofillHints: const [AutofillHints.oneTimeCode],
-      formatters: [FilteringTextInputFormatter.digitsOnly],
+      formatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        // Longer than any code, also when more is pasted.
+        LengthLimitingTextInputFormatter(10),
+      ],
       onSubmitted: onSubmitted,
     ),
   );

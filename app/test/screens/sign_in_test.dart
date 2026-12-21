@@ -216,6 +216,9 @@ void main() {
       AuthProblem.otherAccount:
           'The data on this device belongs to another account. Sign out of '
           'that one first.',
+      AuthProblem.unavailable:
+          'Signing in does not work on this device right now. Your data is '
+          'safe here. Close the app and open it again later.',
       AuthProblem.unknown:
           'Something failed. Try again. If it keeps failing, close the app '
           'and open it again.',
@@ -445,6 +448,40 @@ void main() {
       expect(find.textContaining('another code in'), findsNothing);
     });
 
+    testSignIn('typed stays when the account is created again', (tester) async {
+      await create(tester);
+      await type(tester, 'Code', FakeAuthApi.code);
+      await back(tester);
+      auth.problem = AuthProblem.codeStillWorks;
+      await tapText(tester, 'Create account');
+      expect(find.textContaining('so no other was sent'), findsOneWidget);
+      expect(textIn(tester, 'Code'), FakeAuthApi.code);
+      auth.problem = null;
+      await tapText(tester, 'Confirm');
+      expectHome();
+    });
+
+    testSignIn('of a new account is not mixed with one to recover', (
+      tester,
+    ) async {
+      await create(tester);
+      await tapText(tester, 'Recover password');
+      await type(tester, 'Email', 'other@example.com');
+      await tapText(tester, 'Send code');
+      expect(find.textContaining('other@example.com has'), findsOneWidget);
+      await back(tester);
+      expect(find.text('Send code'), findsOneWidget);
+      await back(tester);
+      expect(find.text('Sign in'), findsOneWidget);
+      expect(find.text('Confirm'), findsNothing);
+    });
+
+    testSignIn('takes ten digits at most', (tester) async {
+      await create(tester);
+      await type(tester, 'Code', '1234 5678 9012');
+      expect(textIn(tester, 'Code'), '1234567890');
+    });
+
     testSignIn('takes only digits, also pasted with spaces', (tester) async {
       await create(tester);
       await type(tester, 'Code', 'a 123 456\n');
@@ -470,12 +507,17 @@ void main() {
     await create(tester);
     await tapText(tester, 'Recover password');
     expect(textIn(tester, 'Email'), email);
+    await back(tester);
+    expect(find.text('Confirm'), findsOneWidget);
+    await back(tester);
+    expect(textIn(tester, 'Email'), email);
+    await back(tester);
+    await tapText(tester, 'Forgot your password?');
     await tapText(tester, 'Send code');
-    // To the code, and then to the new account.
-    for (final step in ['Send code', 'Confirm', 'Create account', 'Sign in']) {
+    for (final step in ['Send code', 'Sign in']) {
       await tapText(tester, 'Back');
       expect(find.text(step), findsOneWidget);
-      if (step != 'Confirm') expect(textIn(tester, 'Email'), email);
+      expect(textIn(tester, 'Email'), email);
     }
   });
 
@@ -680,6 +722,15 @@ void main() {
       final semantics = tester.ensureSemantics();
       await expectFits(tester);
       semantics.dispose();
+    },
+  );
+
+  testSignIn(
+    'a failed opening is as wide as the form',
+    size: const Size(1200, 800),
+    before: () async => store.failure = Exception('no disk'),
+    (tester) async {
+      expect(tester.getSize(find.byType(ProblemNotice)).width, 480);
     },
   );
 }

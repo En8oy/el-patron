@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/growing_button.dart';
+import '../components/narrow_page.dart';
 import '../components/problem_notice.dart';
-import '../components/screen_band.dart';
+import '../config.dart';
 import '../l10n/texts.dart';
 
 /// What the app shows when it cannot find whose the data of this device is.
@@ -14,23 +14,17 @@ class OpeningFailedScreen extends StatelessWidget {
   final VoidCallback onTryAgain;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: ShadTheme.of(context).colorScheme.background,
-    body: BandPage(
-      title: 'El Patrón',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 24,
-        children: [
-          ProblemNotice(context.texts.dataNotOpened),
-          GrowingButton(
-            label: context.texts.tryAgain,
-            variant: ShadButtonVariant.primary,
-            large: true,
-            onPressed: onTryAgain,
-          ),
-        ],
+  Widget build(BuildContext context) => NarrowPage(
+    title: appName,
+    children: [
+      ProblemNotice(context.texts.dataNotOpened),
+      const SizedBox(height: 8),
+      GrowingButton(
+        label: context.texts.tryAgain,
+        variant: ShadButtonVariant.primary,
+        large: true,
+        onPressed: onTryAgain,
       ),
-    ),
+    ],
   );
 }

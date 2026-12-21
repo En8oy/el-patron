@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import '../config.dart';
 import '../l10n/app_texts.dart';
 import 'auth_api.dart';
 
@@ -264,7 +265,7 @@ class LoopbackDoor implements ReturnDoor {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <meta name="color-scheme" content="light dark">
-<title>El Patrón</title>
+<title>$appName</title>
 <script>history.replaceState(null, '', '$path')</script>
 <style>
 body { margin: 0; min-height: 100vh; display: grid; place-content: center; text-align: center; font: 1.25rem sans-serif }
