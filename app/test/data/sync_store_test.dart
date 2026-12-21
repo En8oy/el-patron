@@ -666,6 +666,43 @@ void main() {
       ]);
     });
 
+    for (final (name, ahead) in [
+      ('a clock that is right again', Duration.zero),
+      ('one still a little ahead', const Duration(minutes: 5)),
+    ]) {
+      test('leaves no waiting time after now, with $name', () async {
+        await tasks.save(task('edited'));
+        await tasks.save(task('deleted'));
+        await tasks.delete('deleted');
+        await tasks.save(task('earlier'));
+        // Saved while the clock was days ahead.
+        await setTime('tasks', 'edited', '2026-12-25T10:00:00.000Z');
+        await db.customStatement(
+          'UPDATE tasks SET updated_at = ?1, deleted_at = ?1 WHERE id = ?2',
+          ['2026-12-25T10:00:00.000Z', 'deleted'],
+        );
+        await setTime('tasks', 'earlier', '2026-12-21T09:00:00.000Z');
+        await store.correctClock(ahead: ahead, now: now);
+        const atNow = '2026-12-21T10:00:00.000Z';
+        expect((await raw('tasks', 'edited'))['updated_at'], atNow);
+        expect((await raw('tasks', 'deleted'))['updated_at'], atNow);
+        expect((await raw('tasks', 'deleted'))['deleted_at'], atNow);
+        expect(
+          (await raw('tasks', 'earlier'))['updated_at'],
+          '2026-12-21T09:00:00.000Z',
+        );
+        expect(await batches(), hasLength(3));
+
+        // Called before every send: what was corrected stays.
+        final sent = await store.nextToSend();
+        await store.correctClock(
+          ahead: ahead,
+          now: now.add(const Duration(seconds: 1)),
+        );
+        expect(await store.nextToSend(), sent);
+      });
+    }
+
     test('moves back a deletion too, and keeps the batch', () async {
       await db.saving(() async {
         await tasks.save(task('a'));

@@ -120,11 +120,16 @@ class SyncStore {
   Future<int> revision() async => int.parse(await _get(_revision) ?? '0');
 
   /// Moves back by [ahead] the waiting rows whose time is after [now], the time
-  /// of the server. They stay in their batches.
+  /// of the server, and to [now] those that would still be after it: the clock
+  /// may have been further ahead when they were saved. They stay in their
+  /// batches.
   Future<void> correctClock({required Duration ahead, required DateTime now}) =>
       _db.transaction(() async {
-        String? movedBack(Object? time) =>
-            _text(_moment(time)?.subtract(ahead));
+        String? movedBack(Object? time) {
+          final moved = _moment(time)?.subtract(ahead);
+          return _text(moved != null && moved.isAfter(now) ? now : moved);
+        }
+
         for (final table in syncedTables) {
           for (final row in await _waiting(table)) {
             if (!_moment(row['updated_at'])!.isAfter(now)) continue;

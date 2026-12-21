@@ -148,8 +148,12 @@ class AppDatabase extends _$AppDatabase {
       // drift also calls this for a newer file, and then marks it as this
       // version.
       if (from > to) throw NewerDatabase(from);
+      // drift stores the new version afterwards. If the app is closed before
+      // that, all of this runs again over its own result.
       if (from < 2) await m.createTable(deviceSettings);
-      if (from < 3) await m.addColumn(tasks, tasks.supervision);
+      if (from < 3 && !await _hasColumn('tasks', 'supervision')) {
+        await m.addColumn(tasks, tasks.supervision);
+      }
       if (from < 4) {
         await transaction(() async {
           await m.createTable(pendingChanges);
@@ -160,7 +164,16 @@ class AppDatabase extends _$AppDatabase {
     },
   );
 
-  /// Lists every row as waiting: nothing was ever sent.
+  Future<bool> _hasColumn(String table, String column) async {
+    final found = await customSelect(
+      'SELECT 1 FROM pragma_table_info(?) WHERE name = ?',
+      variables: [Variable<String>(table), Variable<String>(column)],
+    ).get();
+    return found.isNotEmpty;
+  }
+
+  /// Lists every row as waiting: nothing was ever sent. Those already listed
+  /// stay in their batch.
   Future<void> _listStoredRows() async {
     // One batch for each row that is not in one yet.
     Future<void> listEach(String table) => customStatement('''
@@ -186,7 +199,7 @@ class AppDatabase extends _$AppDatabase {
     await listSchedules('tasks', 'usual_schedule_id');
     await listEach('routines');
     await customStatement('''
-      INSERT INTO pending_changes (table_name, row_id, batch)
+      INSERT OR IGNORE INTO pending_changes (table_name, row_id, batch)
       SELECT 'routine_entries', e.id, p.batch
       FROM routine_entries e
       JOIN pending_changes p

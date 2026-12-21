@@ -185,6 +185,11 @@ void main() {
           "'e-gym', NULL, 1)",
       "INSERT INTO routines VALUES ('trip', $at, NULL, 'Trip')",
       "INSERT INTO activations VALUES ('a-pause', $at, NULL, NULL, $at, NULL)",
+      // Of a routine that is not here.
+      "INSERT INTO schedules VALUES ('s-lost', $at, NULL, 1, "
+          "'{\"type\":\"exactTimes\",\"times\":[390]}', NULL)",
+      "INSERT INTO routine_entries VALUES ('e-lost', $at, NULL, 'gone', "
+          "'gym', NULL, 's-lost', 0)",
       // Left behind by a task that lost it.
       "INSERT INTO schedules VALUES ('s-left', $at, $at, 1, "
           "'{\"type\":\"exactTimes\",\"times\":[390]}', NULL)",
@@ -194,31 +199,60 @@ void main() {
     final before = await _rows(old);
     await old.close();
 
-    final db = AppDatabase(NativeDatabase(file));
-    addTearDown(db.close);
-    final batches = <int, Set<String>>{};
-    for (final row in await db.select(db.pendingChanges).get()) {
-      batches.putIfAbsent(row.batch, () => {}).add(row.rowId);
+    // Twice: the app can be closed before the new version is stored.
+    for (var i = 0; i < 2; i++) {
+      final db = AppDatabase(NativeDatabase(file));
+      final batches = <int, Set<String>>{};
+      for (final row in await db.select(db.pendingChanges).get()) {
+        batches.putIfAbsent(row.batch, () => {}).add(row.rowId);
+      }
+      expect(
+        batches.values,
+        unorderedEquals([
+          {'gym', 's-usual'},
+          {'nap'},
+          {'week', 'e-gym', 'e-nap', 's-own'},
+          {'trip'},
+          {'e-lost', 's-lost'},
+          {'a-week'},
+          {'a-pause'},
+          {'s-left'},
+        ]),
+      );
+      final sent = await SyncStore(db).nextToSend();
+      expect(
+        {for (final MapEntry(:key, :value) in sent.entries) key: value.length},
+        {
+          for (final MapEntry(:key, :value) in before.entries)
+            key: value.length,
+        },
+      );
+      expect(await _rows(db), before);
+      await db.customStatement('PRAGMA user_version = 3');
+      await db.close();
     }
-    expect(
-      batches.values,
-      unorderedEquals([
-        {'gym', 's-usual'},
-        {'nap'},
-        {'week', 'e-gym', 'e-nap', 's-own'},
-        {'trip'},
-        {'a-week'},
-        {'a-pause'},
-        {'s-left'},
-      ]),
-    );
-    final sent = await SyncStore(db).nextToSend();
-    expect(
-      {for (final MapEntry(:key, :value) in sent.entries) key: value.length},
-      {for (final MapEntry(:key, :value) in before.entries) key: value.length},
-    );
-    expect(await _rows(db), before);
   });
+
+  for (final version in [1, 2]) {
+    test('migrating from $version can be repeated', () async {
+      final old = GeneratedHelper().databaseForVersion(
+        NativeDatabase(file),
+        version,
+      );
+      for (final row in _stored) {
+        await old.customStatement(row);
+      }
+      await old.close();
+      for (var i = 0; i < 2; i++) {
+        final db = AppDatabase(NativeDatabase(file));
+        expect(await TaskRepository(db).watchAll().first, [_gym]);
+        expect(await RoutineRepository(db).watchAll().first, [_week]);
+        expect(await SyncStore(db).watchPending().first, _stored.length);
+        await db.customStatement('PRAGMA user_version = $version');
+        await db.close();
+      }
+    });
+  }
 
   test('a file of a newer version is refused, and stays as it was', () async {
     final newer = GeneratedHelper().databaseForVersion(NativeDatabase(file), 2);
