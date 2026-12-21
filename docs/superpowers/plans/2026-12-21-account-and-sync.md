@@ -74,7 +74,7 @@
 -- p_changes: {"tasks": [{"id": "...", "updated_at": "...", "deleted_at": null, ...}], "routines": [...]}
 -- Returns the same shape with the rows whose stored version is not the one sent.
 public.push_changes(p_version int, p_changes jsonb) returns jsonb
--- Returns {"revision": 12, "more": false, "rows": {"tasks": [...], ...}}
+-- Returns {"revision": 12, "more": false, "now": "<time of the server>", "rows": {"tasks": [...], ...}}
 public.pull_changes(p_version int, p_since bigint) returns jsonb
 public.delete_account() returns void
 ```
@@ -124,6 +124,8 @@ class SyncStore {
   Future<void> markSent(SyncRows sent);            // forgets those still as sent
   Future<void> applyDownloaded(SyncRows rows, {int? revision});
   Future<int> revision();                          // 0 at first
+  /// Moves back by [ahead] the waiting rows whose time is after [now], the time of the server.
+  Future<void> correctClock({required Duration ahead, required DateTime now});
   Future<String?> owner(); Future<String?> ownerEmail();
   Future<void> setOwner(String userId, String email);
   Future<DateTime?> lastSync(); Future<void> setLastSync(DateTime at);
@@ -136,6 +138,7 @@ Decisions:
 - `put` and `softDelete` set `updatedAt` to now, or to 1 microsecond after the stored one if that is later: a slow clock never makes a visible edit lose.
 - A deletion is final: `put` on a deleted row throws. `TaskRepository.save` of a deleted task throws `TaskGone`, `RoutineRepository.save` of a deleted routine throws `RoutineGone`, entries already deleted are left out when saving a routine, and `putSchedule` gives a new id when the current row is deleted. Update the tests that brought rows back.
 - `applyDownloaded`, in one transaction with `revision`: a row that does not wait takes the server's. If it waits: a downloaded deletion wins and it stops waiting; a local deletion stays; otherwise the newer `updated_at` wins, a tie goes to the server, and if the server wins it stops waiting. Never lists rows as pending. Times are stored in the format that `drift` writes for UTC (`...Z`). Unknown columns are ignored.
+- `correctClock` changes `updated_at`, and `deleted_at` when set, and keeps the rows waiting in their batch. It is stored before anything is sent, so that repeating a push sends the same times: the server's own correction depends on when the request arrives, and a repeated one could beat a later edit of another device.
 - Migration to 4: creates both tables and lists every stored row: one batch per task with its usual schedule, one per routine with its entries and their schedules, one per activation, one for each row left.
 
 - [ ] **Step 1:** Write the tests: each decision above has its own, by its behavior. Names must include `'a save is one batch, also when a row was already waiting'`, `'a change made while sending keeps waiting'`, `'a slow clock does not go back in time'`, `'a downloaded deletion beats a waiting edit'`, `'a waiting deletion beats a downloaded edit'`, `'clearing the account keeps the language'`, `'migrating from 3 lists what was stored'`.
@@ -154,7 +157,7 @@ Decisions:
 
 ```dart
 const dataVersion = 4; // equals AppDatabase.schemaVersion; a test says so
-class Pulled { const Pulled({required this.rows, required this.revision, required this.more}); }
+class Pulled { const Pulled({required this.rows, required this.revision, required this.more, required this.now}); }
 abstract interface class SyncApi {
   Future<SyncRows> push(SyncRows changes);  // the rows that the server kept instead
   Future<Pulled> pull(int since);
@@ -178,14 +181,14 @@ class SyncRunner {
 ```
 
 Decisions:
-- One sync: while something waits, send `nextToSend`, apply the answer, then `markSent`; then pull until `more` is false; then `repair`; if that left something waiting, once more, at most 5 rounds. Two calls at once share one run.
+- One sync: pull until `more` is false, which also gives how far ahead the clock of the device is; then, while something waits, `correctClock` when it is ahead (never when behind) and send `nextToSend`, apply the answer, then `markSent`; then pull until `more` is false; then `repair`; if that left something waiting, once more, at most 5 rounds. Two calls at once share one run.
 - The answer of a push and its `markSent` are one transaction.
 - The runner syncs on `start`, `settle` after the last change, on `api.changes`, when the app returns to the foreground, and on `syncNow`. After a failure it waits 5 s, doubling up to 5 minutes; `Offline` and `ServerFailure` retry, `SessionEnded` and `AppTooOld` wait for `start` or `syncNow`.
 - `SupabaseSyncApi` maps: no connection or timeout (30 s), `Offline`; HTTP 401, `SessionEnded`; 426, `AppTooOld`; the rest, `ServerFailure`. `changes` listens to the row of `accounts` with Realtime, and also emits when the channel connects again.
 - `config.dart`: `supabaseUrl` and `supabaseKey` from `String.fromEnvironment`, with the local address and an empty key as defaults until Task 10.
 - `dart_test.yaml`: tag `server`, skipped with a reason unless `--run-skipped --tags server`. `local_server.dart` reads the address and keys from `npx supabase@3.7.0 status -o json`, creates people through the admin API, and gives each test a new one.
 
-- [ ] **Step 1:** Write `sync_engine_test.dart` with two in-memory databases and a fake API that follows the rules of Task 2 in Dart. Include: `'a push whose answer was lost is repeated without harm'`, `'a change made while sending is sent next'`, `'2,000 tasks and a routine of 200 entries go in parts, no save split'`, `'after stop nothing is written'`, `'each device ends with the same rows'` for: changes to different rows, the same row on both, delete against edit.
+- [ ] **Step 1:** Write `sync_engine_test.dart` with two in-memory databases and a fake API that follows the rules of Task 2 in Dart. Include: `'a push whose answer was lost is repeated without harm'`, `'a change made while sending is sent next'`, `'2,000 tasks and a routine of 200 entries go in parts, no save split'`, `'after stop nothing is written'`, `'a device an hour ahead that repeats a push does not beat a later edit'`, `'each device ends with the same rows'` for: changes to different rows, the same row on both, delete against edit.
 - [ ] **Step 2:** Write `sync_runner_test.dart` with `fakeAsync` for the times, the triggers and each status.
 - [ ] **Step 3:** `flutter test test/sync`. Expected: FAIL. Implement. Expected: PASS.
 - [ ] **Step 4:** Write `test/server/two_devices_test.dart` with the real API: the cases of "each device ends with the same rows", a lost answer, and `changes` emitting on device B after A pushes. Run `flutter test --run-skipped --tags server`. Expected: PASS.

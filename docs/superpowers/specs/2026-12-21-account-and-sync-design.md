@@ -95,7 +95,7 @@ The last change wins, row by row. [Approved] In detail [Proposal]:
 - Two changes to different rows are both kept. Two changes to the same task, such as its name and its goal, are one conflict: the last one wins whole.
 - **A deletion is final.** What one device deleted stays deleted, even if another edited it later without internet. Otherwise a routine could come back without its tasks. This is the only case where a change made offline is dropped on purpose.
 - If something is deleted elsewhere while its form is open, saving says so and offers to save it as a new one, so what was typed is not lost.
-- A time in the future is stored as the time of the server, so a device with a wrong clock cannot win forever.
+- A time in the future is stored as the time of the server, so a device with a wrong clock cannot win forever. The device corrects those times itself before sending, so that repeating a request does not make an old change look new.
 - The active routine is the one played last, as today with the local history.
 - Two devices can add entries with the same position; the id breaks the tie, as the app already does.
 
