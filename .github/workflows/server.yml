@@ -8,6 +8,8 @@ on:
       - app/test/**
       # The version of the client of Supabase.
       - app/pubspec.lock
+      # What the tag of the server tests means.
+      - app/dart_test.yaml
       - .github/workflows/server.yml
   workflow_dispatch:
 
