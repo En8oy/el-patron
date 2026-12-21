@@ -236,13 +236,13 @@ void main() {
       await setTime('tasks', 'a', later);
       await tasks.save(task('a', name: 'A'));
       final edited = await raw('tasks', 'a');
-      expect(edited['updated_at'], '2100-01-01T00:00:00.000001Z');
+      expect(edited['updated_at'], '2100-01-01T00:00:00.001Z');
       expect(edited['name'], 'A');
 
       await tasks.delete('a');
       final deleted = await raw('tasks', 'a');
-      expect(deleted['updated_at'], '2100-01-01T00:00:00.000002Z');
-      expect(deleted['deleted_at'], '2100-01-01T00:00:00.000002Z');
+      expect(deleted['updated_at'], '2100-01-01T00:00:00.002Z');
+      expect(deleted['deleted_at'], '2100-01-01T00:00:00.002Z');
     });
 
     test('is now when the stored one is earlier', () async {

@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:drift/native.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/refusals.dart';
@@ -233,6 +234,87 @@ void main() {
       );
       expect((await read('r'))!.name, 'Renamed');
       expect(await db.select(db.routineEntries).get(), before);
+    });
+  });
+
+  group('an entry whose task has not arrived', () {
+    /// [weekdayPlan] where the task of [id] is not here yet.
+    Future<RoutineEntryRow> hide(String id, String taskId) async {
+      await routines.save(weekdayPlan);
+      await db.customStatement('DELETE FROM tasks WHERE id = ?', [taskId]);
+      return (db.select(
+        db.routineEntries,
+      )..where((e) => e.id.equals(id))).getSingle();
+    }
+
+    Future<List<String>> order() async {
+      final rows =
+          await (db.select(db.routineEntries)
+                ..where((e) => e.deletedAt.isNull())
+                ..orderBy([
+                  (e) => OrderingTerm(expression: e.position),
+                  (e) => OrderingTerm(expression: e.id),
+                ]))
+              .get();
+      expect(
+        [for (final row in rows) row.position],
+        [for (var i = 0; i < rows.length; i++) i],
+      );
+      return [for (final row in rows) row.id];
+    }
+
+    test('is not shown, and saving leaves it as it was', () async {
+      final hidden = await hide('e-pushups', 'pushups');
+      final before = await db.select(db.routineEntries).get();
+      final shown = (await read('r'))!;
+      expect(
+        [for (final e in shown.entries) e.id],
+        ['e-work', 'e-stretch', 'e-english'],
+      );
+      await routines.save(shown.copyWith(name: 'Renamed'));
+      expect(await db.select(db.routineEntries).get(), before);
+      final own = await (db.select(
+        db.schedules,
+      )..where((s) => s.id.equals(hidden.ownScheduleId!))).getSingle();
+      expect(own.deletedAt, isNull);
+
+      await tasks.save(pushUps);
+      expect(await read('r'), weekdayPlan.copyWith(name: 'Renamed'));
+    });
+
+    test('stays after the one it followed', () async {
+      await hide('e-pushups', 'pushups');
+      final shown = (await read('r'))!;
+      final [block, stretching, english] = shown.entries;
+      await routines.save(
+        shown.copyWith(entries: [english, block, stretching]),
+      );
+      expect(await order(), ['e-english', 'e-work', 'e-pushups', 'e-stretch']);
+      await routines.removeEntry('e-english');
+      expect(await order(), ['e-work', 'e-pushups', 'e-stretch']);
+    });
+
+    test('stays before the next one when the one it followed goes', () async {
+      await hide('e-stretch', 'stretch');
+      await routines.removeEntry('e-pushups');
+      expect(await order(), ['e-work', 'e-stretch', 'e-english']);
+      await routines.removeEntry('e-work');
+      expect(await order(), ['e-stretch', 'e-english']);
+    });
+
+    test('keeps the entries inside it, when it is a block', () async {
+      await hide('e-work', 'work');
+      final shown = (await read('r'))!;
+      expect(shown.entries, hasLength(3));
+      await routines.save(shown.copyWith(name: 'Renamed'));
+      await tasks.save(work);
+      expect(await read('r'), weekdayPlan.copyWith(name: 'Renamed'));
+    });
+
+    test('goes with its routine', () async {
+      await hide('e-pushups', 'pushups');
+      await routines.delete('r');
+      expect(await order(), isEmpty);
     });
   });
 

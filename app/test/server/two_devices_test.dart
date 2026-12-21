@@ -25,6 +25,7 @@ void main() {
   }
 
   sameRowsOnBothDevices(twoDevices);
+  mixesAreRepaired(twoDevices);
 
   test('a push whose answer was lost is repeated without harm', () async {
     final person = await server.newPerson();
@@ -57,7 +58,7 @@ void main() {
       await b.sync();
       // As the database stamps it when the clock is behind the row.
       await b.saveAt(
-        (await b.updatedAt('t')).add(const Duration(microseconds: 1)),
+        (await b.updatedAt('t')).add(const Duration(milliseconds: 1)),
         task('t', name: 'Of B'),
       );
       await b.sync();

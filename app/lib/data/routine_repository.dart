@@ -5,6 +5,7 @@ import '../domain/activation.dart';
 import '../domain/id.dart';
 import '../domain/names.dart';
 import '../domain/routine.dart';
+import '../domain/schedule.dart';
 import '../domain/task.dart';
 import 'database.dart';
 import 'refusals.dart';
@@ -31,7 +32,9 @@ class RoutineRepository {
   /// Inserts or updates [routine] and its entries, in their order, and deletes
   /// the entries it no longer has. Tasks are only referenced: they must be
   /// saved already. Entries of a deleted task, and those already deleted, are
-  /// left out. Throws [RoutineGone] when the routine was deleted.
+  /// left out. The stored entries whose task has not arrived yet, which nobody
+  /// saw, stay after the entry they followed. Throws [RoutineGone] when the
+  /// routine was deleted.
   Future<void> save(Routine routine) => _db.saving(() async {
     final stored = await (_db.select(
       _db.routines,
@@ -48,8 +51,15 @@ class RoutineRepository {
         if (!deleted.contains(entry.id))
           if (tasks[entry.task.id] case final task?) entry.copyWithTask(task),
     ];
+    final live = await _liveEntries(routine.id);
+    final unseen = {
+      for (final (:entry, :hasTask) in live)
+        if (!hasTask && !routine.entries.any((e) => e.id == entry.id))
+          entry.id: entry,
+    };
     final entries = _releaseFromMissingBlocks(
       kept,
+      unseen: unseen.keys.toSet(),
       known: [
         ...await _storedEntries(routine.id, {
           for (final e in kept) ?e.blockEntryId,
@@ -63,9 +73,21 @@ class RoutineRepository {
       routine.id,
       RoutinesCompanion(name: Value(routine.name)),
     );
-    await _deleteEntries(routine.id, except: {for (final e in entries) e.id});
-    for (final (position, entry) in entries.indexed) {
-      await _putEntry(routine.id, position, entry);
+    await _deleteEntries(
+      routine.id,
+      except: {for (final e in entries) e.id, ...unseen.keys},
+    );
+    final order = _withUnseen([for (final e in entries) e.id], live);
+    final positions = {for (final (i, id) in order.indexed) id: i};
+    for (final entry in entries) {
+      await _putEntry(routine.id, positions[entry.id]!, entry);
+    }
+    for (final entry in unseen.values) {
+      await _db.put(
+        _db.routineEntries,
+        entry.id,
+        entry.copyWith(position: positions[entry.id]!),
+      );
     }
   });
 
@@ -287,6 +309,31 @@ class RoutineRepository {
   Future<Routine?> _find(String id) async =>
       _toRoutines(await _select(id: id).get()).singleOrNull;
 
+  /// The entries of the routine that are not deleted, in their order, and
+  /// whether their task is stored, deleted or not.
+  Future<List<_LiveEntry>> _liveEntries(String routineId) async {
+    final entries = _db.routineEntries;
+    final tasks = _db.tasks;
+    final query =
+        _db.select(entries).join([
+            leftOuterJoin(tasks, tasks.id.equalsExp(entries.taskId)),
+          ])
+          ..where(
+            entries.routineId.equals(routineId) & entries.deletedAt.isNull(),
+          )
+          ..orderBy([
+            OrderingTerm(expression: entries.position),
+            OrderingTerm(expression: entries.id),
+          ]);
+    return [
+      for (final row in await query.get())
+        (
+          entry: row.readTable(entries),
+          hasTask: row.readTableOrNull(tasks) != null,
+        ),
+    ];
+  }
+
   /// The entries of the routine with these [ids], deleted or not. A removed
   /// block is still needed when a routine that points to it is saved again.
   Future<List<RoutineEntry>> _storedEntries(
@@ -401,15 +448,36 @@ class RoutineRepository {
   }
 }
 
-/// Takes out of their block the [entries] whose block is not among them. Those
-/// that borrowed its days or window keep them in a schedule of their own; the
-/// rest go on as they were. [known] is where the missing blocks are looked up;
-/// the last one with an id counts.
+typedef _LiveEntry = ({RoutineEntryRow entry, bool hasTask});
+
+/// The [ids] to save, in their order, with those of the [live] entries without
+/// a task in between: each after the entry it followed that is still there.
+List<String> _withUnseen(List<String> ids, List<_LiveEntry> live) {
+  final order = [...ids];
+  String? previous;
+  for (final (:entry, :hasTask) in live) {
+    if (!order.contains(entry.id)) {
+      if (hasTask) continue;
+      order.insert(
+        previous == null ? 0 : order.indexOf(previous) + 1,
+        entry.id,
+      );
+    }
+    previous = entry.id;
+  }
+  return order;
+}
+
+/// Takes out of their block the [entries] whose block is not among them, nor
+/// among the [unseen] ones. Those that borrowed its days or window keep them in
+/// a schedule of their own; the rest go on as they were. [known] is where the
+/// missing blocks are looked up; the last one with an id counts.
 List<RoutineEntry> _releaseFromMissingBlocks(
   List<RoutineEntry> entries, {
+  required Set<String> unseen,
   required List<RoutineEntry> known,
 }) {
-  final present = {for (final e in entries) e.id};
+  final present = {for (final e in entries) e.id, ...unseen};
   final blocks = {for (final e in known) e.id: e};
   return [
     for (final entry in entries)
@@ -420,14 +488,20 @@ List<RoutineEntry> _releaseFromMissingBlocks(
   ];
 }
 
-RoutineEntry _release(RoutineEntry entry, RoutineEntry? block) {
-  final schedule = entry.baseSchedule;
-  final resolved = schedule?.within(block?.baseSchedule);
-  return RoutineEntry(
-    id: entry.id,
-    task: entry.task,
-    ownSchedule: resolved == schedule ? entry.ownSchedule : resolved,
-  );
+RoutineEntry _release(RoutineEntry entry, RoutineEntry? block) => RoutineEntry(
+  id: entry.id,
+  task: entry.task,
+  ownSchedule:
+      borrowedFrom(block?.baseSchedule, by: entry.baseSchedule) ??
+      entry.ownSchedule,
+);
+
+/// The schedule of its own that an entry needs when it leaves its block: the
+/// one it follows, with what it took from the one of the [block]. Null when it
+/// took nothing.
+Schedule? borrowedFrom(Schedule? block, {required Schedule? by}) {
+  final resolved = by?.within(block);
+  return resolved == by ? null : resolved;
 }
 
 extension on RoutineEntry {

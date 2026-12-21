@@ -13,13 +13,13 @@ const _longestRequest = Duration(minutes: 1);
 /// this device.
 class SyncEngine {
   /// [repair] fixes what a mix of changes can break, after each download. What
-  /// it leaves waiting is sent in the same sync. [now] is the clock of the
-  /// device.
+  /// it leaves waiting is sent in the same sync. It tells whether it changed
+  /// something. [now] is the clock of the device.
   SyncEngine(this._store, this._api, {this._repair, this._now = DateTime.now});
 
   final SyncStore _store;
   final SyncApi _api;
-  final Future<void> Function()? _repair;
+  final Future<bool> Function()? _repair;
   final DateTime Function() _now;
 
   Future<void>? _running;
@@ -60,9 +60,10 @@ class SyncEngine {
         if (await _send()) await _download();
         final repair = _repair;
         if (repair == null) break;
-        await _write(repair);
+        final repaired = await _write(repair);
         if (await _store.pending() == 0) break;
-        if (round == _maxRounds - 1) throw const RepairsUnsettled();
+        // What a person saved meanwhile waits for the next sync.
+        if (repaired && round == _maxRounds - 1) throw const RepairsUnsettled();
       }
       await _write(() => _store.setLastSync(_now()));
     } on _Stopped {
@@ -149,11 +150,12 @@ class SyncEngine {
 
   /// Runs [action] in a transaction that is undone if [stop] comes before its
   /// end.
-  Future<void> _write(Future<void> Function() action) =>
+  Future<T> _write<T>(Future<T> Function() action) =>
       _store.transaction(() async {
         _checkStopped();
-        await action();
+        final result = await action();
         _checkStopped();
+        return result;
       });
 
   void _checkStopped() {
@@ -166,7 +168,7 @@ class _Stopped implements Exception {
   const _Stopped();
 }
 
-/// The repairs still changed something after the last round of a sync. The cause
+/// The repairs still changed something in the last round of a sync. The cause
 /// of a [ServerFailure].
 class RepairsUnsettled implements Exception {
   const RepairsUnsettled();

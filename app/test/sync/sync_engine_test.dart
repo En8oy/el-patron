@@ -15,7 +15,7 @@ void main() {
 
   Device<FakeSyncApi> device({
     DateTime Function() now = DateTime.now,
-    Future<void> Function(Device<FakeSyncApi> device)? repair,
+    Future<bool> Function(Device<FakeSyncApi> device)? repair,
   }) => Device(FakeSyncApi(server), now: now, repair: repair);
 
   Set<String> ids(SyncRows rows, String table) => {
@@ -297,10 +297,11 @@ void main() {
       final a = device(
         now: () => time.add(ahead),
         repair: (device) async {
-          if (repaired) return;
+          if (repaired) return false;
           repaired = true;
           time = time.add(const Duration(minutes: 1));
           await device.saveAt(time, task('u'));
+          return true;
         },
       );
       await a.saveAt(time, task('t'));
@@ -329,8 +330,9 @@ void main() {
     test('what the repair changes is sent and downloaded too', () async {
       final a = device(
         repair: (device) async {
-          if (await device.name('t') == 'Repaired') return;
+          if (await device.name('t') == 'Repaired') return false;
           await device.tasks.save(task('t', name: 'Repaired'));
+          return true;
         },
       );
       await a.tasks.save(task('t'));
@@ -343,8 +345,10 @@ void main() {
     test('there are 5 rounds at most', () async {
       var repairs = 0;
       final a = device(
-        repair: (device) =>
-            device.tasks.save(task('t', name: 'Repair ${++repairs}')),
+        repair: (device) async {
+          await device.tasks.save(task('t', name: 'Repair ${++repairs}'));
+          return true;
+        },
       );
       // What still waits is a failure, to be tried again later.
       await expectLater(
@@ -360,6 +364,21 @@ void main() {
       expect(repairs, 5);
       expect(a.api.pushes, hasLength(4));
       expect(await a.store.lastSync(), isNull);
+    });
+
+    test('a person who saves during each round sees no failure', () async {
+      var saves = 0;
+      final a = device(repair: (_) async => false);
+      Future<void> save() => a.tasks.save(task('t', name: 'Edit ${++saves}'));
+      await save();
+      a.api.afterPull = save;
+      await a.sync();
+      expect(await a.pending(), 1);
+      expect(await a.store.lastSync(), isNotNull);
+
+      a.api.afterPull = null;
+      await a.sync();
+      expect(server.row('tasks', 't')!['name'], 'Edit $saves');
     });
 
     test('a repair that fails leaves nothing half done', () async {
@@ -460,6 +479,7 @@ void main() {
         repair: (device) async {
           await device.tasks.save(task('repair'));
           device.engine.stop();
+          return true;
         },
       );
       await repairing.sync();

@@ -357,11 +357,13 @@ class _Batch {
   table.asDslTable.deletedAt.name,
 );
 
-/// Now, or just after [stored] when that is later. With a slow clock the change
-/// would look older than what it changes, and lose.
+/// Now, or a bit after [stored] when that is later. With a slow clock the change
+/// would look older than what it changes, and lose. The bit is longer than what
+/// repairs add, a microsecond each, so that the change also beats a repair of
+/// [stored] made on another device.
 DateTime _nowOrAfter(DateTime? stored) {
   final now = DateTime.now().toUtc();
-  final next = stored?.toUtc().add(const Duration(microseconds: 1));
+  final next = stored?.toUtc().add(const Duration(milliseconds: 1));
   return next != null && next.isAfter(now) ? next : now;
 }
 

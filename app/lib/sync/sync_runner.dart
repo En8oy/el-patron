@@ -76,7 +76,7 @@ class SyncRunner {
   final SyncStore _store;
   final SyncApi _api;
   final Duration _settle;
-  final Future<void> Function()? _repair;
+  final Future<bool> Function()? _repair;
 
   final _status = ValueNotifier<SyncStatus>(const Synced(null));
   _Session? _session;

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show QueryRow, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/repair.dart';
 import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/sync_store.dart';
 import 'package:el_patron/data/task_repository.dart';
@@ -29,7 +30,7 @@ class Device<A extends SyncApi> {
   Device(
     this.api, {
     DateTime Function() now = DateTime.now,
-    Future<void> Function(Device<A> device)? repair,
+    Future<bool> Function(Device<A> device)? repair,
   }) : db = AppDatabase(NativeDatabase.memory()) {
     store = SyncStore(db);
     tasks = TaskRepository(db);
@@ -38,8 +39,9 @@ class Device<A extends SyncApi> {
       store,
       api,
       now: now,
-      repair: repair == null ? null : () => repair(this),
+      repair: () async => await this.repair?.call() ?? false,
     );
+    if (repair != null) this.repair = () => repair(this);
     addTearDown(db.close);
     // Each device has its own.
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -47,6 +49,9 @@ class Device<A extends SyncApi> {
 
   final A api;
   final AppDatabase db;
+
+  /// What the engine runs after each download, if anything.
+  Future<bool> Function()? repair;
   late final SyncStore store;
   late final TaskRepository tasks;
   late final RoutineRepository routines;
@@ -161,6 +166,217 @@ void sameRowsOnBothDevices(Future<(Device, Device)> Function() open) {
       await settle();
       expect(await a.isDeleted('shared'), isTrue);
       expect(await b.isDeleted('shared'), isTrue);
+    });
+  });
+}
+
+const _hours = Window(ClockTime(8, 0), ClockTime(16, 0));
+const _block = Schedule(weekdays: {1, 2}, frequency: Block(_hours));
+const _borrowing = Schedule(weekdays: {}, frequency: Every(60));
+const _borrowed = Schedule(
+  weekdays: {1, 2},
+  frequency: Every(60, window: _hours),
+);
+
+/// Saves the routine `r`: the entry `block`, of the task `work`, and in it
+/// `inside`, of `water`, that borrows its days and hours.
+Future<void> savePlan(Device device) async {
+  final work = task('work', usual: _block);
+  final water = task('water', usual: _borrowing);
+  await device.tasks.save(work);
+  await device.tasks.save(water);
+  await device.routines.save(
+    Routine(
+      id: 'r',
+      name: 'Plan',
+      entries: [
+        RoutineEntry(id: 'block', task: work),
+        RoutineEntry(id: 'inside', task: water, blockEntryId: 'block'),
+      ],
+    ),
+  );
+}
+
+/// What two devices can break together, and how it ends on both. [open] gives
+/// two devices of the same person. They are run against the fake and the real
+/// server.
+void mixesAreRepaired(Future<(Device, Device)> Function() open) {
+  group('a mix of two devices is repaired on both', () {
+    late Device a, b;
+
+    setUp(() async {
+      (a, b) = await open();
+      for (final device in [a, b]) {
+        device.repair = () => Repair(device.db).run();
+      }
+      await savePlan(a);
+      await a.sync();
+      await b.sync();
+      expect(await a.rows(), await b.rows());
+    });
+
+    /// Both sync, the second to do it first, and the routine as both see it.
+    Future<Routine?> settle({bool bFirst = false}) async {
+      final (first, second) = bFirst ? (b, a) : (a, b);
+      for (var i = 0; i < 2; i++) {
+        await first.sync();
+        await second.sync();
+      }
+      expect(await a.rows(), await b.rows());
+      expect(await a.pending(), 0);
+      expect(await b.pending(), 0);
+      // Neither answers the other any more.
+      final revision = await b.store.revision();
+      await a.sync();
+      await b.sync();
+      expect(await b.store.revision(), revision);
+      final routine = await a.routines.watch('r').first;
+      expect(await b.routines.watch('r').first, routine);
+      return routine;
+    }
+
+    Future<void> add(Device device, RoutineEntry entry) =>
+        device.routines.update(
+          'r',
+          (latest) => latest.copyWith(entries: [...latest.entries, entry]),
+        );
+
+    Future<int> live(String table) async => [
+      for (final row in (await a.rows())[table]!)
+        if (row['deleted_at'] == null) row,
+    ].length;
+
+    for (final bFirst in [false, true]) {
+      final order = bFirst ? 'B first' : 'A first';
+
+      test('an entry of a deleted task, $order', () async {
+        await a.tasks.delete('water');
+        await add(
+          b,
+          RoutineEntry(
+            id: 'new',
+            task: task('water', usual: _borrowing),
+            ownSchedule: evenings,
+          ),
+        );
+        final routine = await settle(bFirst: bFirst);
+        expect([for (final e in routine!.entries) e.id], ['block']);
+        expect(await live('routine_entries'), 1);
+        expect(await live('schedules'), 1, reason: 'the one of work');
+      });
+
+      test('an entry of a deleted routine, $order', () async {
+        await a.routines.delete('r');
+        await add(b, RoutineEntry(id: 'new', task: task('water')));
+        expect(await settle(bFirst: bFirst), isNull);
+        expect(await live('routine_entries'), 0);
+      });
+
+      test('an entry whose block was deleted, $order', () async {
+        await a.routines.removeEntry('block');
+        await add(
+          b,
+          RoutineEntry(
+            id: 'new',
+            task: task('water', usual: _borrowing),
+            blockEntryId: 'block',
+          ),
+        );
+        final routine = await settle(bFirst: bFirst);
+        expect([for (final e in routine!.entries) e.id], ['inside', 'new']);
+        for (final e in routine.entries) {
+          expect(e.blockEntryId, isNull);
+          expect(e.ownSchedule, _borrowed);
+        }
+      });
+
+      test('an entry whose block is no longer one, $order', () async {
+        await a.routines.removeEntry('inside');
+        await a.tasks.saveUsualSchedule('work', evenings);
+        await add(
+          b,
+          RoutineEntry(
+            id: 'new',
+            task: task('water', usual: _borrowing),
+            blockEntryId: 'block',
+          ),
+        );
+        final routine = await settle(bFirst: bFirst);
+        final entry = routine!.entries.last;
+        expect(entry.id, 'new');
+        expect(entry.blockEntryId, isNull);
+        expect(entry.ownSchedule!.weekdays, evenings.weekdays);
+      });
+
+      test('a block inside another block, $order', () async {
+        await a.tasks.saveUsualSchedule('water', _block);
+        final routine = await settle(bFirst: bFirst);
+        expect(routine!.entries, hasLength(2));
+        for (final e in routine.entries) {
+          expect(e.blockEntryId, isNull);
+          expect(e.inherits, isTrue);
+        }
+      });
+
+      test('an entry that inherits from a task without a usual schedule, '
+          '$order', () async {
+        await a.routines.removeEntry('inside');
+        await a.tasks.save(task('water'));
+        await add(
+          b,
+          RoutineEntry(
+            id: 'new',
+            task: task('water', usual: _borrowing),
+          ),
+        );
+        final routine = await settle(bFirst: bFirst);
+        final entry = routine!.entries.last;
+        expect(entry.id, 'new');
+        expect(entry.baseSchedule, isNull);
+      });
+    }
+
+    test('an earlier edit that arrives later beats the repair', () async {
+      // B edits without internet: another task in the same block.
+      await b.tasks.save(task('tea', usual: _borrowing));
+      await b.routines.update(
+        'r',
+        (latest) => latest.copyWith(
+          entries: [
+            latest.entries.first,
+            RoutineEntry(
+              id: 'inside',
+              task: task('tea', usual: _borrowing),
+              blockEntryId: 'block',
+            ),
+          ],
+        ),
+      );
+      // Later, A takes in that the block is gone and repairs.
+      await a.db.softDelete(a.db.routineEntries, ['block']);
+      expect(await a.repair!(), isTrue);
+      await a.sync();
+
+      final routine = await settle(bFirst: true);
+      final entry = routine!.entries.single;
+      expect(entry.task.id, 'tea');
+      expect(entry.blockEntryId, isNull);
+      expect(entry.ownSchedule, _borrowed);
+    });
+
+    test('both repair it, each with other hours of the block', () async {
+      const longer = Schedule(
+        weekdays: {1, 2, 3},
+        frequency: Block(Window(ClockTime(7, 0), ClockTime(18, 0))),
+      );
+      for (final device in [a, b]) {
+        await device.db.softDelete(device.db.routineEntries, ['block']);
+      }
+      await b.tasks.saveUsualSchedule('work', longer);
+      expect(await a.repair!(), isTrue);
+      expect(await b.repair!(), isTrue);
+      final routine = await settle();
+      expect(routine!.entries.single.ownSchedule, _borrowed);
     });
   });
 }

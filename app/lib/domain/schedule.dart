@@ -121,6 +121,14 @@ class Schedule {
   final Frequency frequency;
   final int? reminderMinutes;
 
+  /// Whether it lacks days or a window, which its block gives.
+  bool get borrows =>
+      weekdays.isEmpty ||
+      switch (frequency) {
+        Every(:final window) || TimesPerDay(:final window) => window == null,
+        ExactTimes() || Block() => false,
+      };
+
   /// This entry with the days and window it lacks taken from [block].
   Schedule within(Schedule? block) {
     if (block == null) return this;

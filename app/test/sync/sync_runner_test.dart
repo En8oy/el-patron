@@ -31,7 +31,7 @@ void main() {
   void run(
     String name,
     void Function(FakeAsync async) body, {
-    Future<void> Function()? repair,
+    Future<bool> Function()? repair,
   }) {
     test(name, () {
       fakeAsync((async) {
@@ -388,23 +388,30 @@ void main() {
   });
 
   var repairs = 0;
-  run('repairs that never settle wait longer each time', (async) {
-    start(async);
-    expect(runner.status.value, const SyncFailed());
-    var before = repairs;
-    for (final seconds in const [5, 10, 20, 40, 80, 160, 300, 300]) {
-      // What it sent itself is told late, and is no reason to hurry.
-      otherDevicePushes('echo $seconds');
-      async.elapse(Duration(seconds: seconds - 1));
-      expect(repairs, before, reason: 'before $seconds s');
-      async.elapse(const Duration(seconds: 1));
-      expect(repairs, before += 5, reason: 'at $seconds s');
-    }
-    // The person can always ask.
-    unawaited(runner.syncNow());
-    settle(async);
-    expect(repairs, before + 5);
-  }, repair: () => tasks.save(task('t', name: 'Repair ${++repairs}')));
+  run(
+    'repairs that never settle wait longer each time',
+    (async) {
+      start(async);
+      expect(runner.status.value, const SyncFailed());
+      var before = repairs;
+      for (final seconds in const [5, 10, 20, 40, 80, 160, 300, 300]) {
+        // What it sent itself is told late, and is no reason to hurry.
+        otherDevicePushes('echo $seconds');
+        async.elapse(Duration(seconds: seconds - 1));
+        expect(repairs, before, reason: 'before $seconds s');
+        async.elapse(const Duration(seconds: 1));
+        expect(repairs, before += 5, reason: 'at $seconds s');
+      }
+      // The person can always ask.
+      unawaited(runner.syncNow());
+      settle(async);
+      expect(repairs, before + 5);
+    },
+    repair: () async {
+      await tasks.save(task('t', name: 'Repair ${++repairs}'));
+      return true;
+    },
+  );
 
   group('stop', () {
     run('ends without waiting for the network, and nothing follows', (async) {
