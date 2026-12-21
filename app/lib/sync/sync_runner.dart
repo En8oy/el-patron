@@ -116,9 +116,15 @@ class _Session {
         _runner._api,
         repair: _runner._repair,
       ) {
-    _pendingChanges = _runner._store.watchPending().listen(_onPending);
+    _pendingChanges = _runner._store.watchPending().listen(
+      _onPending,
+      // A sync finds the same error, and tells it.
+      onError: (_) {},
+    );
     _serverChanges = _runner._api.changes.listen(
-      (_) => _onTrigger(),
+      (_) {
+        if (!_unsettled) _onTrigger();
+      },
       // The other triggers still work.
       onError: (_) {},
     );
@@ -142,6 +148,14 @@ class _Session {
   /// come too late for it.
   bool _again = false;
 
+  /// The same, when it was the person: they may have just signed in, so a
+  /// failure of the one running does not count.
+  bool _asked = false;
+
+  /// Whether the last sync left repairs without end. What it sends and changes
+  /// itself would start another at once, so those wait for the retry.
+  bool _unsettled = false;
+
   /// How many rows wait, once known.
   int? _pending;
   Timer? _settling;
@@ -150,6 +164,7 @@ class _Session {
 
   Future<void> syncNow() {
     _blocked = false;
+    _asked = true;
     return _sync();
   }
 
@@ -185,7 +200,7 @@ class _Session {
 
   void _waitToSettle() {
     _settling?.cancel();
-    if (_closed || _blocked) return;
+    if (_closed || _blocked || _unsettled) return;
     _settling = Timer(_runner._settle, () {
       // The one running looks at what is left when it ends.
       if (_running == null) _onTrigger();
@@ -203,52 +218,64 @@ class _Session {
     return _running = _run();
   }
 
+  /// Syncs until nobody asked for more, and tells how it ended.
   Future<void> _run() async {
     _show(const Syncing());
-    try {
-      DateTime? at;
-      do {
-        _again = false;
-        await _engine.sync();
-        if (_closed) return;
-        at = await _runner._store.lastSync();
-      } while (_again);
-      _failures = 0;
-      _show(Synced(at));
-      final settling = _settling?.isActive ?? false;
-      if ((_pending ?? 0) > 0 && !settling) _waitToSettle();
-    } on SyncFailure catch (failure) {
-      await _onFailure(failure);
-    } finally {
-      _running = null;
-    }
-  }
-
-  Future<void> _onFailure(SyncFailure failure) async {
+    SyncStatus status;
+    do {
+      _again = _asked = false;
+      _unsettled = false;
+      status = await _syncOnce();
+    } while (!_closed && _isNeededAfter(status));
+    // Before telling it: who listens may ask for another.
+    _running = null;
     if (_closed) return;
-    switch (failure) {
-      case SessionEnded():
-        _block(const SignInAgain());
-      case AppTooOld():
-        _block(const UpdateApp());
-      case Offline():
-        _show(WaitingForInternet(await _runner._store.pending()));
-        _retryLater();
-      case ServerFailure(:final cause):
-        log('The sync failed', name: 'sync', error: cause);
-        _show(const SyncFailed());
+    switch (status) {
+      case Synced():
+        _failures = 0;
+        final settling = _settling?.isActive ?? false;
+        if ((_pending ?? 0) > 0 && !settling) _waitToSettle();
+      case SignInAgain() || UpdateApp():
+        _blocked = true;
+        _settling?.cancel();
+      case _:
         _retryLater();
     }
-  }
-
-  void _block(SyncStatus status) {
-    _blocked = true;
-    _settling?.cancel();
     _show(status);
   }
 
+  /// Whether what was asked during a sync that ended in [status] needs another.
+  /// After the other failures, the retry takes it.
+  bool _isNeededAfter(SyncStatus status) => switch (status) {
+    Synced() => _again || _asked,
+    SignInAgain() || UpdateApp() => _asked,
+    _ => false,
+  };
+
+  Future<SyncStatus> _syncOnce() async {
+    try {
+      try {
+        await _engine.sync();
+        if (_closed) return const Synced(null);
+        return Synced(await _runner._store.lastSync());
+      } on Offline {
+        if (_closed) return const Synced(null);
+        return WaitingForInternet(await _runner._store.pending());
+      }
+    } on SessionEnded {
+      return const SignInAgain();
+    } on AppTooOld {
+      return const UpdateApp();
+    } catch (error, stack) {
+      // Of the server, or of the database of this device.
+      final cause = error is ServerFailure ? error.cause : error;
+      _unsettled = cause is RepairsUnsettled;
+      log('The sync failed', name: 'sync', error: cause, stackTrace: stack);
+      return const SyncFailed();
+    }
+  }
+
   void _retryLater() {
-    if (_closed) return;
     // The retry takes the changes made during the sync that failed.
     _settling?.cancel();
     var delay = _firstRetry * (1 << _failures.clamp(0, 10));

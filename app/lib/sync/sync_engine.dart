@@ -6,6 +6,9 @@ import 'sync_api.dart';
 /// How many times a sync sends what its own repairs changed.
 const _maxRounds = 5;
 
+/// Longer than any request may take.
+const _longestRequest = Duration(minutes: 1);
+
 /// Takes the changes of this device to the server, and those of the server to
 /// this device.
 class SyncEngine {
@@ -25,15 +28,16 @@ class SyncEngine {
   /// Ends the wait for the request under way.
   void Function()? _abandon;
 
-  /// How far the clock of the device is ahead of the one of the server. Zero
-  /// when it is right or behind.
-  Duration _ahead = Duration.zero;
+  /// The time of the device minus the one of the server, as measured by the last
+  /// download. Negative when the clock is behind, or looks so because the
+  /// request was slow.
+  Duration _offset = Duration.zero;
 
   /// The latest time that [_correctClock] gave to a row.
   DateTime? _corrected;
 
   /// Downloads what is new and sends what waits. Two calls at once share one
-  /// run. Throws a [SyncFailure].
+  /// run. Throws a [SyncFailure], also when the repairs never settle.
   ///
   /// After [stop] it does nothing, and a run under way ends without an error.
   Future<void> sync() =>
@@ -50,7 +54,6 @@ class SyncEngine {
   Future<void> _run() async {
     if (_stopped) return;
     try {
-      _ahead = Duration.zero;
       await _download();
       for (var round = 0; round < _maxRounds; round++) {
         // Without changes of ours, what was just downloaded is still the last.
@@ -59,6 +62,7 @@ class SyncEngine {
         if (repair == null) break;
         await _write(repair);
         if (await _store.pending() == 0) break;
+        if (round == _maxRounds - 1) throw const RepairsUnsettled();
       }
       await _write(() => _store.setLastSync(_now()));
     } on _Stopped {
@@ -76,13 +80,19 @@ class SyncEngine {
     final since = await _store.revision();
     final rows = <String, List<SyncRow>>{};
     var revision = since;
+    Duration? offset;
     for (var more = true; more;) {
       final asked = _now();
       final page = await _answer(() => _api.pull(revision));
       // Counted from before the request left, so the time it takes is never
       // taken for a clock that is ahead. The quickest request is the closest.
-      final ahead = asked.difference(page.now);
-      if (ahead > _ahead) _ahead = ahead;
+      final measured = asked.difference(page.now);
+      if (offset == null || measured > offset) offset = measured;
+      // Only a clock that jumped can have given a time this late.
+      if (_corrected case final corrected?
+          when corrected.isAfter(page.now.add(_longestRequest))) {
+        _corrected = null;
+      }
 
       for (final MapEntry(key: table, value: ofTable) in page.rows.entries) {
         rows.putIfAbsent(table, () => []).addAll(ofTable);
@@ -93,6 +103,7 @@ class SyncEngine {
       revision = page.revision;
       more = page.more;
     }
+    _offset = offset!;
     if (revision == since) return;
     await _write(() => _store.applyDownloaded(rows, revision: revision));
   }
@@ -113,13 +124,17 @@ class SyncEngine {
 
   /// Takes the waiting rows out of the future before they are sent.
   Future<void> _correctClock() async {
-    var now = _now().toUtc().subtract(_ahead);
+    // Never before the time of the server. With a clock that is behind, an edit
+    // is stamped just after the row it changes, which is later than the time of
+    // the device but not in the future.
+    var now = _now().toUtc().subtract(_offset);
     // A slower request may have given a later time before. Those rows may be on
     // the server already, so they must not move again.
     if (_corrected case final corrected? when corrected.isAfter(now)) {
       now = corrected;
     }
-    await _write(() => _store.correctClock(ahead: _ahead, now: now));
+    final ahead = _offset.isNegative ? Duration.zero : _offset;
+    await _write(() => _store.correctClock(ahead: ahead, now: now));
     _corrected = now;
   }
 
@@ -149,4 +164,10 @@ class SyncEngine {
 /// Ends a run after [SyncEngine.stop].
 class _Stopped implements Exception {
   const _Stopped();
+}
+
+/// The repairs still changed something after the last round of a sync. The cause
+/// of a [ServerFailure].
+class RepairsUnsettled implements Exception {
+  const RepairsUnsettled();
 }

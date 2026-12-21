@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:el_patron/data/sync_store.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/sync/sync_api.dart';
+import 'package:el_patron/sync/sync_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'device.dart';
@@ -249,6 +250,65 @@ void main() {
       expect(await a.updatedAt('t'), saved);
     });
 
+    for (final behind in const [Duration(seconds: 30), Duration(hours: 1)]) {
+      test('a clock ${behind.inSeconds} s behind does not lose an edit of a '
+          'downloaded row', () async {
+        // The database stamps with the clock of this PC, so the others are the
+        // ones ahead.
+        DateTime ofServer() => DateTime.now().add(behind);
+        server.now = ofServer;
+        final a = device(now: ofServer);
+        final b = device();
+        await a.saveAt(ofServer(), task('t', name: 'Of A'));
+        await a.sync();
+        await b.sync();
+        await b.tasks.save(task('t', name: 'Of B'));
+        final stamped = await b.updatedAt('t');
+        await b.sync();
+        await a.sync();
+        expect(await a.name('t'), 'Of B');
+        expect(await b.name('t'), 'Of B');
+        expect(await b.updatedAt('t'), stamped);
+      });
+    }
+
+    test('a clock that jumps during a sync spoils only that one', () async {
+      var ahead = Duration.zero;
+      final a = device(now: () => time.add(ahead));
+      a.api.afterPull = () async => ahead = const Duration(hours: 1);
+      await a.saveAt(time, task('t'));
+      await a.sync();
+      a.api.afterPull = null;
+
+      time = time.add(const Duration(minutes: 1));
+      await a.saveAt(time.add(const Duration(minutes: 30)), task('u'));
+      await a.sync();
+      final sent = a.api.pushes.last['tasks']!.single;
+      expect(sent['id'], 'u');
+      expect(
+        DateTime.parse(sent['updated_at']! as String).isAfter(time),
+        isFalse,
+      );
+    });
+
+    test('a clock that is put right during a sync is measured again', () async {
+      var ahead = const Duration(hours: 1);
+      var repaired = false;
+      final a = device(
+        now: () => time.add(ahead),
+        repair: (device) async {
+          if (repaired) return;
+          repaired = true;
+          time = time.add(const Duration(minutes: 1));
+          await device.saveAt(time, task('u'));
+        },
+      );
+      await a.saveAt(time, task('t'));
+      a.api.afterPush = () async => ahead = Duration.zero;
+      await a.sync();
+      expect(await a.updatedAt('u'), time);
+    });
+
     test('each send corrects with the time of that moment', () async {
       final a = device(now: hourAhead);
       await a.saveAt(hourAhead(), task('t'));
@@ -286,9 +346,20 @@ void main() {
         repair: (device) =>
             device.tasks.save(task('t', name: 'Repair ${++repairs}')),
       );
-      await a.sync();
+      // What still waits is a failure, to be tried again later.
+      await expectLater(
+        a.sync(),
+        throwsA(
+          isA<ServerFailure>().having(
+            (f) => f.cause,
+            'cause',
+            isA<RepairsUnsettled>(),
+          ),
+        ),
+      );
       expect(repairs, 5);
       expect(a.api.pushes, hasLength(4));
+      expect(await a.store.lastSync(), isNull);
     });
 
     test('a repair that fails leaves nothing half done', () async {

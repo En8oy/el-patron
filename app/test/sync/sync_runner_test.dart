@@ -22,21 +22,25 @@ void main() {
   late FakeServer server;
   late FakeSyncApi api;
   late AppDatabase db;
-  late SyncStore store;
+  late _FaultyStore store;
   late TaskRepository tasks;
   late SyncRunner runner;
   late List<SyncStatus> shown;
 
   /// Runs [body] with a runner over an empty database, and stops it at the end.
-  void run(String name, void Function(FakeAsync async) body) {
+  void run(
+    String name,
+    void Function(FakeAsync async) body, {
+    Future<void> Function()? repair,
+  }) {
     test(name, () {
       fakeAsync((async) {
         server = FakeServer();
         api = FakeSyncApi(server);
         db = AppDatabase(NativeDatabase.memory());
-        store = SyncStore(db);
+        store = _FaultyStore(db);
         tasks = TaskRepository(db);
-        runner = SyncRunner(store, api);
+        runner = SyncRunner(store, api, repair: repair);
         shown = [];
         runner.status.addListener(() => shown.add(runner.status.value));
         body(async);
@@ -305,6 +309,103 @@ void main() {
     }
   });
 
+  for (final (failure, status) in const [
+    (SessionEnded(), SignInAgain()),
+    (AppTooOld(), UpdateApp()),
+  ]) {
+    for (final (name, ask) in <(String, void Function())>[
+      ('start', () => runner.start()),
+      ('syncNow', () => unawaited(runner.syncNow())),
+    ]) {
+      run('$name during a run that ends in $status is not lost', (async) {
+        final network = Completer<void>();
+        api
+          ..failure = failure
+          ..beforePull = () => network.future;
+        start(async);
+        ask();
+        // The answer to the first is already on its way.
+        api.beforePull = () async => api.failure = null;
+        network.complete();
+        settle(async);
+        expect(api.pulls, 2);
+        expect(runner.status.value, isA<Synced>());
+      });
+    }
+
+    run('a server event during a run that ends in $status changes nothing', (
+      async,
+    ) {
+      final network = Completer<void>();
+      api
+        ..failure = failure
+        ..beforePull = () => network.future;
+      start(async);
+      otherDevicePushes('theirs');
+      network.complete();
+      async.elapse(const Duration(hours: 1));
+      expect(api.pulls, 1);
+      expect(runner.status.value, status);
+    });
+
+    run('asking as soon as it says $status is not lost', (async) {
+      api.failure = failure;
+      void ask() {
+        if (runner.status.value != status) return;
+        runner.status.removeListener(ask);
+        api.failure = null;
+        runner.start();
+      }
+
+      runner.status.addListener(ask);
+      start(async);
+      expect(api.pulls, 2);
+      expect(runner.status.value, isA<Synced>());
+    });
+  }
+
+  group('an error of the database', () {
+    run('after a sync is a failure that is tried again', (async) {
+      store.broken = true;
+      start(async);
+      expect(runner.status.value, const SyncFailed());
+      async.elapse(const Duration(seconds: 5));
+      expect(api.pulls, 2);
+      store.broken = false;
+      async.elapse(const Duration(seconds: 10));
+      expect(runner.status.value, isA<Synced>());
+    });
+
+    run('without internet too', (async) {
+      store.broken = true;
+      api.failure = const Offline();
+      start(async);
+      expect(runner.status.value, const SyncFailed());
+      store.broken = false;
+      async.elapse(const Duration(seconds: 5));
+      expect(runner.status.value, const WaitingForInternet(0));
+    });
+  });
+
+  var repairs = 0;
+  run('repairs that never settle wait longer each time', (async) {
+    start(async);
+    expect(runner.status.value, const SyncFailed());
+    var before = repairs;
+    for (final seconds in const [5, 10, 20, 40, 80, 160, 300, 300]) {
+      // What it sent itself is told late, and is no reason to hurry.
+      otherDevicePushes('echo $seconds');
+      async.elapse(Duration(seconds: seconds - 1));
+      expect(repairs, before, reason: 'before $seconds s');
+      async.elapse(const Duration(seconds: 1));
+      expect(repairs, before += 5, reason: 'at $seconds s');
+    }
+    // The person can always ask.
+    unawaited(runner.syncNow());
+    settle(async);
+    expect(repairs, before + 5);
+  }, repair: () => tasks.save(task('t', name: 'Repair ${++repairs}')));
+
   group('stop', () {
     run('ends without waiting for the network, and nothing follows', (async) {
       otherDevicePushes('theirs');
@@ -350,4 +451,19 @@ void main() {
       expect(runner.status.value, isA<Synced>());
     });
   });
+}
+
+/// Its reads of the runner fail while it is [broken].
+class _FaultyStore extends SyncStore {
+  _FaultyStore(super.db);
+
+  bool broken = false;
+
+  @override
+  Future<DateTime?> lastSync() async =>
+      broken ? throw StateError('broken') : super.lastSync();
+
+  @override
+  Future<int> pending() async =>
+      broken ? throw StateError('broken') : super.pending();
 }

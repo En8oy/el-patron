@@ -43,6 +43,30 @@ void main() {
     expect(await a.rows(), await b.rows());
   });
 
+  for (final behind in const [Duration(seconds: 30), Duration(hours: 1)]) {
+    test('a clock ${behind.inSeconds} s behind does not lose an edit of a '
+        'downloaded row', () async {
+      final person = await server.newPerson();
+      final a = Device(SupabaseSyncApi(await person.signIn()));
+      final b = Device(
+        SupabaseSyncApi(await person.signIn()),
+        now: () => DateTime.now().subtract(behind),
+      );
+      await a.tasks.save(task('t', name: 'Of A'));
+      await a.sync();
+      await b.sync();
+      // As the database stamps it when the clock is behind the row.
+      await b.saveAt(
+        (await b.updatedAt('t')).add(const Duration(microseconds: 1)),
+        task('t', name: 'Of B'),
+      );
+      await b.sync();
+      await a.sync();
+      expect(await a.name('t'), 'Of B');
+      expect(await b.name('t'), 'Of B');
+    });
+  }
+
   test('several pages arrive whole', () async {
     final (a, b) = await twoDevices();
     await a.db.transaction(() async {
