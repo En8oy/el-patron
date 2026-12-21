@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:collection/collection.dart';
+
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -45,6 +47,9 @@ class LibraryScreenState extends State<LibraryScreen> {
 
   /// Only wide windows open a task here. Phones open it in a [TaskScreen].
   _Open? _open;
+
+  /// The tasks as last read, which the open form follows.
+  List<Task> _listed = const [];
 
   /// Opens the form of [task], or of a new one.
   Future<void> _edit(Task? task) async {
@@ -135,6 +140,7 @@ class LibraryScreenState extends State<LibraryScreen> {
     List<Task> tasks,
     List<Routine> routines,
   ) {
+    _listed = tasks;
     final wide = MediaQuery.widthOf(context) >= wideWindow;
     final open = _open;
     if (tasks.isEmpty && open == null) {
@@ -279,10 +285,15 @@ class LibraryScreenState extends State<LibraryScreen> {
 
   Widget _editor(_Open open, bool wide) {
     final title = open.task?.name ?? context.texts.newTask;
+    final opened = open.task;
     return TaskEditor(
       key: open.editor,
       tasks: widget.tasks,
-      task: open.task,
+      // As stored now; one that was deleted stays as it was.
+      task: opened == null
+          ? null
+          : _listed.firstWhereOrNull((t) => t.id == opened.id) ?? opened,
+      watches: false,
       inLibrary: open.task != null,
       onClose: () => setState(() => _open = null),
       header: wide ? _PaneTitle(title) : ScreenBand(title: title),

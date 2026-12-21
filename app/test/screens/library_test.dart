@@ -896,6 +896,28 @@ void main() {
       );
 
       testLibrary(
+        'follows a download in what was not touched, at ${size.width}',
+        library: [gym],
+        size: size,
+        (tester) async {
+          await tapText(tester, 'Gym');
+          await tapText(tester, 'Study');
+          await behind(
+            tester,
+            () => tasks.save(
+              gym.copyWith(name: 'Gym at noon', goal: const Minutes(30)),
+            ),
+          );
+          expect(textIn(tester, 'Name'), 'Gym at noon');
+          await tapText(tester, 'Save');
+          final saved = (await stored(tester)).single;
+          expect(saved.name, 'Gym at noon');
+          expect(saved.goal, const Minutes(30));
+          expect(saved.type, TaskType.study);
+        },
+      );
+
+      testLibrary(
         'offers to save as new a task deleted meanwhile, at ${size.width}',
         library: [gym],
         size: size,
@@ -908,6 +930,10 @@ void main() {
           expect(find.text('Deleted on another device'), findsOneWidget);
           expect(
             find.textContaining('Gym was deleted on another device.'),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining('not be in the routines that Gym was in'),
             findsOneWidget,
           );
 

@@ -1470,6 +1470,99 @@ void main() {
     );
 
     testRoutine(
+      'a new place keeps hours downloaded meanwhile',
+      entries: [workEntry, gymEntry],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapOn(tester, choice('Work, 08:00 to 16:00'));
+        await behind(
+          tester,
+          () => routines.update(
+            'week',
+            (r) => r.copyWith(
+              entries: [
+                workEntry,
+                RoutineEntry(id: 'e-gym', task: gym, ownSchedule: evenings),
+              ],
+            ),
+          ),
+        );
+        await tapText(tester, 'Save');
+        final entry = await storedEntry(tester, 'gym');
+        expect(entry.blockEntryId, 'e-work');
+        expect(entry.ownSchedule, evenings);
+      },
+    );
+
+    testRoutine(
+      'new hours keep a place downloaded meanwhile',
+      entries: [workEntry, gymEntry],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Tu');
+        await behind(
+          tester,
+          () => routines.update(
+            'week',
+            (r) => r.copyWith(
+              entries: [
+                workEntry,
+                RoutineEntry(id: 'e-gym', task: gym, blockEntryId: 'e-work'),
+              ],
+            ),
+          ),
+        );
+        await tapText(tester, 'Save');
+        await tapText(tester, onlyHere);
+        final entry = await storedEntry(tester, 'gym');
+        expect(entry.blockEntryId, 'e-work');
+        expect(entry.ownSchedule!.weekdays, {1, 2, 3, 5});
+      },
+    );
+
+    testRoutine(
+      'an entry added again leaves a block that is gone, with its hours',
+      entries: [workEntry, pushUpsEntry],
+      (tester) async {
+        await tapText(tester, 'Press-ups');
+        await tapText(tester, 'Tu');
+        await behind(tester, () => routines.removeEntry('e-push-ups'));
+        await behind(tester, () => routines.removeEntry('e-work'));
+        await tapText(tester, 'Save');
+        await tapText(tester, 'Save as new');
+        // The title of the form says it too.
+        await tapOn(tester, find.text(onlyHere).last);
+        expect(find.byType(EntryScreen), findsNothing);
+        final entry = (await stored(tester)).single;
+        expect(entry.id, isNot('e-push-ups'));
+        expect(entry.blockEntryId, isNull);
+        final frequency = entry.ownSchedule!.frequency as Every;
+        expect(frequency.window, workHours);
+      },
+    );
+
+    testRoutine(
+      'cancelling after Save as new keeps the screen on its entry',
+      entries: [gymEntry],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Tu');
+        await behind(tester, () => routines.removeEntry('e-gym'));
+        await tapText(tester, 'Save');
+        await tapText(tester, 'Save as new');
+        // The question of where it applies.
+        await tapOn(tester, find.text('Keep editing').last);
+        expect(await stored(tester), isEmpty);
+        // Still the entry that was taken out: without the change, nothing is
+        // left to lose.
+        await tapText(tester, 'Tu');
+        await tapText(tester, 'Cancel');
+        expect(find.text(leaveQuestion), findsNothing);
+        expect(find.byType(EntryScreen), findsNothing);
+      },
+    );
+
+    testRoutine(
       'offers to add again an entry taken out meanwhile',
       entries: [gymEntry],
       (tester) async {

@@ -71,6 +71,19 @@ class TaskRepository {
     );
   });
 
+  /// Saves what [change] makes of the task as it is stored now, or of null when
+  /// it was never saved, so that it keeps what changed elsewhere. Throws like
+  /// [save].
+  Future<Task> update(String id, Task Function(Task? latest) change) =>
+      _db.saving(() async {
+        final stored = await _rowOf(id);
+        if (stored?.deletedAt != null) throw const TaskGone();
+        final latest = stored?.toDomain(await _usualScheduleOf(stored));
+        final next = change(latest);
+        await save(next);
+        return next;
+      });
+
   /// Changes when the task usually happens, and nothing else about it. Does
   /// nothing when the task is gone. Throws [BlockInUse] like [save].
   Future<void> saveUsualSchedule(String taskId, Schedule schedule) =>

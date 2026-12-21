@@ -411,6 +411,23 @@ void main() {
       expect(file.person, isNull);
     });
 
+    test('refuses when more changes are left than were agreed', () async {
+      final ana = await withAna();
+      server.failure = const Offline();
+      await tasks.save(task('unsent'));
+      expect(await account.tryToEmpty(), 1);
+      await tasks.save(task('after the question'));
+      await expectLater(
+        account.signOut(expectedPending: 1),
+        throwsA(isA<ChangesLeft>().having((e) => e.count, 'count', 2)),
+      );
+      expect(account.state.value, SignedIn(ana));
+      expect(await rowsHere(), isNonZero);
+      await account.signOut(expectedPending: 2);
+      expect(account.state.value, const SignedOut());
+      expect(await rowsHere(), 0);
+    });
+
     test('with an ended session leaves nothing', () async {
       await withAna();
       auth.change(null);

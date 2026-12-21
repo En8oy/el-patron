@@ -1188,7 +1188,7 @@
     "description": "Closes a notice"
   },
   "deletedElsewhere": "Deleted on another device",
-  "taskDeletedElsewhere": "{task} was deleted on another device. You can save what you typed as a new task.",
+  "taskDeletedElsewhere": "{task} was deleted on another device. You can save what you typed as a new task, which will not be in the routines that {task} was in.",
   "@taskDeletedElsewhere": {
     "placeholders": {
       "task": {"type": "String"}

@@ -76,7 +76,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
   late final _routine = widget.routines.watch(widget.routineId);
   late final _library = widget.tasks.watchAll();
 
-  /// A new one when the entry is saved again as new.
+  /// A new one once the entry is saved again as new.
   late String _id = widget.entry.entryId ?? newId();
 
   // Only what the person changed, on top of what is stored.
@@ -168,27 +168,36 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
     });
   }
 
-  /// Writes [draft] where [scope] says. Throws [_EntryGone] when the entry
-  /// that [stored] has is no longer in the routine.
-  Future<void> _store(_Stored stored, RoutineEntry draft, _Scope scope) {
+  /// Writes [draft] where [scope] says, over the entry as it is stored now:
+  /// its place and its hours stay as a download left them unless the person
+  /// changed them. Throws [_EntryGone] when the entry that [stored] has is no
+  /// longer in the routine.
+  Future<void> _store(_Stored stored, RoutineEntry draft, _Scope scope) async {
     final everywhere = scope == _Scope.everywhere;
-    final entry = RoutineEntry(
-      id: draft.id,
-      task: draft.task,
-      blockEntryId: draft.blockEntryId,
-      ownSchedule: everywhere ? null : draft.ownSchedule,
-    );
-    return widget.routines.update(
+    await widget.routines.update(
       widget.routineId,
       (latest) {
         final entries = latest.entries;
-        if (stored.entry != null && !entries.any((e) => e.id == entry.id)) {
-          throw const _EntryGone();
-        }
+        final now = entries.firstWhereOrNull((e) => e.id == draft.id);
+        if (stored.entry != null && now == null) throw const _EntryGone();
+        final hoursChanged = _edited != null || _backToUsual || now == null;
+        var entry = RoutineEntry(
+          id: draft.id,
+          task: draft.task,
+          blockEntryId: _moved != null || now == null
+              ? draft.blockEntryId
+              : now.blockEntryId,
+          ownSchedule: everywhere
+              ? null
+              : hoursChanged
+              ? draft.ownSchedule
+              : now.ownSchedule,
+        );
+        entry = _outOfMissingBlock(entry, latest, stored.routine);
         return latest.copyWith(
           entries: [
             for (final other in entries) other.id == entry.id ? entry : other,
-            if (stored.entry == null) entry,
+            if (now == null) entry,
           ],
         );
       },
@@ -201,21 +210,42 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
             )
           : null,
     );
+    _id = draft.id;
   }
 
-  /// The same [draft] as an entry still to add, with an id of its own.
-  (_Stored, RoutineEntry) _asNew(_Stored stored, RoutineEntry draft) {
-    _id = newId();
-    return (
-      (routine: stored.routine, task: stored.task, entry: null),
-      RoutineEntry(
-        id: _id,
-        task: draft.task,
-        blockEntryId: draft.blockEntryId,
-        ownSchedule: draft.ownSchedule,
-      ),
+  /// [entry] out of its block when [latest] no longer has it, with the days
+  /// and hours it borrowed from it as it was in [before], as when a block is
+  /// removed.
+  static RoutineEntry _outOfMissingBlock(
+    RoutineEntry entry,
+    Routine latest,
+    Routine before,
+  ) {
+    final blockId = entry.blockEntryId;
+    if (blockId == null || latest.entries.any((e) => e.id == blockId)) {
+      return entry;
+    }
+    final block = before.entries.firstWhereOrNull((e) => e.id == blockId);
+    final schedule = entry.baseSchedule;
+    final resolved = schedule?.within(block?.baseSchedule);
+    return RoutineEntry(
+      id: entry.id,
+      task: entry.task,
+      ownSchedule: resolved != schedule ? resolved : entry.ownSchedule,
     );
   }
+
+  /// The same [draft] as an entry still to add, with an id of its own, which
+  /// the screen takes once it is saved.
+  (_Stored, RoutineEntry) _asNew(_Stored stored, RoutineEntry draft) => (
+    (routine: stored.routine, task: stored.task, entry: null),
+    RoutineEntry(
+      id: newId(),
+      task: draft.task,
+      blockEntryId: draft.blockEntryId,
+      ownSchedule: draft.ownSchedule,
+    ),
+  );
 
   Future<bool> _isLive(Task task) async =>
       (await widget.tasks.watchAll().first).any((t) => t.id == task.id);

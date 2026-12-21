@@ -70,14 +70,18 @@ class AccountNotices extends StatefulWidget {
 }
 
 class _AccountNoticesState extends State<AccountNotices> {
-  late final StreamSubscription<List<Routine>> _watching;
-  List<Routine> _routines = const [];
+  StreamSubscription<List<Routine>>? _watching;
+
+  /// Null until the routines are first read.
+  List<Routine>? _routines;
 
   /// Whether the last status that came was [Syncing].
   bool _syncing = false;
 
-  /// The entries without days or hours when the sync began.
-  Future<Set<String>>? _before;
+  /// The entries without days or hours when the sync began. While the
+  /// routines were never read, the first read gives them.
+  Set<String>? _before;
+  bool _beforeFromFirstRead = false;
 
   /// The entries that a sync left without days or hours, and still are.
   final _left = <String>{};
@@ -87,14 +91,7 @@ class _AccountNoticesState extends State<AccountNotices> {
   @override
   void initState() {
     super.initState();
-    _watching = widget.routines.watchAll().listen(
-      (routines) => setState(() {
-        _routines = routines;
-        _left.retainAll(_withoutWhen(routines));
-      }),
-      // The sections say it themselves.
-      onError: (Object _) {},
-    );
+    _watch();
     _status.addListener(_onStatus);
     _onStatus();
   }
@@ -102,8 +99,34 @@ class _AccountNoticesState extends State<AccountNotices> {
   @override
   void dispose() {
     _status.removeListener(_onStatus);
-    unawaited(_watching.cancel());
+    unawaited(_watching?.cancel());
     super.dispose();
+  }
+
+  /// Watches the routines. With [countFrom], the first list, which is read
+  /// after what came before, counts the entries left without days or hours
+  /// that were not in it. Only subscriptions read the database, and they end
+  /// with the widget.
+  void _watch({Set<String>? countFrom}) {
+    unawaited(_watching?.cancel());
+    var first = true;
+    _watching = widget.routines.watchAll().listen(
+      (routines) => setState(() {
+        final without = _withoutWhen(routines);
+        if (first && countFrom != null) {
+          _left.addAll(without.difference(countFrom));
+        }
+        if (_beforeFromFirstRead) {
+          _before = without;
+          _beforeFromFirstRead = false;
+        }
+        first = false;
+        _routines = routines;
+        _left.retainAll(without);
+      }),
+      // The sections say it themselves.
+      onError: (Object _) {},
+    );
   }
 
   void _onStatus() {
@@ -111,26 +134,19 @@ class _AccountNoticesState extends State<AccountNotices> {
     if (syncing == _syncing) return;
     _syncing = syncing;
     if (syncing) {
-      _before = _stored();
+      if (_routines case final routines?) {
+        _before = _withoutWhen(routines);
+      } else {
+        _beforeFromFirstRead = true;
+      }
       return;
     }
+    _beforeFromFirstRead = false;
     if (_before case final before?) {
       _before = null;
-      unawaited(_countLeft(before));
-    }
-  }
-
-  /// The entries without days or hours as they are stored now.
-  Future<Set<String>> _stored() async =>
-      _withoutWhen(await widget.routines.watchAll().first);
-
-  Future<void> _countLeft(Future<Set<String>> before) async {
-    try {
-      final (was, now) = (await before, await _stored());
-      if (!mounted) return;
-      setState(() => _left.addAll(now.difference(was)));
-    } catch (_) {
-      // Only a notice is lost: the routines still mark them.
+      // What the sync wrote is stored before it says it ended, so a new read
+      // has it, even when the routines did not change.
+      _watch(countFrom: before);
     }
   }
 
@@ -169,12 +185,13 @@ class _AccountNoticesState extends State<AccountNotices> {
   }
 
   Widget? _leftWithoutWhen(BuildContext context) {
+    final routines = _routines ?? const [];
     final names = [
-      for (final routine in _routines)
+      for (final routine in routines)
         if (routine.entries.any((e) => _left.contains(e.id))) routine.name,
     ];
     final count = [
-      for (final routine in _routines)
+      for (final routine in routines)
         for (final entry in routine.entries)
           if (_left.contains(entry.id)) entry,
     ].length;

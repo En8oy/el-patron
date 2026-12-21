@@ -2611,7 +2611,7 @@ abstract class AppTexts {
   /// No description provided for @taskDeletedElsewhere.
   ///
   /// In en, this message translates to:
-  /// **'{task} was deleted on another device. You can save what you typed as a new task.'**
+  /// **'{task} was deleted on another device. You can save what you typed as a new task, which will not be in the routines that {task} was in.'**
   String taskDeletedElsewhere(String task);
 
   /// No description provided for @takenOutElsewhere.

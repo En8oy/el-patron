@@ -1661,7 +1661,7 @@ class AppTextsEs extends AppTexts {
 
   @override
   String taskDeletedElsewhere(String task) {
-    return '$task se borró en otro dispositivo. Puedes guardar lo que escribiste como una tarea nueva.';
+    return '$task se borró en otro dispositivo. Puedes guardar lo que escribiste como una tarea nueva, que no estará en las rutinas donde estaba $task.';
   }
 
   @override

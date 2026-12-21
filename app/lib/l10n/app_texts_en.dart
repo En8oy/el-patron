@@ -1653,7 +1653,7 @@ class AppTextsEn extends AppTexts {
 
   @override
   String taskDeletedElsewhere(String task) {
-    return '$task was deleted on another device. You can save what you typed as a new task.';
+    return '$task was deleted on another device. You can save what you typed as a new task, which will not be in the routines that $task was in.';
   }
 
   @override

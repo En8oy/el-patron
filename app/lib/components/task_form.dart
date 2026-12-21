@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -80,11 +81,7 @@ class TaskFormState extends State<TaskForm> {
   /// Whether the closing is the person's choice, which a new type respects.
   late bool _closingChosen;
 
-  late _GoalKind _goalKind = switch (widget.initial?.goal) {
-    null => _GoalKind.none,
-    Minutes() => _GoalKind.minutes,
-    Repetitions() => _GoalKind.repetitions,
-  };
+  late _GoalKind _goalKind = _kindOf(widget.initial?.goal);
 
   /// Kept while there is no goal, as is [_schedule] while there is none, so
   /// that a change of mind loses nothing.
@@ -103,7 +100,13 @@ class TaskFormState extends State<TaskForm> {
   late Schedule _schedule = widget.initial?.usualSchedule ?? defaultSchedule;
 
   /// What the form opened with, to tell whether anything changed.
-  late final (Task, _GoalKind) _opened;
+  late (Task, _GoalKind) _opened;
+
+  /// Move when a download changes these lists, which their fields only read
+  /// when they begin.
+  int _messagesShown = 0;
+  int _stepsShown = 0;
+  int _supervisionShown = 0;
 
   /// Set by the first attempt to save, so that nothing is wrong before it.
   bool _showProblems = false;
@@ -121,6 +124,77 @@ class TaskFormState extends State<TaskForm> {
     if (widget.blockProblem != null && oldWidget.blockProblem == null) {
       _form.currentState!.showFirstProblem();
     }
+    final next = widget.initial;
+    if (next != null &&
+        oldWidget.initial != null &&
+        next != oldWidget.initial) {
+      _follow(next);
+    }
+  }
+
+  /// The task as the form opened it, or as the last download left it, in the
+  /// shape that [onSave] gets. What differs from it is what the person changed.
+  Task get opened => _opened.$1;
+
+  /// Shows what [next] changed in the fields that the person did not touch.
+  /// What was typed stays.
+  void _follow(Task next) {
+    final shaped = _shaped(next);
+    final current = _task;
+    final before = opened;
+    bool follows(Object? Function(Task task) field) =>
+        _same(field(current), field(before)) &&
+        !_same(field(shaped), field(before));
+
+    if (follows((t) => t.name)) _name.text = next.name;
+    if (follows((t) => t.type)) _type = next.type;
+    if (follows((t) => t.closing)) {
+      _closing = next.closing;
+      _closingChosen = _closing != defaultClosing(_type);
+    }
+    if (follows((t) => t.goal)) {
+      _goalKind = _kindOf(next.goal);
+      _amount = next.goal?.value;
+    }
+    if (follows((t) => t.messages)) {
+      _messages = next.messages;
+      _messagesShown++;
+    }
+    if (follows((t) => t.steps)) {
+      _steps = next.steps;
+      _stepsShown++;
+    }
+    if (follows((t) => t.usualSchedule)) {
+      _hasSchedule = next.usualSchedule != null;
+      if (next.usualSchedule case final schedule?) _schedule = schedule;
+    }
+    if (follows((t) => t.supervision)) {
+      _supervised = next.supervision != null;
+      if (next.supervision case final supervision?) {
+        _supervision = supervision;
+        _supervisionShown++;
+      }
+    }
+    _opened = (
+      shaped,
+      shaped.supervision != null ? _GoalKind.none : _kindOf(shaped.goal),
+    );
+  }
+
+  /// [task] as the fields of this form would make it.
+  static Task _shaped(Task task) {
+    final supervised = task.supervision != null;
+    return Task(
+      id: task.id,
+      name: task.name.trim(),
+      type: task.type,
+      closing: task.closing,
+      goal: supervised ? null : task.goal,
+      messages: _withoutEmpty(task.messages),
+      steps: supervised ? const [] : _withoutEmpty(task.steps),
+      usualSchedule: task.usualSchedule,
+      supervision: task.supervision,
+    );
   }
 
   @override
@@ -272,6 +346,7 @@ class TaskFormState extends State<TaskForm> {
               ),
               if (_supervised)
                 SupervisionEditor(
+                  key: ValueKey(('supervision', _supervisionShown)),
                   initial: _supervision!,
                   showProblems: _showProblems,
                   onChanged: (supervision) =>
@@ -328,7 +403,7 @@ class TaskFormState extends State<TaskForm> {
               ),
               // Keys, so that this one does not become the other when they go.
               TextListField(
-                key: const ValueKey('messages'),
+                key: ValueKey(('messages', _messagesShown)),
                 label: texts.bossMessages,
                 hint: texts.bossMessagesHint,
                 itemLabel: texts.messageNumber,
@@ -339,7 +414,7 @@ class TaskFormState extends State<TaskForm> {
               ),
               if (!_supervised)
                 TextListField(
-                  key: const ValueKey('steps'),
+                  key: ValueKey(('steps', _stepsShown)),
                   label: texts.steps,
                   hint: texts.stepsHint,
                   itemLabel: texts.stepNumber,
@@ -394,6 +469,33 @@ class TaskFormState extends State<TaskForm> {
       ],
     );
   }
+}
+
+_GoalKind _kindOf(Goal? goal) => switch (goal) {
+  null => _GoalKind.none,
+  Minutes() => _GoalKind.minutes,
+  Repetitions() => _GoalKind.repetitions,
+};
+
+/// Whether two values of a field of a task are the same, lists by content.
+bool _same(Object? a, Object? b) => const DeepCollectionEquality().equals(a, b);
+
+/// For each field of [typed], what the person changed since [opened], and
+/// otherwise what [latest] has: a download since the form opened is kept.
+Task mergeTyped(Task typed, {required Task opened, required Task latest}) {
+  T pick<T>(T Function(Task task) field) =>
+      _same(field(typed), field(opened)) ? field(latest) : field(typed);
+  return Task(
+    id: typed.id,
+    name: pick((t) => t.name),
+    type: pick((t) => t.type),
+    closing: pick((t) => t.closing),
+    goal: pick((t) => t.goal),
+    messages: pick((t) => t.messages),
+    steps: pick((t) => t.steps),
+    usualSchedule: pick((t) => t.usualSchedule),
+    supervision: pick((t) => t.supervision),
+  );
 }
 
 List<String> _withoutEmpty(List<String> texts) => [

@@ -60,9 +60,13 @@ class FakeAccount implements Account {
   @override
   Future<void> open() async {}
 
+  /// While it is not null, [tryToEmpty] waits for it.
+  Completer<void>? emptying;
+
   @override
   Future<int> tryToEmpty() async {
     asked.add('tryToEmpty');
+    await emptying?.future;
     await sync.syncNow();
     return pending;
   }
@@ -75,7 +79,13 @@ class FakeAccount implements Account {
   }
 
   @override
-  Future<void> signOut() => _leave('signOut');
+  Future<void> signOut({int? expectedPending}) async {
+    if (expectedPending != null && pending > expectedPending) {
+      asked.add('signOut refused');
+      throw ChangesLeft(pending);
+    }
+    await _leave('signOut');
+  }
 
   @override
   Future<void> deleteAccount() => _leave('deleteAccount');

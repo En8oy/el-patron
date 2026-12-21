@@ -429,7 +429,7 @@
   "leftWithoutWhen": "{count, plural, =1{Después de sincronizar, 1 tarea de {routines} se quedó sin días ni horas. No avisará hasta que elijas cuándo.} other{Después de sincronizar, {count} tareas de {routines} se quedaron sin días ni horas. No avisarán hasta que elijas cuándo.}}",
   "gotIt": "Entendido",
   "deletedElsewhere": "Se borró en otro dispositivo",
-  "taskDeletedElsewhere": "{task} se borró en otro dispositivo. Puedes guardar lo que escribiste como una tarea nueva.",
+  "taskDeletedElsewhere": "{task} se borró en otro dispositivo. Puedes guardar lo que escribiste como una tarea nueva, que no estará en las rutinas donde estaba {task}.",
   "takenOutElsewhere": "Se sacó en otro dispositivo",
   "entryTakenOutElsewhere": "{task} se sacó de {routine} en otro dispositivo. Puedes volver a agregarla con lo que elegiste aquí.",
   "saveAsNew": "Guardar como nueva"

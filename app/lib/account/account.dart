@@ -45,6 +45,16 @@ class SessionExpired extends AccountState {
   int get hashCode => Object.hash(SessionExpired, email);
 }
 
+/// More changes are left to send than the person agreed to lose.
+class ChangesLeft implements Exception {
+  const ChangesLeft(this.count);
+
+  final int count;
+
+  @override
+  String toString() => 'ChangesLeft($count)';
+}
+
 /// Keeps what failed for who develops the app. [error] must not repeat what a
 /// person typed as a password.
 void logAccountFailure(Object error, StackTrace stack) =>
@@ -135,11 +145,19 @@ class Account {
 
   /// Deletes the data of the account from this device and signs out, with or
   /// without internet.
-  Future<void> signOut() {
+  ///
+  /// With [expectedPending], the number of changes left that the person agreed
+  /// to lose, it throws [ChangesLeft] instead when there are more by then, and
+  /// nothing changes.
+  Future<void> signOut({int? expectedPending}) {
     _cancelGoogle();
     return _inTurn(() async {
       await _stopSync();
       try {
+        if (expectedPending != null) {
+          final left = await _store.pending();
+          if (left > expectedPending) throw ChangesLeft(left);
+        }
         await _leave();
       } catch (_) {
         await _settle();

@@ -29,10 +29,16 @@ class SettingsScreen extends StatefulWidget {
   final VoidCallback onSignInAgain;
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  State<SettingsScreen> createState() => SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> with SingleWrite {
+class SettingsScreenState extends State<SettingsScreen> with SingleWrite {
+  final _account = GlobalKey<AccountSectionState>();
+
+  /// Whether something is being saved, or the account is leaving: the person
+  /// stays here meanwhile.
+  bool get isWriting => isBusy || (_account.currentState?.isBusy ?? false);
+
   Future<void> _chooseLanguage(AppLanguage? language) => write(
     context.texts.languageNotSaved,
     () => widget.settings.setLanguage(language),
@@ -55,6 +61,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleWrite {
           spacing: 24,
           children: [
             AccountSection(
+              key: _account,
               account: widget.account,
               now: widget.now,
               onSignInAgain: widget.onSignInAgain,

@@ -60,13 +60,16 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _library = GlobalKey<LibraryScreenState>();
   final _routines = GlobalKey<RoutinesScreenState>();
+  final _settings = GlobalKey<SettingsScreenState>();
   var _current = _Section.today;
 
   Future<void> _goTo(_Section section) async {
     if (section == _current) return;
     final mayLeave = switch (_current) {
-      // A choice saves itself, also from another section.
-      _Section.today || _Section.settings => true,
+      _Section.today => true,
+      // A choice saves itself, also from another section, but signing out
+      // keeps the person here until it ends.
+      _Section.settings => !_settings.currentState!.isWriting,
       _Section.routines => !_routines.currentState!.isBusy,
       _Section.library => await _library.currentState!.closeForm(),
     };
@@ -132,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           routines: widget.routines,
                         ),
                         SettingsScreen(
+                          key: _settings,
                           settings: widget.settings,
                           account: widget.account,
                           now: widget.now,

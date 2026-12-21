@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:el_patron/account/account.dart';
@@ -12,6 +14,7 @@ import 'package:el_patron/l10n/texts.dart';
 import 'package:el_patron/screens/entry_screen.dart';
 import 'package:el_patron/screens/sign_in_screen.dart';
 import 'package:el_patron/sync/sync_runner.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -95,13 +98,6 @@ void main() {
     await tester.pumpAndSettle();
     if (inSettings) await tapOn(tester, item('settings'));
     await body(tester);
-    // The reads that a sync started end first.
-    for (var i = 0; i < 3; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
     await tester.runAsync(db.close);
@@ -157,6 +153,28 @@ void main() {
         expect(find.text('Synced 5 min ago'), findsOneWidget);
       },
     );
+
+    testAccount('a long email breaks after the @', size: narrow, textScale: 2, (
+      tester,
+    ) async {
+      final email = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.text(shownEmail),
+          matching: find.byType(RichText),
+        ),
+      );
+      int lineOf(String part) {
+        final start = shownEmail.indexOf(part);
+        final boxes = email.getBoxesForSelection(
+          TextSelection(baseOffset: start, extentOffset: start + part.length),
+        );
+        final lines = {for (final box in boxes) box.top.round()};
+        expect(lines, hasLength(1), reason: '"$part" is split');
+        return lines.single;
+      }
+
+      expect(lineOf('ana@'), lessThan(lineOf('example.com')));
+    });
 
     testAccount('syncs now when asked', (tester) async {
       await tapText(tester, 'Sync now');
@@ -252,6 +270,37 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testAccount('keeps the person in Settings while it sends', (tester) async {
+      account.emptying = Completer();
+      await tapText(tester, 'Sign out');
+      expect(find.text('One moment…'), findsOneWidget);
+      expect(button(tester, 'One moment…').onPressed, isNull);
+      expect(button(tester, 'Delete account').onPressed, isNull);
+      await tapOn(tester, item('today'));
+      expect(find.text('Account'), findsOneWidget);
+      account.emptying!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Sign out?'), findsOneWidget);
+    });
+
+    testAccount('asks again when more changes were left meanwhile', (
+      tester,
+    ) async {
+      account.pending = 1;
+      await tapText(tester, 'Sign out');
+      expect(find.textContaining('1 change could not be sent'), findsOneWidget);
+      account.pending = 2;
+      await tapOn(tester, find.widgetWithText(GrowingButton, 'Sign out').last);
+      expect(account.asked, ['tryToEmpty', 'signOut refused']);
+      expect(
+        find.textContaining('2 changes could not be sent'),
+        findsOneWidget,
+      );
+      await tapOn(tester, find.widgetWithText(GrowingButton, 'Sign out').last);
+      expect(account.asked.last, 'signOut');
+      expect(find.byType(SignInScreen), findsOneWidget);
     });
 
     testAccount('says so when it fails', (tester) async {
@@ -379,27 +428,16 @@ void main() {
   });
 
   group('tasks left without days or hours', () {
-    /// Lets the reads of the database end, which need real time and frames.
-    Future<void> settle(WidgetTester tester) async {
-      for (var i = 0; i < 5; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
-      await tester.pumpAndSettle();
-    }
-
     Future<void> sync(
       WidgetTester tester,
       Future<void> Function() download,
     ) async {
       account.sync.status.value = const Syncing();
-      await settle(tester);
+      await tester.pumpAndSettle();
       await tester.runAsync(download);
-      await settle(tester);
+      await tester.pumpAndSettle();
       account.sync.status.value = Synced(noon);
-      await settle(tester);
+      await tester.pumpAndSettle();
     }
 
     Future<void> saveWeek(List<RoutineEntry> entries) async {

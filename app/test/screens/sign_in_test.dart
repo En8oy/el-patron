@@ -85,13 +85,6 @@ void main() {
     );
     await tester.pumpAndSettle();
     await body(tester);
-    // The reads that a sync started end first.
-    for (var i = 0; i < 3; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
     await tester.runAsync(() async {
@@ -808,7 +801,7 @@ class _SlowAccount implements Account {
   Future<int> tryToEmpty() async => 0;
 
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut({int? expectedPending}) async {}
 
   @override
   Future<void> deleteAccount() async {}

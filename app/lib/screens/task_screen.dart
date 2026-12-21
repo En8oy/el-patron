@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -63,12 +64,19 @@ class TaskEditor extends StatefulWidget {
     this.inLibrary = false,
     required this.header,
     this.onClose,
+    this.watches = true,
   });
 
   final TaskRepository tasks;
+
+  /// What the form opens with. Without [watches], the parent gives the task as
+  /// it is stored each time it changes.
   final Task? task;
   final bool inLibrary;
   final Widget header;
+
+  /// Whether the editor reads the stored task itself, to follow downloads.
+  final bool watches;
 
   /// Called after saving, deleting or cancelling. By default it closes the
   /// page, with the saved task as its result.
@@ -97,9 +105,16 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
 
   Future<void> _save(Task task) => write(context.texts.taskNotSaved, () async {
     setState(() => _refusal = null);
-    var saved = task;
+    final opened = _form.currentState!.opened;
+    Task saved;
     try {
-      await widget.tasks.save(task);
+      // What the person did not change stays as a download left it.
+      saved = await widget.tasks.update(
+        task.id,
+        (latest) => latest == null
+            ? task
+            : mergeTyped(task, opened: opened, latest: latest),
+      );
     } on BlockInUse catch (refusal) {
       if (!mounted) return;
       setState(() => _refusal = refusal);
@@ -138,13 +153,33 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
       });
 
   void _start() {
-    if (!isBusy) openSupervision(context, widget.task!);
+    if (!isBusy) openSupervision(context, _last!);
   }
 
+  /// The task as stored now, while it is in the library.
+  late final Stream<Task?>? _stored =
+      widget.watches && widget.inLibrary && widget.task != null
+      ? widget.tasks.watchAll().map(
+          (tasks) => tasks.firstWhereOrNull((t) => t.id == widget.task!.id),
+        )
+      : null;
+
+  /// The last that was read. A deleted task keeps it.
+  late Task? _last = widget.task;
+
   @override
-  Widget build(BuildContext context) => TaskForm(
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: _stored,
+    builder: (context, stored) {
+      if (stored.data case final task?) _last = task;
+      if (!widget.watches && widget.task != null) _last = widget.task;
+      return _taskForm(context);
+    },
+  );
+
+  Widget _taskForm(BuildContext context) => TaskForm(
     key: _form,
-    initial: widget.task,
+    initial: _last,
     inLibrary: widget.inLibrary,
     header: widget.header,
     busy: isBusy,
@@ -158,7 +193,7 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
     },
     onSave: _save,
     onCancel: widget.onClose,
-    onDelete: widget.inLibrary ? () => _delete(widget.task!) : null,
+    onDelete: widget.inLibrary ? () => _delete(_last!) : null,
     onStart: widget.inLibrary ? _start : null,
   );
 }

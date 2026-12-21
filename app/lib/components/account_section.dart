@@ -48,10 +48,11 @@ class AccountSection extends StatefulWidget {
   final VoidCallback onSignInAgain;
 
   @override
-  State<AccountSection> createState() => _AccountSectionState();
+  State<AccountSection> createState() => AccountSectionState();
 }
 
-class _AccountSectionState extends State<AccountSection> with SingleWrite {
+/// [isBusy] while it signs out or deletes, from the first question on.
+class AccountSectionState extends State<AccountSection> with SingleWrite {
   /// Moves the time of the last sync on.
   late final Timer _clock;
 
@@ -74,26 +75,33 @@ class _AccountSectionState extends State<AccountSection> with SingleWrite {
 
   Future<void> _signOut() => write(context.texts.notSignedOut, () async {
     setState(() => _emptying = true);
-    final int left;
+    int left;
     try {
       left = await _account.tryToEmpty();
     } finally {
       if (mounted) setState(() => _emptying = false);
     }
-    if (!mounted) return;
-    final texts = context.texts;
-    final confirmed = await confirm(
-      context,
-      title: texts.signOutQuestion,
-      message: [
-        if (left > 0) texts.changesWouldBeLost(left),
-        texts.signingOut,
-      ].join(' '),
-      action: texts.signOut,
-      cancel: texts.staySignedIn,
-    );
-    if (!confirmed) return;
-    await _account.signOut();
+    while (true) {
+      if (!mounted) return;
+      final texts = context.texts;
+      final confirmed = await confirm(
+        context,
+        title: texts.signOutQuestion,
+        message: [
+          if (left > 0) texts.changesWouldBeLost(left),
+          texts.signingOut,
+        ].join(' '),
+        action: texts.signOut,
+        cancel: texts.staySignedIn,
+      );
+      if (!confirmed) return;
+      try {
+        // Only what the person agreed to lose.
+        return await _account.signOut(expectedPending: left);
+      } on ChangesLeft catch (more) {
+        left = more.count;
+      }
+    }
   });
 
   Future<void> _delete(String email) =>
@@ -162,14 +170,14 @@ class _AccountSectionState extends State<AccountSection> with SingleWrite {
             GrowingButton(
               label: _emptying ? texts.oneMoment : texts.signOut,
               icon: LucideIcons.logOut,
-              onPressed: _signOut,
+              onPressed: isBusy ? null : _signOut,
             ),
             if (canDelete)
               GrowingButton(
                 label: texts.deleteAccount,
                 icon: LucideIcons.trash2,
                 color: theme.colorScheme.destructive,
-                onPressed: () => _delete(email),
+                onPressed: isBusy ? null : () => _delete(email),
               ),
           ],
         ),
