@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
@@ -86,6 +88,31 @@ class DeviceSettings extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+/// The rows that changed here and wait to be sent.
+@DataClassName('PendingChangeRow')
+class PendingChanges extends Table {
+  /// The SQL name of a [SyncedTable]. Not `tableName`, which drift takes.
+  TextColumn get changedTable => text().named('table_name')();
+  TextColumn get rowId => text()();
+
+  /// Rows with the same number were saved together and are sent together. The
+  /// lowest goes first.
+  IntColumn get batch => integer()();
+
+  @override
+  Set<Column> get primaryKey => {changedTable, rowId};
+}
+
+/// What the sync remembers between runs, such as whose the data is.
+@DataClassName('SyncStateRow')
+class SyncState extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
 @DriftDatabase(
   tables: [
     Tasks,
@@ -94,6 +121,8 @@ class DeviceSettings extends Table {
     RoutineEntries,
     Activations,
     DeviceSettings,
+    PendingChanges,
+    SyncState,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -111,7 +140,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -121,76 +150,207 @@ class AppDatabase extends _$AppDatabase {
       if (from > to) throw NewerDatabase(from);
       if (from < 2) await m.createTable(deviceSettings);
       if (from < 3) await m.addColumn(tasks, tasks.supervision);
+      if (from < 4) {
+        await transaction(() async {
+          await m.createTable(pendingChanges);
+          await m.createTable(syncState);
+          await _listStoredRows();
+        });
+      }
     },
   );
 
-  /// Inserts [row], or updates the row with the same [id]. Bringing back a
-  /// deleted row counts as an update. Writes nothing when the row would stay
-  /// the same, so that [SyncedTable.updatedAt] only moves on real changes.
+  /// Lists every row as waiting: nothing was ever sent.
+  Future<void> _listStoredRows() async {
+    // One batch for each row that is not in one yet.
+    Future<void> listEach(String table) => customStatement('''
+      INSERT INTO pending_changes (table_name, row_id, batch)
+      SELECT '$table', id,
+        (SELECT COALESCE(MAX(batch), 0) FROM pending_changes)
+          + ROW_NUMBER() OVER (ORDER BY updated_at, id)
+      FROM $table
+      WHERE id NOT IN (
+        SELECT row_id FROM pending_changes WHERE table_name = '$table')
+    ''');
+    // Adds the schedules that [column] of the rows of [owner] points to.
+    Future<void> listSchedules(String owner, String column) =>
+        customStatement('''
+      INSERT OR IGNORE INTO pending_changes (table_name, row_id, batch)
+      SELECT 'schedules', s.id, p.batch
+      FROM $owner o
+      JOIN schedules s ON s.id = o.$column
+      JOIN pending_changes p ON p.table_name = '$owner' AND p.row_id = o.id
+    ''');
+
+    await listEach('tasks');
+    await listSchedules('tasks', 'usual_schedule_id');
+    await listEach('routines');
+    await customStatement('''
+      INSERT INTO pending_changes (table_name, row_id, batch)
+      SELECT 'routine_entries', e.id, p.batch
+      FROM routine_entries e
+      JOIN pending_changes p
+        ON p.table_name = 'routines' AND p.row_id = e.routine_id
+    ''');
+    // Before their schedules, which go with them.
+    await listEach('routine_entries');
+    await listSchedules('routine_entries', 'own_schedule_id');
+    await listEach('activations');
+    await listEach('schedules');
+  }
+
+  /// The zone value with the batch of the [saving] under way in this database.
+  final _batchKey = Object();
+
+  /// Runs [action] in a transaction whose changes travel together. Inside
+  /// another [saving], they join its batch.
+  Future<T> saving<T>(Future<T> Function() action) =>
+      Zone.current[_batchKey] == null
+      ? runZoned(() => transaction(action), zoneValues: {_batchKey: _Batch()})
+      : transaction(action);
+
+  /// Lists a row of [table] as waiting, in the batch of the [saving] under way.
+  /// The batch it waited in joins this one, so that no save is split.
+  Future<void> _list(TableInfo table, String id) async {
+    final batch = Zone.current[_batchKey] as _Batch;
+    final number = batch.number ??= await _nextBatch();
+    final waiting =
+        await (select(pendingChanges)..where(
+              (p) =>
+                  p.changedTable.equals(table.actualTableName) &
+                  p.rowId.equals(id),
+            ))
+            .getSingleOrNull();
+    if (waiting == null) {
+      await into(pendingChanges).insert(
+        PendingChangesCompanion.insert(
+          changedTable: table.actualTableName,
+          rowId: id,
+          batch: number,
+        ),
+      );
+    } else if (waiting.batch != number) {
+      await (update(pendingChanges)
+            ..where((p) => p.batch.equals(waiting.batch)))
+          .write(PendingChangesCompanion(batch: Value(number)));
+    }
+  }
+
+  Future<int> _nextBatch() async {
+    final last = pendingChanges.batch.max();
+    final query = selectOnly(pendingChanges)..addColumns([last]);
+    return ((await query.getSingle()).read(last) ?? 0) + 1;
+  }
+
+  /// Inserts [row], or updates the row with the same [id], and lists it as
+  /// waiting to be sent. Writes nothing when the row would stay the same, so
+  /// that [SyncedTable.updatedAt] only moves on real changes. Throws when the
+  /// row is deleted: a deletion is final.
+  ///
+  /// The time of the change is now, unless a repair gives its own in [at].
   Future<void> put<T extends SyncedTable, R extends Insertable<R>>(
     TableInfo<T, R> table,
     String id,
-    Insertable<R> row,
-  ) async {
-    final columns = {
-      ...row.toColumns(false),
-      table.asDslTable.id.name: Variable<String>(id),
-      table.asDslTable.deletedAt.name: const Variable<DateTime>(null),
-    };
+    Insertable<R> row, {
+    DateTime? at,
+  }) => saving(() async {
+    final (idName, updatedName, deletedName) = _syncedNames(table);
+    final columns = {...row.toColumns(false), idName: Variable<String>(id)};
     final stored = await (select(
       table,
     )..where((t) => t.id.equals(id))).getSingleOrNull();
-    final storedColumns = stored?.toColumns(false);
-    if (storedColumns != null &&
-        columns.entries.every((c) => storedColumns[c.key] == c.value)) {
-      return;
+    DateTime? storedTime;
+    if (stored?.toColumns(false) case final storedColumns?) {
+      if ((storedColumns[deletedName] as Variable?)?.value != null) {
+        throw StateError('The row $id of ${table.actualTableName} is deleted');
+      }
+      if (columns.entries.every((c) => storedColumns[c.key] == c.value)) return;
+      storedTime = (storedColumns[updatedName]! as Variable<DateTime>).value;
     }
     await into(table).insertOnConflictUpdate(
       RawValuesInsertable({
         ...columns,
-        table.asDslTable.updatedAt.name: Variable(_utcNow()),
+        updatedName: Variable(at?.toUtc() ?? _nowOrAfter(storedTime)),
       }),
     );
-  }
+    await _list(table, id);
+  });
 
-  /// Marks the rows with these [ids] as deleted, unless they already are.
+  /// Marks the rows with these [ids] as deleted, unless they already are, and
+  /// lists them as waiting to be sent. [at] is as in [put].
   Future<void> softDelete<T extends SyncedTable, R>(
     TableInfo<T, R> table,
-    Iterable<String> ids,
-  ) async {
-    final now = Variable(_utcNow());
-    await (update(
-      table,
-    )..where((t) => t.id.isIn(ids) & t.deletedAt.isNull())).write(
-      RawValuesInsertable({
-        table.asDslTable.updatedAt.name: now,
-        table.asDslTable.deletedAt.name: now,
-      }),
-    );
-  }
+    Iterable<String> ids, {
+    DateTime? at,
+  }) => saving(() async {
+    final (_, updatedName, deletedName) = _syncedNames(table);
+    final t = table.asDslTable;
+    final live =
+        await (selectOnly(table)
+              ..addColumns([t.id, t.updatedAt])
+              ..where(t.id.isIn(ids) & t.deletedAt.isNull()))
+            .get();
+    for (final row in live) {
+      final id = row.read(t.id)!;
+      final time = Variable(at?.toUtc() ?? _nowOrAfter(row.read(t.updatedAt)));
+      await (update(table)..where((t) => t.id.equals(id))).write(
+        RawValuesInsertable({updatedName: time, deletedName: time}),
+      );
+      await _list(table, id);
+    }
+  });
 
   /// Stores the [schedule] of a task or entry whose current one is
-  /// [currentId], and returns the id to keep. A null [schedule] deletes it.
-  Future<String?> putSchedule(String? currentId, Schedule? schedule) async {
-    if (schedule == null) {
-      if (currentId != null) await softDelete(schedules, [currentId]);
-      return null;
-    }
-    final id = currentId ?? newId();
-    await put(
-      schedules,
-      id,
-      SchedulesCompanion(
-        weekdays: Value(schedule.weekdays),
-        frequency: Value(schedule.frequency),
-        reminderMinutes: Value(schedule.reminderMinutes),
-      ),
-    );
-    return id;
-  }
+  /// [currentId], and returns the id to keep. A null [schedule] deletes it. A
+  /// current one that is already deleted is replaced by a new one.
+  Future<String?> putSchedule(String? currentId, Schedule? schedule) =>
+      saving(() async {
+        if (schedule == null) {
+          if (currentId != null) await softDelete(schedules, [currentId]);
+          return null;
+        }
+        final current = currentId == null
+            ? null
+            : await (select(
+                schedules,
+              )..where((s) => s.id.equals(currentId))).getSingleOrNull();
+        final id = currentId == null || current?.deletedAt != null
+            ? newId()
+            : currentId;
+        await put(
+          schedules,
+          id,
+          SchedulesCompanion(
+            weekdays: Value(schedule.weekdays),
+            frequency: Value(schedule.frequency),
+            reminderMinutes: Value(schedule.reminderMinutes),
+          ),
+        );
+        return id;
+      });
 }
 
-DateTime _utcNow() => DateTime.now().toUtc();
+/// The number of the batch of one [AppDatabase.saving], once it has one.
+class _Batch {
+  int? number;
+}
+
+/// The SQL names of the id, the time of the last change and the deletion.
+(String, String, String) _syncedNames<T extends SyncedTable>(
+  TableInfo<T, dynamic> table,
+) => (
+  table.asDslTable.id.name,
+  table.asDslTable.updatedAt.name,
+  table.asDslTable.deletedAt.name,
+);
+
+/// Now, or just after [stored] when that is later. With a slow clock the change
+/// would look older than what it changes, and lose.
+DateTime _nowOrAfter(DateTime? stored) {
+  final now = DateTime.now().toUtc();
+  final next = stored?.toUtc().add(const Duration(microseconds: 1));
+  return next != null && next.isAfter(now) ? next : now;
+}
 
 extension ScheduleRowToDomain on ScheduleRow {
   Schedule toDomain() => Schedule(

@@ -1,6 +1,12 @@
-/// The routine to change, copy or play does not exist.
+/// The routine to change, copy or play does not exist, or the one to save was
+/// deleted.
 class RoutineGone implements Exception {
   const RoutineGone();
+}
+
+/// The task to save was deleted. It stays deleted.
+class TaskGone implements Exception {
+  const TaskGone();
 }
 
 /// A task cannot stop being a time block: entries that inherit its schedule

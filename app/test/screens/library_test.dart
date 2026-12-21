@@ -549,6 +549,23 @@ void main() {
     }
   }
 
+  testLibrary(
+    'saving a task deleted meanwhile says it was not saved',
+    library: [gym],
+    (tester) async {
+      await tapText(tester, 'Gym');
+      await type(tester, 'Name', 'Swimming');
+      await tester.runAsync(() => tasks.delete('gym'));
+      await tester.pumpAndSettle();
+      await tapText(tester, 'Save');
+      expect(tester.takeException(), isNull);
+      expect(find.text('The task was not saved'), findsOneWidget);
+      expect(textIn(tester, 'Name'), 'Swimming');
+      expect(await stored(tester), isEmpty);
+      await tester.pumpAndSettle(const Duration(seconds: 10));
+    },
+  );
+
   group('while a write is running', () {
     const question = 'Leave without saving?';
 

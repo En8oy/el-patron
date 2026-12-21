@@ -6,6 +6,7 @@ import 'package:drift_dev/api/migrations_native.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/settings_repository.dart';
+import 'package:el_patron/data/sync_store.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/activation.dart';
 import 'package:el_patron/domain/language.dart';
@@ -123,7 +124,7 @@ void main() {
 
     expect(await SettingsRepository(db).watchLanguage().first, isNull);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.single, 3);
+    expect(version.data.values.single, 4);
   });
 
   test('keeps everything from version 2, and the language', () async {
@@ -147,21 +148,76 @@ void main() {
       AppLanguage.spanish,
     );
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.single, 3);
+    expect(version.data.values.single, 4);
   });
 
-  test('a database of version 1 gets the schema of version 3', () async {
+  test('a database of version 1 gets the schema of version 4', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final db = AppDatabase(await verifier.startAt(1));
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 3);
+    await verifier.migrateAndValidate(db, 4);
   });
 
-  test('a database of version 2 gets the schema of version 3', () async {
+  test('a database of version 2 gets the schema of version 4', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final db = AppDatabase(await verifier.startAt(2));
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 3);
+    await verifier.migrateAndValidate(db, 4);
+  });
+
+  test('a database of version 3 gets the schema of version 4', () async {
+    final verifier = SchemaVerifier(GeneratedHelper());
+    final db = AppDatabase(await verifier.startAt(3));
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 4);
+  });
+
+  test('migrating from 3 lists what was stored', () async {
+    final old = GeneratedHelper().databaseForVersion(NativeDatabase(file), 3);
+    const at = "'2026-12-15T22:29:32.000Z'";
+    for (final row in [
+      // The rows of version 1, with the column that came later.
+      _stored.first.replaceFirst(RegExp(r'\)$'), ', NULL)'),
+      ..._stored.skip(1),
+      "INSERT INTO tasks VALUES ('nap', $at, $at, 'Nap', 'other', "
+          "'optionalNote', NULL, '[]', '[]', NULL, NULL)",
+      "INSERT INTO routine_entries VALUES ('e-nap', $at, $at, 'week', 'nap', "
+          "'e-gym', NULL, 1)",
+      "INSERT INTO routines VALUES ('trip', $at, NULL, 'Trip')",
+      "INSERT INTO activations VALUES ('a-pause', $at, NULL, NULL, $at, NULL)",
+      // Left behind by a task that lost it.
+      "INSERT INTO schedules VALUES ('s-left', $at, $at, 1, "
+          "'{\"type\":\"exactTimes\",\"times\":[390]}', NULL)",
+    ]) {
+      await old.customStatement(row);
+    }
+    final before = await _rows(old);
+    await old.close();
+
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final batches = <int, Set<String>>{};
+    for (final row in await db.select(db.pendingChanges).get()) {
+      batches.putIfAbsent(row.batch, () => {}).add(row.rowId);
+    }
+    expect(
+      batches.values,
+      unorderedEquals([
+        {'gym', 's-usual'},
+        {'nap'},
+        {'week', 'e-gym', 'e-nap', 's-own'},
+        {'trip'},
+        {'a-week'},
+        {'a-pause'},
+        {'s-left'},
+      ]),
+    );
+    final sent = await SyncStore(db).nextToSend();
+    expect(
+      {for (final MapEntry(:key, :value) in sent.entries) key: value.length},
+      {for (final MapEntry(:key, :value) in before.entries) key: value.length},
+    );
+    expect(await _rows(db), before);
   });
 
   test('a file of a newer version is refused, and stays as it was', () async {
@@ -171,7 +227,7 @@ void main() {
       "INSERT INTO device_settings VALUES ('language', 'es')",
       'ALTER TABLE tasks ADD COLUMN color TEXT',
       "UPDATE tasks SET color = 'red'",
-      'PRAGMA user_version = 4',
+      'PRAGMA user_version = 5',
     ]) {
       await newer.customStatement(statement);
     }

@@ -38,9 +38,11 @@ class TaskRepository {
   /// Inserts or updates [task] and its usual schedule. When it has none any
   /// more, the entries that inherited it keep it as their own. Throws
   /// [BlockInUse] when the schedule changes to one that is no block, while
-  /// entries that inherit it have tasks inside.
-  Future<void> save(Task task) => _db.transaction(() async {
+  /// entries that inherit it have tasks inside, and [TaskGone] when the task was
+  /// deleted.
+  Future<void> save(Task task) => _db.saving(() async {
     final stored = await _rowOf(task.id);
+    if (stored?.deletedAt != null) throw const TaskGone();
     if (stored != null && task.usualSchedule?.frequency is! Block) {
       await _checkBlockNotInUse(stored, task.usualSchedule);
     }
@@ -70,7 +72,7 @@ class TaskRepository {
   /// Changes when the task usually happens, and nothing else about it. Does
   /// nothing when the task is gone. Throws [BlockInUse] like [save].
   Future<void> saveUsualSchedule(String taskId, Schedule schedule) =>
-      _db.transaction(() async {
+      _db.saving(() async {
         final stored = await _rowOf(taskId);
         if (stored == null || stored.deletedAt != null) return;
         await save(stored.toDomain(null).copyWith(usualSchedule: schedule));
@@ -87,7 +89,7 @@ class TaskRepository {
   }
 
   /// Deletes the task and takes it out of every routine.
-  Future<void> delete(String taskId) => _db.transaction(() async {
+  Future<void> delete(String taskId) => _db.saving(() async {
     final stored = await _rowOf(taskId);
     if (stored == null) return;
     await RoutineRepository(_db).removeTask(taskId);

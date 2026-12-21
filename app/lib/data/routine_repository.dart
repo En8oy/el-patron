@@ -30,14 +30,23 @@ class RoutineRepository {
 
   /// Inserts or updates [routine] and its entries, in their order, and deletes
   /// the entries it no longer has. Tasks are only referenced: they must be
-  /// saved already, and entries of a deleted task are left out.
-  Future<void> save(Routine routine) => _db.transaction(() async {
+  /// saved already. Entries of a deleted task, and those already deleted, are
+  /// left out. Throws [RoutineGone] when the routine was deleted.
+  Future<void> save(Routine routine) => _db.saving(() async {
+    final stored = await (_db.select(
+      _db.routines,
+    )..where((r) => r.id.equals(routine.id))).getSingleOrNull();
+    if (stored?.deletedAt != null) throw const RoutineGone();
+    final deleted = await _deletedEntries({
+      for (final e in routine.entries) e.id,
+    });
     final tasks = await _liveTasks({
       for (final e in routine.entries) e.task.id,
     });
     final kept = [
       for (final entry in routine.entries)
-        if (tasks[entry.task.id] case final task?) entry.copyWithTask(task),
+        if (!deleted.contains(entry.id))
+          if (tasks[entry.task.id] case final task?) entry.copyWithTask(task),
     ];
     final entries = _releaseFromMissingBlocks(
       kept,
@@ -68,7 +77,7 @@ class RoutineRepository {
     String id,
     Routine Function(Routine latest) change, {
     Future<void> Function()? afterwards,
-  }) => _db.transaction(() async {
+  }) => _db.saving(() async {
     final latest = await _find(id);
     if (latest == null) throw const RoutineGone();
     await save(change(latest));
@@ -95,7 +104,7 @@ class RoutineRepository {
   /// share the same tasks, but not their entries. Throws [RoutineGone] when the
   /// routine was deleted.
   Future<String> duplicate(String id, {required String name}) =>
-      _db.transaction(() async {
+      _db.saving(() async {
         final original = await _find(id);
         if (original == null) {
           throw const RoutineGone();
@@ -121,7 +130,7 @@ class RoutineRepository {
   /// Gives every entry that inherits the usual schedule of the task a copy of
   /// it as its own. For before the task loses it: the routines go on as they
   /// were.
-  Future<void> keepUsualSchedule(String taskId) => _db.transaction(() async {
+  Future<void> keepUsualSchedule(String taskId) => _db.saving(() async {
     bool inherits(RoutineEntry e) => e.task.id == taskId && e.inherits;
     for (final routine in _toRoutines(await _select().get())) {
       if (!routine.entries.any(inherits)) continue;
@@ -152,7 +161,7 @@ class RoutineRepository {
       _removeWhere(_db.routineEntries.taskId.equals(taskId));
 
   /// Deletes the routine. Its activations stay, without a routine.
-  Future<void> delete(String id) => _db.transaction(() async {
+  Future<void> delete(String id) => _db.saving(() async {
     await _deleteEntries(id);
     await _db.softDelete(_db.routines, [id]);
   });
@@ -160,7 +169,7 @@ class RoutineRepository {
   /// Makes the routine the active one, through the day of [until] if given.
   /// Throws [RoutineGone] when there is no such routine.
   Future<void> play(String routineId, {DateTime? until}) =>
-      _db.transaction(() async {
+      _db.saving(() async {
         if (await _find(routineId) == null) throw const RoutineGone();
         await _activate(routineId, until);
       });
@@ -300,6 +309,14 @@ class RoutineRepository {
     return [for (final row in await query.get()) ?_toEntry(row)];
   }
 
+  /// Those of these entry [ids] that are deleted.
+  Future<Set<String>> _deletedEntries(Set<String> ids) async {
+    final rows = await (_db.select(
+      _db.routineEntries,
+    )..where((e) => e.id.isIn(ids) & e.deletedAt.isNotNull())).get();
+    return {for (final row in rows) row.id};
+  }
+
   /// The stored tasks with these [ids], without the deleted ones. Throws when
   /// one was never saved.
   Future<Map<String, Task>> _liveTasks(Set<String> ids) async {
@@ -322,25 +339,24 @@ class RoutineRepository {
     };
   }
 
-  Future<void> _removeWhere(Expression<bool> condition) =>
-      _db.transaction(() async {
-        final rows = await (_db.select(
-          _db.routineEntries,
-        )..where((e) => condition & e.deletedAt.isNull())).get();
-        final removed = {for (final row in rows) row.id};
-        for (final routineId in {for (final row in rows) row.routineId}) {
-          final routine = await _find(routineId);
-          if (routine == null) continue;
-          await save(
-            routine.copyWith(
-              entries: [
-                for (final entry in routine.entries)
-                  if (!removed.contains(entry.id)) entry,
-              ],
-            ),
-          );
-        }
-      });
+  Future<void> _removeWhere(Expression<bool> condition) => _db.saving(() async {
+    final rows = await (_db.select(
+      _db.routineEntries,
+    )..where((e) => condition & e.deletedAt.isNull())).get();
+    final removed = {for (final row in rows) row.id};
+    for (final routineId in {for (final row in rows) row.routineId}) {
+      final routine = await _find(routineId);
+      if (routine == null) continue;
+      await save(
+        routine.copyWith(
+          entries: [
+            for (final entry in routine.entries)
+              if (!removed.contains(entry.id)) entry,
+          ],
+        ),
+      );
+    }
+  });
 
   Future<void> _putEntry(
     String routineId,
