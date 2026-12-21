@@ -15,6 +15,7 @@ import '../components/schedule_editor.dart';
 import '../components/schedule_text.dart';
 import '../components/screen_band.dart';
 import '../components/single_write.dart';
+import '../data/refusals.dart';
 import '../data/routine_repository.dart';
 import '../data/task_repository.dart';
 import '../domain/id.dart';
@@ -62,11 +63,21 @@ class EntryScreen extends StatefulWidget {
 /// What is stored now, which can change while the screen is open.
 typedef _Stored = ({Routine routine, Task task, RoutineEntry? entry});
 
+/// What was deleted, maybe on another device, while the screen was open.
+enum _Gone { routine, task, entry }
+
+/// The entry was taken out while it was being saved.
+class _EntryGone implements Exception {
+  const _EntryGone();
+}
+
 class _EntryScreenState extends State<EntryScreen> with SingleWrite {
   final _form = GlobalKey<EditFormState>();
   late final _routine = widget.routines.watch(widget.routineId);
   late final _library = widget.tasks.watchAll();
-  late final _id = widget.entry.entryId ?? newId();
+
+  /// A new one when the entry is saved again as new.
+  late String _id = widget.entry.entryId ?? newId();
 
   // Only what the person changed, on top of what is stored.
 
@@ -115,45 +126,110 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
         _moved = (id: blockId);
       });
 
-  Future<void> _save(_Stored stored, Routine routine, RoutineEntry draft) {
+  Future<void> _save(
+    _Stored stored,
+    Routine routine,
+    RoutineEntry draft, {
+    _Gone? gone,
+  }) {
     if (!routine.canAlert(draft) ||
         routine.fitProblemOf(draft, context.texts) != null) {
       _form.currentState!.showFirstProblem();
       return Future.value();
     }
     return write(context.texts.scheduleNotSaved, () async {
+      var target = stored;
+      var entry = draft;
+      switch (gone) {
+        case _Gone.routine:
+          throw const RoutineGone();
+        case _Gone.task:
+          throw const TaskGone();
+        case _Gone.entry:
+          if (!await _askAddAgain(stored)) return;
+          (target, entry) = _asNew(stored, draft);
+        case null:
+      }
       var scope = _Scope.thisRoutine;
-      if (_needsScope(stored, draft)) {
-        final chosen = await _askScope(routine, draft);
+      if (_needsScope(target, entry)) {
+        final chosen = await _askScope(routine, entry);
         if (chosen == null) return;
         scope = chosen;
       }
-      final everywhere = scope == _Scope.everywhere;
-      final entry = RoutineEntry(
+      try {
+        await _store(target, entry, scope);
+      } on _EntryGone {
+        if (!await _isLive(entry.task)) throw const TaskGone();
+        if (!mounted || !await _askAddAgain(target)) return;
+        (target, entry) = _asNew(target, entry);
+        await _store(target, entry, scope);
+      }
+      closePage();
+    });
+  }
+
+  /// Writes [draft] where [scope] says. Throws [_EntryGone] when the entry
+  /// that [stored] has is no longer in the routine.
+  Future<void> _store(_Stored stored, RoutineEntry draft, _Scope scope) {
+    final everywhere = scope == _Scope.everywhere;
+    final entry = RoutineEntry(
+      id: draft.id,
+      task: draft.task,
+      blockEntryId: draft.blockEntryId,
+      ownSchedule: everywhere ? null : draft.ownSchedule,
+    );
+    return widget.routines.update(
+      widget.routineId,
+      (latest) {
+        final entries = latest.entries;
+        if (stored.entry != null && !entries.any((e) => e.id == entry.id)) {
+          throw const _EntryGone();
+        }
+        return latest.copyWith(
+          entries: [
+            for (final other in entries) other.id == entry.id ? entry : other,
+            if (stored.entry == null) entry,
+          ],
+        );
+      },
+      // After the entry is in its place, which counts for the check that
+      // blocks with tasks inside stay blocks.
+      afterwards: everywhere
+          ? () => widget.tasks.saveUsualSchedule(
+              draft.task.id,
+              draft.ownSchedule!,
+            )
+          : null,
+    );
+  }
+
+  /// The same [draft] as an entry still to add, with an id of its own.
+  (_Stored, RoutineEntry) _asNew(_Stored stored, RoutineEntry draft) {
+    _id = newId();
+    return (
+      (routine: stored.routine, task: stored.task, entry: null),
+      RoutineEntry(
         id: _id,
         task: draft.task,
         blockEntryId: draft.blockEntryId,
-        ownSchedule: everywhere ? null : draft.ownSchedule,
-      );
-      await widget.routines.update(
-        widget.routineId,
-        (latest) => latest.copyWith(
-          entries: [
-            for (final other in latest.entries) other.id == _id ? entry : other,
-            if (stored.entry == null) entry,
-          ],
-        ),
-        // After the entry is in its place, which counts for the check that
-        // blocks with tasks inside stay blocks.
-        afterwards: everywhere
-            ? () => widget.tasks.saveUsualSchedule(
-                draft.task.id,
-                draft.ownSchedule!,
-              )
-            : null,
-      );
-      closePage();
-    });
+        ownSchedule: draft.ownSchedule,
+      ),
+    );
+  }
+
+  Future<bool> _isLive(Task task) async =>
+      (await widget.tasks.watchAll().first).any((t) => t.id == task.id);
+
+  Future<bool> _askAddAgain(_Stored stored) {
+    final texts = context.texts;
+    return askSaveAsNew(
+      context,
+      title: texts.takenOutElsewhere,
+      message: texts.entryTakenOutElsewhere(
+        stored.task.name,
+        stored.routine.name,
+      ),
+    );
   }
 
   Future<_Scope?> _askScope(Routine routine, RoutineEntry draft) async {
@@ -248,14 +324,33 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
           }
           final closing = isBusy || !ModalRoute.of(context)!.isActive;
           final stored = _find(routine.data, library.data!);
-          final shown = closing ? stored ?? _last : stored;
+          // An open form stays, with what was changed in it.
+          final shown = stored ?? _last;
           if (shown == null) {
             return _message(
               routine.data == null ? texts.routineDeleted : texts.taskGone,
             );
           }
           _last = shown;
-          return _editor(context, shown);
+          if (stored != null || closing) return _editor(context, shown);
+          final gone = routine.data == null
+              ? _Gone.routine
+              : library.data!.any((t) => t.id == shown.task.id)
+              ? _Gone.entry
+              : _Gone.task;
+          return _editor(
+            context,
+            shown,
+            gone: gone,
+            notice: switch (gone) {
+              _Gone.routine => texts.routineDeleted,
+              _Gone.task => texts.taskGone,
+              _Gone.entry => texts.entryTakenOutElsewhere(
+                shown.task.name,
+                shown.routine.name,
+              ),
+            },
+          );
         },
       ),
     ),
@@ -283,7 +378,12 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
   Widget _message(String text) =>
       _page(Text(text, style: ShadTheme.of(context).textTheme.p));
 
-  Widget _editor(BuildContext context, _Stored stored, {String? notice}) {
+  Widget _editor(
+    BuildContext context,
+    _Stored stored, {
+    String? notice,
+    _Gone? gone,
+  }) {
     final texts = context.texts;
     final draft = _draft(stored);
     final entries = stored.routine.entries;
@@ -313,7 +413,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
             : draft != stored.entry,
         lossMessage: texts.scheduleChangesLost,
         busy: isBusy,
-        onSave: () => _save(stored, routine, draft),
+        onSave: () => _save(stored, routine, draft, gone: gone),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 24,
@@ -334,7 +434,7 @@ class _EntryScreenState extends State<EntryScreen> with SingleWrite {
               block: block?.baseSchedule,
               onChanged: (schedule) => setState(() => _edited = schedule),
             ),
-            if (stored.entry != null)
+            if (stored.entry != null && gone == null)
               GrowingButton(
                 label: texts.takeOutOfRoutine,
                 icon: LucideIcons.trash2,

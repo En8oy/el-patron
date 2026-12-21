@@ -19,6 +19,7 @@ import '../account/fake_auth_api.dart';
 import '../components/harness.dart';
 import '../sync/device.dart' show task;
 import '../sync/fake_sync_api.dart';
+import 'signed_in_app.dart' show FakeSync;
 
 const phone = Size(390, 844);
 const narrow = Size(320, 568);
@@ -84,6 +85,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     await body(tester);
+    // The reads that a sync started end first.
+    for (var i = 0; i < 3; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(Duration.zero);
     await tester.runAsync(() async {
@@ -608,6 +616,46 @@ void main() {
       },
     );
 
+    testSignIn(
+      'signing in again after the session expired goes back home',
+      before: () async {
+        accounts.create(email);
+        await store.setOwner('person-1', email);
+      },
+      (tester) async {
+        await tapText(tester, 'Sign in again to sync');
+        expect(textIn(tester, 'Email'), email);
+        await type(tester, 'Password', 'password');
+        await tapText(tester, 'Sign in');
+        expect(account.state.value, isA<SignedIn>());
+        expectHome();
+        expect(find.text('Sign in again to sync'), findsNothing);
+      },
+    );
+
+    testSignIn(
+      'signing in again with another account says to sign out first',
+      before: () async {
+        accounts.create(email);
+        accounts.create('bea@example.com');
+        await store.setOwner('person-1', email);
+      },
+      (tester) async {
+        await tapText(tester, 'Sign in again to sync');
+        await type(tester, 'Email', 'bea@example.com');
+        await type(tester, 'Password', 'password');
+        await tapText(tester, 'Sign in');
+        expectProblem(
+          tester,
+          'The data on this device belongs to another account. Sign out of '
+          'that one first.',
+        );
+        expect(account.state.value, const SessionExpired(email));
+        await tapText(tester, 'Back');
+        expectHome();
+      },
+    );
+
     testSignIn('goes back to signing in, over any page', (tester) async {
       accounts.create(email);
       await tester.runAsync(() => TaskRepository(db).save(task('gym')));
@@ -751,5 +799,20 @@ class _SlowAccount implements Account {
   Future<void> open() => _opened;
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  bool get hasServer => true;
+
+  @override
+  final sync = FakeSync();
+
+  @override
+  Future<int> tryToEmpty() async => 0;
+
+  @override
+  Future<void> signOut() async {}
+
+  @override
+  Future<void> deleteAccount() async {}
+
+  @override
+  Future<void> dispose() async {}
 }

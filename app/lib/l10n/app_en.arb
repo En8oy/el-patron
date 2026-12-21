@@ -1104,5 +1104,103 @@
   "somethingFailed": "Something failed. Try again. If it keeps failing, close the app and open it again.",
   "dataNotOpened": "Your data could not be opened. Try again, or close the app and open it again.",
   "tryAgain": "Try again",
-  "signInUnavailable": "Signing in does not work on this device right now. Your data is safe here. Close the app and open it again later."
+  "signInUnavailable": "Signing in does not work on this device right now. Your data is safe here. Close the app and open it again later.",
+  "account": "Account",
+  "@account": {
+    "description": "The title of the part of Settings about the account"
+  },
+  "syncedJustNow": "Synced just now",
+  "syncedMinutesAgo": "{minutes, plural, =1{Synced 1 min ago} other{Synced {minutes} min ago}}",
+  "@syncedMinutesAgo": {
+    "placeholders": {
+      "minutes": {"type": "int"}
+    }
+  },
+  "syncedHoursAgo": "{hours, plural, =1{Synced 1 hour ago} other{Synced {hours} hours ago}}",
+  "@syncedHoursAgo": {
+    "placeholders": {
+      "hours": {"type": "int"}
+    }
+  },
+  "syncedDaysAgo": "{days, plural, =1{Synced 1 day ago} other{Synced {days} days ago}}",
+  "@syncedDaysAgo": {
+    "placeholders": {
+      "days": {"type": "int"}
+    }
+  },
+  "notSyncedYet": "Not synced yet",
+  "syncing": "Syncing…",
+  "waitingForInternet": "{count, plural, =0{Waiting for internet} =1{Waiting for internet, 1 change to send} other{Waiting for internet, {count} changes to send}}",
+  "@waitingForInternet": {
+    "description": "The count is of the changes that wait on this device",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "signInAgainToSync": "Sign in again to sync",
+  "sessionEnded": "Your session ended. Your data stays here, and your changes wait on this device.",
+  "updateAppToSync": "Update the app to sync",
+  "@updateAppToSync": {
+    "description": "The server no longer takes the data of this version"
+  },
+  "syncFailed": "The sync failed. It tries again by itself.",
+  "syncNow": "Sync now",
+  "syncOff": "Sync is off on this device until the app opens again. Your data stays here.",
+  "@syncOff": {
+    "description": "The server could not start on this device"
+  },
+  "signOut": "Sign out",
+  "deleteAccount": "Delete account",
+  "signOutQuestion": "Sign out?",
+  "signingOut": "The data of your account will be deleted from this device. It stays in your account, and your other devices stay signed in. Language and appearance stay.",
+  "changesWouldBeLost": "{count, plural, =1{1 change could not be sent, and it would be lost.} other{{count} changes could not be sent, and they would be lost.}}",
+  "@changesWouldBeLost": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "staySignedIn": "Stay signed in",
+  "notSignedOut": "You were not signed out",
+  "deleteAccountQuestion": "Delete your account?",
+  "deletingAccount": "This cannot be undone. Your account and its data will be deleted from the server and from this device. Your other devices keep their copy until they sign out.",
+  "removeGoogleAccess": "If you signed in with Google, you can also take away the access of El Patrón in your Google Account, under Security, in your connections to third-party apps.",
+  "typeEmailToDelete": "Type {email} to confirm",
+  "@typeEmailToDelete": {
+    "placeholders": {
+      "email": {"type": "String"}
+    }
+  },
+  "accountNotDeleted": "The account was not deleted",
+  "chooseWhen": "Choose when",
+  "@chooseWhen": {
+    "description": "Opens the schedule of a task without days or hours"
+  },
+  "leftWithoutWhen": "{count, plural, =1{After a sync, 1 task in {routines} was left without days or hours. It will not alert until you choose when.} other{After a sync, {count} tasks in {routines} were left without days or hours. They will not alert until you choose when.}}",
+  "@leftWithoutWhen": {
+    "description": "The routines are a list of names",
+    "placeholders": {
+      "count": {"type": "int"},
+      "routines": {"type": "String"}
+    }
+  },
+  "gotIt": "Got it",
+  "@gotIt": {
+    "description": "Closes a notice"
+  },
+  "deletedElsewhere": "Deleted on another device",
+  "taskDeletedElsewhere": "{task} was deleted on another device. You can save what you typed as a new task.",
+  "@taskDeletedElsewhere": {
+    "placeholders": {
+      "task": {"type": "String"}
+    }
+  },
+  "takenOutElsewhere": "Taken out on another device",
+  "entryTakenOutElsewhere": "{task} was taken out of {routine} on another device. You can add it again with what you chose here.",
+  "@entryTakenOutElsewhere": {
+    "placeholders": {
+      "task": {"type": "String"},
+      "routine": {"type": "String"}
+    }
+  },
+  "saveAsNew": "Save as new"
 }

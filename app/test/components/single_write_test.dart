@@ -1,3 +1,4 @@
+import 'package:el_patron/account/auth_api.dart';
 import 'package:el_patron/components/single_write.dart';
 import 'package:el_patron/data/refusals.dart';
 import 'package:flutter/gestures.dart';
@@ -84,6 +85,19 @@ void main() {
       const RoutineGone(),
       'This routine no longer exists.',
       'Esta rutina ya no existe.',
+    ),
+    (
+      'a deleted task',
+      const TaskGone(),
+      'This task is gone. It was deleted, or taken out of the routine.',
+      'Esta tarea ya no está. Se borró o se sacó de la rutina.',
+    ),
+    (
+      'a server that cannot be reached',
+      const AuthRefused(AuthProblem.offline),
+      'The server cannot be reached. Check your internet and try again.',
+      'No hay conexión con el servidor. Revisa tu internet e inténtalo de '
+          'nuevo.',
     ),
     (
       'a block in use',

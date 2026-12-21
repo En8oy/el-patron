@@ -57,13 +57,17 @@ void logAccountFailure(Object error, StackTrace stack) =>
 /// both. What cannot be left half done is written down with the data before it
 /// starts, and [open] finishes it.
 class Account {
-  Account(this._auth, this._store, this.sync);
+  Account(this._auth, this._store, this.sync, {this.hasServer = true});
 
   final AuthApi _auth;
   final SyncStore _store;
 
   /// Started and stopped by the account.
   final SyncRunner sync;
+
+  /// False when the server could not start on this device: nobody can sign in
+  /// or sync until the app opens again.
+  final bool hasServer;
 
   final _state = ValueNotifier<AccountState>(const SignedOut());
   StreamSubscription<Person?>? _people;

@@ -31,6 +31,18 @@ extension EntryProblems on Routine {
     return schedule != null && validate(schedule).isEmpty;
   }
 
+  /// Whether [entry] lacks days or hours once its block fills in what it can,
+  /// as after a sync that took them away. Only the person can choose them.
+  bool needsWhen(RoutineEntry entry) {
+    final schedule = scheduleOf(entry);
+    if (schedule == null) return true;
+    return validate(schedule).any(
+      (problem) =>
+          problem == ScheduleProblem.noDays ||
+          problem == ScheduleProblem.noWindow,
+    );
+  }
+
   /// Everything wrong with [entry], for the list of the routine.
   String? warningFor(RoutineEntry entry, AppTexts t) {
     final fit = fitProblemOf(entry, t);

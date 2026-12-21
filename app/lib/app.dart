@@ -117,6 +117,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
       ),
       // Without a session the data is still theirs.
       (_, SignedIn() || SessionExpired()) => HomeScreen(
+        account: widget.account,
         tasks: _tasks,
         routines: _routines,
         settings: _settings,

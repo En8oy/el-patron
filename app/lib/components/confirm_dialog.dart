@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../l10n/texts.dart';
 import 'growing_button.dart';
 
 /// Asks before something that cannot be undone. Closing the dialog in any
@@ -34,6 +35,39 @@ Future<bool> confirm(
     ),
   );
   return confirmed ?? false;
+}
+
+/// Asks whether to save as a new one what was being edited, which was deleted
+/// on another device. Closing the dialog in any other way means no, and the
+/// form stays as it was.
+Future<bool> askSaveAsNew(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) async {
+  final texts = context.texts;
+  final chosen = await showAppDialog<bool>(
+    context,
+    title: title,
+    message: message,
+    cancel: texts.cancel,
+    builder: (context) => Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        GrowingButton(
+          label: texts.cancel,
+          onPressed: () => Navigator.pop(context, false),
+        ),
+        GrowingButton(
+          label: texts.saveAsNew,
+          variant: ShadButtonVariant.primary,
+          onPressed: () => Navigator.pop(context, true),
+        ),
+      ],
+    ),
+  );
+  return chosen ?? false;
 }
 
 /// Shows a dialog whose fields and buttons come from [builder], and returns

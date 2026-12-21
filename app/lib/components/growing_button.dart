@@ -33,7 +33,8 @@ class GrowingButton extends StatelessWidget {
   /// Takes the whole width instead of the label's.
   final bool fills;
 
-  final VoidCallback onPressed;
+  /// Null turns the button off.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {

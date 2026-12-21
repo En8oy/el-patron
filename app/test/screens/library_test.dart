@@ -549,23 +549,6 @@ void main() {
     }
   }
 
-  testLibrary(
-    'saving a task deleted meanwhile says it was not saved',
-    library: [gym],
-    (tester) async {
-      await tapText(tester, 'Gym');
-      await type(tester, 'Name', 'Swimming');
-      await tester.runAsync(() => tasks.delete('gym'));
-      await tester.pumpAndSettle();
-      await tapText(tester, 'Save');
-      expect(tester.takeException(), isNull);
-      expect(find.text('The task was not saved'), findsOneWidget);
-      expect(textIn(tester, 'Name'), 'Swimming');
-      expect(await stored(tester), isEmpty);
-      await tester.pumpAndSettle(const Duration(seconds: 10));
-    },
-  );
-
   group('while a write is running', () {
     const question = 'Leave without saving?';
 
@@ -884,4 +867,80 @@ void main() {
       },
     );
   }
+
+  group('a download while the form is open', () {
+    Future<void> behind(
+      WidgetTester tester,
+      Future<void> Function() change,
+    ) async {
+      await tester.runAsync(change);
+      await tester.pumpAndSettle();
+    }
+
+    for (final size in [phone, desktop]) {
+      testLibrary(
+        'keeps what was typed when the task changes, at ${size.width}',
+        library: [gym],
+        size: size,
+        (tester) async {
+          await tapText(tester, 'Gym');
+          await type(tester, 'Name', 'Swimming');
+          await behind(
+            tester,
+            () => tasks.save(gym.copyWith(name: 'Gym at noon')),
+          );
+          expect(textIn(tester, 'Name'), 'Swimming');
+          await tapText(tester, 'Save');
+          expect((await stored(tester)).single.name, 'Swimming');
+        },
+      );
+
+      testLibrary(
+        'offers to save as new a task deleted meanwhile, at ${size.width}',
+        library: [gym],
+        size: size,
+        (tester) async {
+          await tapText(tester, 'Gym');
+          await type(tester, 'Name', 'Swimming');
+          await behind(tester, () => tasks.delete('gym'));
+          expect(textIn(tester, 'Name'), 'Swimming');
+          await tapText(tester, 'Save');
+          expect(find.text('Deleted on another device'), findsOneWidget);
+          expect(
+            find.textContaining('Gym was deleted on another device.'),
+            findsOneWidget,
+          );
+
+          await tapOn(tester, find.text('Cancel').last);
+          expect(find.byType(TaskForm), findsOneWidget);
+          expect(textIn(tester, 'Name'), 'Swimming');
+          expect(await stored(tester), isEmpty);
+
+          await tapText(tester, 'Save');
+          await tapText(tester, 'Save as new');
+          expect(find.byType(TaskForm), findsNothing);
+          final saved = (await stored(tester)).single;
+          expect(saved.name, 'Swimming');
+          expect(saved.id, isNot('gym'));
+          expect(saved.goal, gym.goal);
+        },
+      );
+    }
+
+    testLibrary(
+      'the question of a deleted task fits 320 px and 2x text in Spanish',
+      library: [gym],
+      size: const Size(320, 568),
+      textScale: 2,
+      locale: const Locale('es'),
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await behind(tester, () => tasks.delete('gym'));
+        await tapText(tester, 'Guardar');
+        await expectFits(tester);
+        await tapText(tester, 'Guardar como nueva');
+        expect((await stored(tester)).single.name, 'Gym');
+      },
+    );
+  });
 }

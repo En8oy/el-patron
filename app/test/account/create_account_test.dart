@@ -44,6 +44,7 @@ void main() {
     await account.open();
     expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
     expect(account.state.value, isA<SignedIn>());
+    expect(account.hasServer, isTrue);
     // The first tries to renew it take some seconds.
     for (var i = 0; account.sync.status.value is Syncing && i < 300; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -146,6 +147,7 @@ void main() {
       await SyncStore(db).setOwner('person', 'ana@example.com');
       await start();
       expect(account.state.value, const SessionExpired('ana@example.com'));
+      expect(account.hasServer, isFalse);
     });
 
     test('nobody can sign in, and it says so', () async {

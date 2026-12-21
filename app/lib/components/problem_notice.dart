@@ -4,9 +4,12 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 /// Says what to fix, next to where it has to be fixed. Screen readers announce
 /// it when it appears.
 class ProblemNotice extends StatelessWidget {
-  const ProblemNotice(this.message, {super.key});
+  const ProblemNotice(this.message, {super.key, this.actions = const []});
 
   final String message;
+
+  /// Buttons below the [message], to fix it.
+  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -32,9 +35,17 @@ class ProblemNotice extends StatelessWidget {
               color: color,
             ),
             Expanded(
-              child: Text(
-                message,
-                style: theme.textTheme.small.copyWith(color: color),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  Text(
+                    message,
+                    style: theme.textTheme.small.copyWith(color: color),
+                  ),
+                  if (actions.isNotEmpty)
+                    Wrap(spacing: 8, runSpacing: 8, children: actions),
+                ],
               ),
             ),
           ],

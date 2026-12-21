@@ -1509,4 +1509,169 @@ class AppTextsEs extends AppTexts {
   @override
   String get signInUnavailable =>
       'Ahora no se puede iniciar sesión en este dispositivo. Tus datos están a salvo aquí. Cierra la app y vuelve a abrirla más tarde.';
+
+  @override
+  String get account => 'Cuenta';
+
+  @override
+  String get syncedJustNow => 'Sincronizado hace un momento';
+
+  @override
+  String syncedMinutesAgo(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Sincronizado hace $minutes min',
+      one: 'Sincronizado hace 1 min',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncedHoursAgo(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: 'Sincronizado hace $hours horas',
+      one: 'Sincronizado hace 1 hora',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncedDaysAgo(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Sincronizado hace $days días',
+      one: 'Sincronizado hace 1 día',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notSyncedYet => 'Aún sin sincronizar';
+
+  @override
+  String get syncing => 'Sincronizando…';
+
+  @override
+  String waitingForInternet(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Esperando internet, faltan por enviar $count cambios',
+      one: 'Esperando internet, falta por enviar 1 cambio',
+      zero: 'Esperando internet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signInAgainToSync => 'Vuelve a iniciar sesión para sincronizar';
+
+  @override
+  String get sessionEnded =>
+      'Tu sesión terminó. Tus datos siguen aquí y tus cambios esperan en este dispositivo.';
+
+  @override
+  String get updateAppToSync => 'Actualiza la app para sincronizar';
+
+  @override
+  String get syncFailed =>
+      'La sincronización falló. Lo volverá a intentar sola.';
+
+  @override
+  String get syncNow => 'Sincronizar ahora';
+
+  @override
+  String get syncOff =>
+      'La sincronización está apagada en este dispositivo hasta que vuelvas a abrir la app. Tus datos siguen aquí.';
+
+  @override
+  String get signOut => 'Cerrar sesión';
+
+  @override
+  String get deleteAccount => 'Borrar cuenta';
+
+  @override
+  String get signOutQuestion => '¿Cerrar sesión?';
+
+  @override
+  String get signingOut =>
+      'Los datos de tu cuenta se borrarán de este dispositivo. Siguen en tu cuenta, y tus otros dispositivos siguen con la sesión abierta. El idioma y la apariencia se quedan.';
+
+  @override
+  String changesWouldBeLost(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cambios no se pudieron enviar y se perderían.',
+      one: '1 cambio no se pudo enviar y se perdería.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get staySignedIn => 'Seguir con la sesión';
+
+  @override
+  String get notSignedOut => 'No se cerró la sesión';
+
+  @override
+  String get deleteAccountQuestion => '¿Borrar tu cuenta?';
+
+  @override
+  String get deletingAccount =>
+      'No se puede deshacer. Tu cuenta y sus datos se borrarán del servidor y de este dispositivo. Tus otros dispositivos conservan su copia hasta que cierren sesión.';
+
+  @override
+  String get removeGoogleAccess =>
+      'Si entraste con Google, también puedes quitarle el acceso a El Patrón en tu cuenta de Google, en Seguridad, en tus conexiones con apps de terceros.';
+
+  @override
+  String typeEmailToDelete(String email) {
+    return 'Escribe $email para confirmar';
+  }
+
+  @override
+  String get accountNotDeleted => 'No se borró la cuenta';
+
+  @override
+  String get chooseWhen => 'Elige cuándo';
+
+  @override
+  String leftWithoutWhen(int count, String routines) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Después de sincronizar, $count tareas de $routines se quedaron sin días ni horas. No avisarán hasta que elijas cuándo.',
+      one:
+          'Después de sincronizar, 1 tarea de $routines se quedó sin días ni horas. No avisará hasta que elijas cuándo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gotIt => 'Entendido';
+
+  @override
+  String get deletedElsewhere => 'Se borró en otro dispositivo';
+
+  @override
+  String taskDeletedElsewhere(String task) {
+    return '$task se borró en otro dispositivo. Puedes guardar lo que escribiste como una tarea nueva.';
+  }
+
+  @override
+  String get takenOutElsewhere => 'Se sacó en otro dispositivo';
+
+  @override
+  String entryTakenOutElsewhere(String task, String routine) {
+    return '$task se sacó de $routine en otro dispositivo. Puedes volver a agregarla con lo que elegiste aquí.';
+  }
+
+  @override
+  String get saveAsNew => 'Guardar como nueva';
 }

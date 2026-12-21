@@ -1502,4 +1502,168 @@ class AppTextsEn extends AppTexts {
   @override
   String get signInUnavailable =>
       'Signing in does not work on this device right now. Your data is safe here. Close the app and open it again later.';
+
+  @override
+  String get account => 'Account';
+
+  @override
+  String get syncedJustNow => 'Synced just now';
+
+  @override
+  String syncedMinutesAgo(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Synced $minutes min ago',
+      one: 'Synced 1 min ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncedHoursAgo(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: 'Synced $hours hours ago',
+      one: 'Synced 1 hour ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String syncedDaysAgo(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Synced $days days ago',
+      one: 'Synced 1 day ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notSyncedYet => 'Not synced yet';
+
+  @override
+  String get syncing => 'Syncing…';
+
+  @override
+  String waitingForInternet(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Waiting for internet, $count changes to send',
+      one: 'Waiting for internet, 1 change to send',
+      zero: 'Waiting for internet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get signInAgainToSync => 'Sign in again to sync';
+
+  @override
+  String get sessionEnded =>
+      'Your session ended. Your data stays here, and your changes wait on this device.';
+
+  @override
+  String get updateAppToSync => 'Update the app to sync';
+
+  @override
+  String get syncFailed => 'The sync failed. It tries again by itself.';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get syncOff =>
+      'Sync is off on this device until the app opens again. Your data stays here.';
+
+  @override
+  String get signOut => 'Sign out';
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get signOutQuestion => 'Sign out?';
+
+  @override
+  String get signingOut =>
+      'The data of your account will be deleted from this device. It stays in your account, and your other devices stay signed in. Language and appearance stay.';
+
+  @override
+  String changesWouldBeLost(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes could not be sent, and they would be lost.',
+      one: '1 change could not be sent, and it would be lost.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get staySignedIn => 'Stay signed in';
+
+  @override
+  String get notSignedOut => 'You were not signed out';
+
+  @override
+  String get deleteAccountQuestion => 'Delete your account?';
+
+  @override
+  String get deletingAccount =>
+      'This cannot be undone. Your account and its data will be deleted from the server and from this device. Your other devices keep their copy until they sign out.';
+
+  @override
+  String get removeGoogleAccess =>
+      'If you signed in with Google, you can also take away the access of El Patrón in your Google Account, under Security, in your connections to third-party apps.';
+
+  @override
+  String typeEmailToDelete(String email) {
+    return 'Type $email to confirm';
+  }
+
+  @override
+  String get accountNotDeleted => 'The account was not deleted';
+
+  @override
+  String get chooseWhen => 'Choose when';
+
+  @override
+  String leftWithoutWhen(int count, String routines) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'After a sync, $count tasks in $routines were left without days or hours. They will not alert until you choose when.',
+      one:
+          'After a sync, 1 task in $routines was left without days or hours. It will not alert until you choose when.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get gotIt => 'Got it';
+
+  @override
+  String get deletedElsewhere => 'Deleted on another device';
+
+  @override
+  String taskDeletedElsewhere(String task) {
+    return '$task was deleted on another device. You can save what you typed as a new task.';
+  }
+
+  @override
+  String get takenOutElsewhere => 'Taken out on another device';
+
+  @override
+  String entryTakenOutElsewhere(String task, String routine) {
+    return '$task was taken out of $routine on another device. You can add it again with what you chose here.';
+  }
+
+  @override
+  String get saveAsNew => 'Save as new';
 }

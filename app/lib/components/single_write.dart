@@ -4,8 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../account/auth_api.dart';
 import '../data/refusals.dart';
 import '../l10n/texts.dart';
+import 'account_problem.dart';
 import 'entry_problem.dart';
 
 /// The space around the text of a toast, the same as the theme's. The cross of
@@ -57,6 +59,8 @@ mixin SingleWrite<T extends StatefulWidget> on State<T> {
             title: failure,
             message: switch (exception) {
               RoutineGone() => texts.routineGone,
+              TaskGone() => texts.taskGone,
+              AuthRefused(:final problem) => problem.textIn(texts),
               BlockInUse(:final taskName, :final routines) => blockInUseText(
                 taskName,
                 routines,

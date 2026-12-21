@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show MaterialPageRoute;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../account/account.dart';
@@ -22,17 +23,30 @@ enum _Field { email, password, code }
 ///
 /// It never says whether an email has an account.
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key, required this.auth, required this.now});
+  const SignInScreen({
+    super.key,
+    required this.auth,
+    required this.now,
+    this.email,
+    this.onBack,
+  });
 
   final AuthApi auth;
   final DateTime Function() now;
+
+  /// The email of the account that owns the data, to sign in again. Then no
+  /// other account is offered.
+  final String? email;
+
+  /// Leaves the first step.
+  final VoidCallback? onBack;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
 }
 
 class _SignInScreenState extends State<SignInScreen> {
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.email);
   final _password = TextEditingController();
   final _newPassword = TextEditingController();
   final _code = TextEditingController();
@@ -324,6 +338,11 @@ class _SignInScreenState extends State<SignInScreen> {
         texts.newPasswordHint(_codeEmail),
       ),
     };
+    final onBack = _inBrowser
+        ? null
+        : _before.isEmpty
+        ? widget.onBack
+        : _back;
     return PopScope(
       canPop: _before.isEmpty && !_inBrowser,
       onPopInvokedWithResult: (didPop, _) {
@@ -338,7 +357,7 @@ class _SignInScreenState extends State<SignInScreen> {
           scrollKey: ValueKey((_step, _inBrowser)),
           title: title,
           subtitle: _inBrowser ? null : subtitle,
-          onBack: _before.isEmpty || _inBrowser ? null : _back,
+          onBack: onBack,
           children: _inBrowser ? _waiting(texts) : _form(texts),
         ),
       ),
@@ -357,11 +376,12 @@ class _SignInScreenState extends State<SignInScreen> {
       ..._emailField(texts),
       ..._passwordField(texts.password, _password, _signIn),
       ..._send(texts, texts.signIn, _signIn),
-      GrowingButton(
-        label: texts.createAnAccount,
-        fills: true,
-        onPressed: () => _goTo(_Step.create),
-      ),
+      if (widget.email == null)
+        GrowingButton(
+          label: texts.createAnAccount,
+          fills: true,
+          onPressed: () => _goTo(_Step.create),
+        ),
       GrowingButton(
         label: texts.forgotYourPassword,
         variant: ShadButtonVariant.ghost,
@@ -491,4 +511,64 @@ class _Divider extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Opens signing in again for the account that owns the data, over the page of
+/// [context]. It closes by itself once signed in.
+Future<void> openSignInAgain(
+  BuildContext context,
+  Account account,
+  DateTime Function() now,
+) => Navigator.push(
+  context,
+  MaterialPageRoute<void>(
+    builder: (_) => _SignInAgain(account: account, now: now),
+  ),
+);
+
+class _SignInAgain extends StatefulWidget {
+  const _SignInAgain({required this.account, required this.now});
+
+  final Account account;
+  final DateTime Function() now;
+
+  @override
+  State<_SignInAgain> createState() => _SignInAgainState();
+}
+
+class _SignInAgainState extends State<_SignInAgain> {
+  late final String? _email = switch (widget.account.state.value) {
+    SessionExpired(:final email) when email.isNotEmpty => email,
+    _ => null,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    widget.account.state.addListener(_onState);
+  }
+
+  @override
+  void dispose() {
+    widget.account.state.removeListener(_onState);
+    super.dispose();
+  }
+
+  void _onState() {
+    if (widget.account.state.value is! SignedIn || !mounted) return;
+    final page = ModalRoute.of(context)!;
+    if (page.isCurrent) {
+      Navigator.pop(context);
+    } else if (page.isActive) {
+      Navigator.removeRoute(context, page);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => SignInScreen(
+    auth: widget.account.auth,
+    now: widget.now,
+    email: _email,
+    onBack: () => Navigator.pop(context),
+  );
 }

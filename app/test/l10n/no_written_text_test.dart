@@ -97,7 +97,6 @@ void main() {
     }
     expect(written, isEmpty, reason: written.join('\n'));
     expect(used, _exceptions.keys.toSet(), reason: 'exceptions to take out');
-    // The name of the app is in lib/config.dart.
   });
 
   for (final (code, texts) in const [

@@ -6,6 +6,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../l10n/texts.dart';
 import '../theme.dart';
 import 'growing_button.dart';
+import 'section_notices.dart';
 import 'text_growth.dart';
 
 /// The widest the content of a screen gets.
@@ -187,7 +188,13 @@ class BandPage extends StatelessWidget {
               horizontal: 24 - overhang,
               vertical: 24,
             ),
-            child: child,
+            child: withNotices([
+              for (final notice in SectionNotices.of(context))
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: overhang),
+                  child: notice,
+                ),
+            ], child),
           ),
         ),
       ],

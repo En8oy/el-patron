@@ -9,6 +9,7 @@ import '../components/growing_button.dart';
 import '../components/heading.dart';
 import '../components/problem_notice.dart';
 import '../components/screen_band.dart';
+import '../components/section_notices.dart';
 import '../components/task_row.dart';
 import '../data/routine_repository.dart';
 import '../data/task_repository.dart';
@@ -160,7 +161,30 @@ class LibraryScreenState extends State<LibraryScreen> {
       padding: EdgeInsets.zero,
       itemCount: tasks.length + 2,
       itemBuilder: (context, i) {
-        if (i == 0) return bandAbove ? const SizedBox(height: 14) : _band();
+        if (i == 0) {
+          final notices = SectionNotices.of(context);
+          final top = bandAbove ? const SizedBox(height: 14) : _band();
+          if (notices.isEmpty) return top;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              top,
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  bandAbove ? 10 : 24,
+                  24,
+                  bandAbove ? 24 : 10,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 16,
+                  children: notices,
+                ),
+              ),
+            ],
+          );
+        }
         if (i > tasks.length) {
           return const SafeArea(top: false, child: SizedBox(height: 14));
         }

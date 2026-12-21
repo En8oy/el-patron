@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../account/account.dart';
+import '../components/account_section.dart';
 import '../components/choice_picker.dart';
 import '../components/screen_band.dart';
 import '../components/setting_builder.dart';
@@ -13,9 +15,18 @@ import '../l10n/texts.dart';
 
 /// The choices kept on this device. Each one is saved at once.
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key, required this.settings});
+  const SettingsScreen({
+    super.key,
+    required this.settings,
+    required this.account,
+    required this.now,
+    required this.onSignInAgain,
+  });
 
   final SettingsRepository settings;
+  final Account account;
+  final DateTime Function() now;
+  final VoidCallback onSignInAgain;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -43,6 +54,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleWrite {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 24,
           children: [
+            AccountSection(
+              account: widget.account,
+              now: widget.now,
+              onSignInAgain: widget.onSignInAgain,
+            ),
             SettingBuilder(
               watch: widget.settings.watchLanguage,
               loading: const SizedBox.shrink(),

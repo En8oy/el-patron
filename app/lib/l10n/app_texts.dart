@@ -2427,6 +2427,210 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Signing in does not work on this device right now. Your data is safe here. Close the app and open it again later.'**
   String get signInUnavailable;
+
+  /// The title of the part of Settings about the account
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get account;
+
+  /// No description provided for @syncedJustNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced just now'**
+  String get syncedJustNow;
+
+  /// No description provided for @syncedMinutesAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =1{Synced 1 min ago} other{Synced {minutes} min ago}}'**
+  String syncedMinutesAgo(int minutes);
+
+  /// No description provided for @syncedHoursAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours, plural, =1{Synced 1 hour ago} other{Synced {hours} hours ago}}'**
+  String syncedHoursAgo(int hours);
+
+  /// No description provided for @syncedDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Synced 1 day ago} other{Synced {days} days ago}}'**
+  String syncedDaysAgo(int days);
+
+  /// No description provided for @notSyncedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced yet'**
+  String get notSyncedYet;
+
+  /// No description provided for @syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncing;
+
+  /// The count is of the changes that wait on this device
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Waiting for internet} =1{Waiting for internet, 1 change to send} other{Waiting for internet, {count} changes to send}}'**
+  String waitingForInternet(int count);
+
+  /// No description provided for @signInAgainToSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again to sync'**
+  String get signInAgainToSync;
+
+  /// No description provided for @sessionEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session ended. Your data stays here, and your changes wait on this device.'**
+  String get sessionEnded;
+
+  /// The server no longer takes the data of this version
+  ///
+  /// In en, this message translates to:
+  /// **'Update the app to sync'**
+  String get updateAppToSync;
+
+  /// No description provided for @syncFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The sync failed. It tries again by itself.'**
+  String get syncFailed;
+
+  /// No description provided for @syncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// The server could not start on this device
+  ///
+  /// In en, this message translates to:
+  /// **'Sync is off on this device until the app opens again. Your data stays here.'**
+  String get syncOff;
+
+  /// No description provided for @signOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get signOut;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccount;
+
+  /// No description provided for @signOutQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out?'**
+  String get signOutQuestion;
+
+  /// No description provided for @signingOut.
+  ///
+  /// In en, this message translates to:
+  /// **'The data of your account will be deleted from this device. It stays in your account, and your other devices stay signed in. Language and appearance stay.'**
+  String get signingOut;
+
+  /// No description provided for @changesWouldBeLost.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change could not be sent, and it would be lost.} other{{count} changes could not be sent, and they would be lost.}}'**
+  String changesWouldBeLost(int count);
+
+  /// No description provided for @staySignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay signed in'**
+  String get staySignedIn;
+
+  /// No description provided for @notSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'You were not signed out'**
+  String get notSignedOut;
+
+  /// No description provided for @deleteAccountQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete your account?'**
+  String get deleteAccountQuestion;
+
+  /// No description provided for @deletingAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Your account and its data will be deleted from the server and from this device. Your other devices keep their copy until they sign out.'**
+  String get deletingAccount;
+
+  /// No description provided for @removeGoogleAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'If you signed in with Google, you can also take away the access of El Patrón in your Google Account, under Security, in your connections to third-party apps.'**
+  String get removeGoogleAccess;
+
+  /// No description provided for @typeEmailToDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Type {email} to confirm'**
+  String typeEmailToDelete(String email);
+
+  /// No description provided for @accountNotDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'The account was not deleted'**
+  String get accountNotDeleted;
+
+  /// Opens the schedule of a task without days or hours
+  ///
+  /// In en, this message translates to:
+  /// **'Choose when'**
+  String get chooseWhen;
+
+  /// The routines are a list of names
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{After a sync, 1 task in {routines} was left without days or hours. It will not alert until you choose when.} other{After a sync, {count} tasks in {routines} were left without days or hours. They will not alert until you choose when.}}'**
+  String leftWithoutWhen(int count, String routines);
+
+  /// Closes a notice
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get gotIt;
+
+  /// No description provided for @deletedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted on another device'**
+  String get deletedElsewhere;
+
+  /// No description provided for @taskDeletedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'{task} was deleted on another device. You can save what you typed as a new task.'**
+  String taskDeletedElsewhere(String task);
+
+  /// No description provided for @takenOutElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken out on another device'**
+  String get takenOutElsewhere;
+
+  /// No description provided for @entryTakenOutElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'{task} was taken out of {routine} on another device. You can add it again with what you chose here.'**
+  String entryTakenOutElsewhere(String task, String routine);
+
+  /// No description provided for @saveAsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as new'**
+  String get saveAsNew;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

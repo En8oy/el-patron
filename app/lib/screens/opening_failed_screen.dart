@@ -18,12 +18,15 @@ class OpeningFailedScreen extends StatelessWidget {
     title: appName,
     children: [
       ProblemNotice(context.texts.dataNotOpened),
-      const SizedBox(height: 8),
-      GrowingButton(
-        label: context.texts.tryAgain,
-        variant: ShadButtonVariant.primary,
-        large: true,
-        onPressed: onTryAgain,
+      // 24 from the notice, with the spacing of the page.
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: GrowingButton(
+          label: context.texts.tryAgain,
+          variant: ShadButtonVariant.primary,
+          large: true,
+          onPressed: onTryAgain,
+        ),
       ),
     ],
   );

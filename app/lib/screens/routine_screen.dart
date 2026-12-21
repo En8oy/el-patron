@@ -296,7 +296,18 @@ class _RoutineScreenState extends State<RoutineScreen>
               TaskRow.overhang,
               8,
             ),
-            child: ProblemNotice(warning),
+            child: ProblemNotice(
+              warning,
+              actions: [
+                if (routine.needsWhen(entry))
+                  GrowingButton(
+                    label: texts.chooseWhen,
+                    spokenLabel: '${texts.chooseWhen}, ${entry.task.name}',
+                    icon: LucideIcons.calendarClock,
+                    onPressed: () => _openEntry(EntryToOpen.existing(entry.id)),
+                  ),
+              ],
+            ),
           ),
       ],
     );

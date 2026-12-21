@@ -861,8 +861,9 @@ void main() {
         await tapText(tester, 'Tu');
         await behind(tester, () => routines.delete('week'));
         expect(find.textContaining('was deleted'), findsOneWidget);
-        await tapText(tester, 'Back');
-        expect(find.text(leaveQuestion), findsNothing);
+        // What was chosen is still there, and leaving loses it.
+        await tapText(tester, 'Cancel');
+        await tapText(tester, 'Leave');
         expect(find.byType(RoutineScreen), findsOneWidget);
       },
     );
@@ -875,7 +876,7 @@ void main() {
           adding ? await add(tester, 'Gym') : await tapText(tester, 'Gym');
           await behind(tester, () => tasks.delete('gym'));
           expect(find.textContaining('is gone'), findsOneWidget);
-          await tapText(tester, 'Back');
+          await tapText(tester, 'Cancel');
           expect(find.byType(RoutineScreen), findsOneWidget);
           expect(await stored(tester), [englishEntry]);
         },
@@ -1356,4 +1357,233 @@ void main() {
       },
     );
   }
+
+  group('choose when', () {
+    final inherits = RoutineEntry(id: 'e-english', task: english);
+    final withoutDays = RoutineEntry(
+      id: 'e-gym',
+      task: gym,
+      ownSchedule: const Schedule(
+        weekdays: {},
+        frequency: ExactTimes([ClockTime(6, 30)]),
+      ),
+    );
+    final withoutHours = RoutineEntry(
+      id: 'e-push-ups',
+      task: pushUps,
+      ownSchedule: const Schedule(weekdays: workdays, frequency: Every(60)),
+    );
+
+    testRoutine(
+      'marks each entry without days or hours, and opens its schedule',
+      entries: [inherits, withoutDays, withoutHours, workEntry],
+      (tester) async {
+        expect(find.text('Choose when'), findsNWidgets(3));
+        await tapOn(tester, find.text('Choose when').first);
+        expect(find.byType(EntryScreen), findsOneWidget);
+        expect(find.byType(ScheduleEditor), findsOneWidget);
+      },
+    );
+
+    testRoutine(
+      'leaves out an entry that has them, even when it cannot alert',
+      entries: [
+        RoutineEntry(
+          id: 'e-gym',
+          task: gym,
+          ownSchedule: const Schedule(
+            weekdays: workdays,
+            frequency: ExactTimes([]),
+          ),
+        ),
+        workEntry,
+        pushUpsEntry,
+      ],
+      (tester) async {
+        expect(find.text('Choose when'), findsNothing);
+      },
+    );
+
+    testRoutine(
+      'an entry that left its block without them is marked',
+      entries: [workEntry, pushUpsEntry],
+      (tester) async {
+        expect(find.text('Choose when'), findsNothing);
+        await behind(
+          tester,
+          () => routines.save(
+            Routine(
+              id: 'week',
+              name: 'Work week',
+              entries: [
+                RoutineEntry(
+                  id: 'e-push-ups',
+                  task: pushUps,
+                  ownSchedule: hourlyInBlock,
+                ),
+              ],
+            ),
+          ),
+        );
+        expect(find.text('Choose when'), findsOneWidget);
+      },
+    );
+
+    for (final locale in AppTexts.supportedLocales) {
+      testRoutine(
+        'fits 320 px and 2x text in $locale',
+        entries: [inherits, withoutDays],
+        size: const Size(320, 568),
+        textScale: 2,
+        locale: locale,
+        (tester) async {
+          await expectFits(tester, names: ['Work week']);
+        },
+      );
+    }
+  });
+
+  group('a download while the schedule is open', () {
+    testRoutine(
+      'keeps what was chosen when the entry changes',
+      entries: [gymEntry],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Tu');
+        await behind(
+          tester,
+          () => routines.update(
+            'week',
+            (r) => r.copyWith(
+              entries: [
+                RoutineEntry(id: 'e-gym', task: gym, ownSchedule: evenings),
+              ],
+            ),
+          ),
+        );
+        final editor = tester.widget<ScheduleEditor>(
+          find.byType(ScheduleEditor),
+        );
+        expect(editor.value!.weekdays, {1, 2, 3, 5});
+        expect(editor.value!.frequency, mornings.frequency);
+      },
+    );
+
+    testRoutine(
+      'offers to add again an entry taken out meanwhile',
+      entries: [gymEntry],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Tu');
+        await behind(tester, () => routines.removeEntry('e-gym'));
+        expect(find.byType(ScheduleEditor), findsOneWidget);
+        const notice =
+            'Gym was taken out of Work week on another device. You can add '
+            'it again with what you chose here.';
+        expect(find.text(notice), findsOneWidget);
+
+        await tapText(tester, 'Save');
+        expect(find.text('Taken out on another device'), findsOneWidget);
+        await tapOn(tester, find.text('Cancel').last);
+        expect(find.byType(EntryScreen), findsOneWidget);
+        expect(
+          tester
+              .widget<ScheduleEditor>(find.byType(ScheduleEditor))
+              .value!
+              .weekdays,
+          {1, 2, 3, 5},
+        );
+        expect(await stored(tester), isEmpty);
+
+        await tapText(tester, 'Save');
+        await tapText(tester, 'Save as new');
+        await tapText(tester, onlyHere);
+        expect(find.byType(EntryScreen), findsNothing);
+        final entry = (await stored(tester)).single;
+        expect(entry.id, isNot('e-gym'));
+        expect(entry.task, gym);
+        expect(entry.ownSchedule!.weekdays, {1, 2, 3, 5});
+      },
+    );
+
+    testRoutine(
+      'an entry taken out while saving also offers it',
+      entries: [gymEntry],
+      repository: () => SlowRoutines(db),
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Tu');
+        await tapText(tester, 'Save');
+        await tester.runAsync(() => routines.removeEntry('e-gym'));
+        await tapText(tester, onlyHere);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+        await tapText(tester, 'Save as new');
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pumpAndSettle();
+        final entry = (await stored(tester)).single;
+        expect(entry.id, isNot('e-gym'));
+        expect(entry.ownSchedule!.weekdays, {1, 2, 3, 5});
+      },
+    );
+
+    testRoutine(
+      'keeps the form when the routine is deleted, and says so',
+      entries: [gymEntry],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Tu');
+        await behind(tester, () => routines.delete('week'));
+        expect(find.byType(ScheduleEditor), findsOneWidget);
+        expect(find.text('This routine was deleted.'), findsOneWidget);
+        await tapText(tester, 'Save');
+        expect(find.text(routineGone), findsOneWidget);
+        expect(find.byType(EntryScreen), findsOneWidget);
+        await tester.pumpAndSettle(const Duration(seconds: 10));
+      },
+    );
+
+    testRoutine(
+      'keeps the form when the task is deleted, and says so',
+      entries: [gymEntry],
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Tu');
+        await behind(tester, () => tasks.delete('gym'));
+        expect(find.byType(ScheduleEditor), findsOneWidget);
+        expect(
+          find.text(
+            'This task is gone. It was deleted, or taken out of the routine.',
+          ),
+          findsOneWidget,
+        );
+        await tapText(tester, 'Save');
+        expect(find.text('Save as new'), findsNothing);
+        expect(find.byType(EntryScreen), findsOneWidget);
+        await tester.pumpAndSettle(const Duration(seconds: 10));
+      },
+    );
+
+    for (final locale in AppTexts.supportedLocales) {
+      testRoutine(
+        'the question fits 320 px and 2x text in $locale',
+        entries: [gymEntry],
+        size: const Size(320, 568),
+        textScale: 2,
+        locale: locale,
+        (tester) async {
+          final t = lookupAppTexts(locale);
+          await tapText(tester, 'Gym');
+          await behind(tester, () => routines.removeEntry('e-gym'));
+          await expectFits(tester, names: ['Work week']);
+          await tapText(tester, t.save);
+          await expectFits(tester, names: ['Work week']);
+        },
+      );
+    }
+  });
 }

@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../account/account.dart';
 import '../components/screen_band.dart';
+import '../components/section_notices.dart';
 import '../components/text_growth.dart';
 import '../data/routine_repository.dart';
 import '../data/settings_repository.dart';
@@ -12,6 +14,7 @@ import '../theme.dart';
 import 'library_screen.dart';
 import 'routines_screen.dart';
 import 'settings_screen.dart';
+import 'sign_in_screen.dart';
 import 'today_screen.dart';
 
 enum _Section {
@@ -37,12 +40,14 @@ enum _Section {
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
+    required this.account,
     required this.tasks,
     required this.routines,
     required this.settings,
     required this.now,
   });
 
+  final Account account;
   final TaskRepository tasks;
   final RoutineRepository routines;
   final SettingsRepository settings;
@@ -67,6 +72,8 @@ class _HomeScreenState extends State<HomeScreen> {
     };
     if (mayLeave && mounted) setState(() => _current = section);
   }
+
+  void _signInAgain() => openSignInAgain(context, widget.account, widget.now);
 
   void _back() {
     // The form beside the library closes itself first.
@@ -99,29 +106,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 removeLeft: wide,
                 // All the sections are built: they cannot share one.
                 child: PrimaryScrollController.none(
-                  child: IndexedStack(
-                    sizing: StackFit.expand,
-                    index: _current.index,
-                    children: [
-                      TodayScreen(
-                        tasks: widget.tasks,
-                        routines: widget.routines,
-                        now: widget.now,
-                        onChooseRoutine: () => _goTo(_Section.routines),
-                      ),
-                      RoutinesScreen(
-                        key: _routines,
-                        tasks: widget.tasks,
-                        routines: widget.routines,
-                        now: widget.now,
-                      ),
-                      LibraryScreen(
-                        key: _library,
-                        tasks: widget.tasks,
-                        routines: widget.routines,
-                      ),
-                      SettingsScreen(settings: widget.settings),
-                    ],
+                  child: AccountNotices(
+                    account: widget.account,
+                    routines: widget.routines,
+                    onSignInAgain: _signInAgain,
+                    child: IndexedStack(
+                      sizing: StackFit.expand,
+                      index: _current.index,
+                      children: [
+                        TodayScreen(
+                          tasks: widget.tasks,
+                          routines: widget.routines,
+                          now: widget.now,
+                          onChooseRoutine: () => _goTo(_Section.routines),
+                        ),
+                        RoutinesScreen(
+                          key: _routines,
+                          tasks: widget.tasks,
+                          routines: widget.routines,
+                          now: widget.now,
+                        ),
+                        LibraryScreen(
+                          key: _library,
+                          tasks: widget.tasks,
+                          routines: widget.routines,
+                        ),
+                        SettingsScreen(
+                          settings: widget.settings,
+                          account: widget.account,
+                          now: widget.now,
+                          onSignInAgain: _signInAgain,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

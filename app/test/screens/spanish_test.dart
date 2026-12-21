@@ -626,9 +626,14 @@ void main() {
       await openEntry(tester, 'Gimnasio');
       await behind(tester, () => routines.removeEntry('e-gym'));
       expectTexts([
-        'Horario',
-        'Esta tarea ya no está. Se borró o se sacó de la rutina.',
+        'Gimnasio se sacó de Semana en otro dispositivo. Puedes volver a '
+            'agregarla con lo que elegiste aquí.',
       ]);
+      await tapText(tester, 'Guardar');
+      expectTexts(['Se sacó en otro dispositivo', 'Guardar como nueva']);
+      await tapInDialog(tester, 'Cancelar');
+      await behind(tester, () => tasks.delete('gym'));
+      expectTexts(['Esta tarea ya no está. Se borró o se sacó de la rutina.']);
       await behind(tester, () => routines.delete('week'));
       expectTexts(['Esta rutina se borró.']);
       await back(tester);
@@ -786,6 +791,7 @@ void main() {
         (
           'the sections',
           () => HomeScreen(
+            account: FakeAccount(),
             tasks: tasks,
             routines: routines,
             settings: SettingsRepository(db),

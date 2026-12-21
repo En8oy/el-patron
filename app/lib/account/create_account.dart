@@ -50,6 +50,7 @@ Future<Account> createAccount(
         const UnavailableAuthApi(),
         store,
         SyncRunner(store, const UnavailableSyncApi()),
+        hasServer: false,
       );
     }
   }

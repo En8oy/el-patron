@@ -10,6 +10,7 @@ import '../components/single_write.dart';
 import '../components/task_form.dart';
 import '../data/refusals.dart';
 import '../data/task_repository.dart';
+import '../domain/id.dart';
 import '../domain/task.dart';
 import '../l10n/texts.dart';
 import 'supervision_screen.dart';
@@ -96,14 +97,27 @@ class TaskEditorState extends State<TaskEditor> with SingleWrite {
 
   Future<void> _save(Task task) => write(context.texts.taskNotSaved, () async {
     setState(() => _refusal = null);
+    var saved = task;
     try {
       await widget.tasks.save(task);
     } on BlockInUse catch (refusal) {
       if (!mounted) return;
       setState(() => _refusal = refusal);
       return;
+    } on TaskGone {
+      if (!mounted) return;
+      final texts = context.texts;
+      final asNew = await askSaveAsNew(
+        context,
+        title: texts.deletedElsewhere,
+        message: texts.taskDeletedElsewhere(widget.task?.name ?? task.name),
+      );
+      // Without it, the form stays with what was typed.
+      if (!asNew) return;
+      saved = task.copyWith(id: newId());
+      await widget.tasks.save(saved);
     }
-    _close(task);
+    _close(saved);
   });
 
   Future<void> _delete(Task task) =>

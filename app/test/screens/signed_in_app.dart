@@ -1,24 +1,96 @@
+import 'dart:async';
+
 import 'package:el_patron/account/account.dart';
 import 'package:el_patron/app.dart';
 import 'package:el_patron/data/database.dart';
+import 'package:el_patron/sync/sync_runner.dart';
 import 'package:flutter/foundation.dart';
 
-/// Someone signed in already, without a server or a sync.
-class _SignedInAccount implements Account {
+import '../account/fake_auth_api.dart';
+
+const ana = Person(id: 'ana', email: 'ana@example.com');
+
+/// A sync whose [status] the test sets.
+class FakeSync implements SyncRunner {
   @override
-  final state = ValueNotifier<AccountState>(
-    const SignedIn(Person(id: 'ana', email: 'ana@example.com')),
-  );
+  final ValueNotifier<SyncStatus> status = ValueNotifier(const Synced(null));
+
+  /// How many times the person asked to sync.
+  int asked = 0;
+
+  @override
+  void start() {}
+
+  @override
+  Future<void> syncNow() async => asked++;
+
+  @override
+  Future<void> stop() async {}
+}
+
+/// An account without a server, whose [state] the test sets.
+class FakeAccount implements Account {
+  FakeAccount({AccountState state = const SignedIn(ana), this.hasServer = true})
+    : state = ValueNotifier(state);
+
+  @override
+  final ValueNotifier<AccountState> state;
+
+  @override
+  final bool hasServer;
+
+  @override
+  final FakeSync sync = FakeSync();
+
+  @override
+  late final AuthApi auth = FakeAuthApi(FakeAccounts(), FakeSessionFile());
+
+  /// What [tryToEmpty] finds left to send.
+  int pending = 0;
+
+  /// Thrown by [signOut] and [deleteAccount], while it is not null.
+  Object? failure;
+
+  /// While it is not null, [signOut] and [deleteAccount] wait for it.
+  Completer<void>? answer;
+
+  /// What was asked of the account, by name.
+  final asked = <String>[];
 
   @override
   Future<void> open() async {}
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  Future<int> tryToEmpty() async {
+    asked.add('tryToEmpty');
+    await sync.syncNow();
+    return pending;
+  }
+
+  Future<void> _leave(String name) async {
+    asked.add(name);
+    await answer?.future;
+    if (failure case final failure?) throw failure;
+    state.value = const SignedOut();
+  }
+
+  @override
+  Future<void> signOut() => _leave('signOut');
+
+  @override
+  Future<void> deleteAccount() => _leave('deleteAccount');
+
+  @override
+  Future<void> dispose() async {}
 }
 
-/// The app on [database] as someone signed in sees it.
+/// The app on [database] as someone signed in sees it, or as [account] says.
 ElPatronApp signedInApp(
   AppDatabase database, {
   DateTime Function() now = DateTime.now,
-}) => ElPatronApp(database: database, account: _SignedInAccount(), now: now);
+  Account? account,
+}) => ElPatronApp(
+  database: database,
+  account: account ?? FakeAccount(),
+  now: now,
+);

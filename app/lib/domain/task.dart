@@ -68,6 +68,7 @@ class Task {
   /// [supervision] cannot be cleared by passing null: use [clearGoal],
   /// [clearUsualSchedule] and [clearSupervision].
   Task copyWith({
+    String? id,
     String? name,
     TaskType? type,
     Closing? closing,
@@ -80,7 +81,7 @@ class Task {
     Supervision? supervision,
     bool clearSupervision = false,
   }) => Task(
-    id: id,
+    id: id ?? this.id,
     name: name ?? this.name,
     type: type ?? this.type,
     closing: closing ?? this.closing,
