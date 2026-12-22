@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
@@ -13,6 +15,7 @@ import '../components/screen_band.dart';
 import '../components/side_by_side.dart';
 import '../components/supervision_text.dart';
 import '../components/surface.dart';
+import '../device/app_window.dart';
 import '../device/supervision_device.dart';
 import '../domain/course.dart';
 import '../domain/task.dart';
@@ -43,16 +46,28 @@ class _SupervisionRoute extends MaterialPageRoute<void> {
 /// Tells the screens below it whether a supervision is running, so that alerts
 /// only notify then. One that finished is not, also with its results open.
 class Supervising extends InheritedWidget {
-  const Supervising({super.key, required this.running, required super.child});
+  const Supervising({
+    super.key,
+    required this.running,
+    this.window,
+    required super.child,
+  });
 
   final ValueNotifier<bool> running;
+
+  /// The window of the app, where closing it can only hide it. It asks first
+  /// while one is running.
+  final AppWindow? window;
 
   static ValueNotifier<bool>? of(BuildContext context) =>
       context.getInheritedWidgetOfExactType<Supervising>()?.running;
 
+  static AppWindow? windowOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<Supervising>()?.window;
+
   @override
   bool updateShouldNotify(Supervising oldWidget) =>
-      running != oldWidget.running;
+      running != oldWidget.running || window != oldWidget.window;
 }
 
 /// Leads the person through the parts and rests of a supervised [task].
@@ -75,11 +90,22 @@ class _SupervisionScreenState extends State<SupervisionScreen>
   /// Null once this one ended: another one may be running.
   ValueNotifier<bool>? _supervising;
 
+  AppWindow? _window;
+  StreamSubscription<void>? _closings;
+
+  /// Whether the question to leave is on the screen.
+  var _asking = false;
+
+  /// Whether the person closed the window, which hides if they leave.
+  var _hides = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _supervising = Supervising.of(context)?..value = true;
+    _window = Supervising.windowOf(context);
+    _closings = _window?.closeAsked.listen((_) => _onWindowClosed());
   }
 
   @override
@@ -109,6 +135,20 @@ class _SupervisionScreenState extends State<SupervisionScreen>
     _supervising = null;
   }
 
+  /// Hidden, a supervision that waits would keep every alert from covering the
+  /// screen.
+  void _onWindowClosed() {
+    // One that ended does not stop it: the app hides it.
+    if (_supervising == null) return;
+    _hides = true;
+    if (!_asking) unawaited(_leave());
+  }
+
+  void _hideIfClosed() {
+    if (_hides) unawaited(_window!.hideWindow());
+    _hides = false;
+  }
+
   @override
   void didChangeAppLifecycleState(
     AppLifecycleState state,
@@ -124,6 +164,7 @@ class _SupervisionScreenState extends State<SupervisionScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_closings?.cancel());
     _run?.dispose();
     _supervising?.value = false;
     super.dispose();
@@ -134,13 +175,19 @@ class _SupervisionScreenState extends State<SupervisionScreen>
     if (run.view.value.result == null) {
       run.ask();
       // It ended at that very moment: the result is worth seeing.
-      if (run.view.value.result != null) return;
+      if (run.view.value.result != null) return _hideIfClosed();
+      _asking = true;
       final leaves = await _confirmLeaving(run);
+      _asking = false;
       if (!mounted) return;
-      if (!leaves) return run.stay();
+      if (!leaves) {
+        _hides = false;
+        return run.stay();
+      }
       run.close();
       // Not when this page is gone: another one may have started by then.
       _tellEnded();
+      _hideIfClosed();
     }
     Navigator.pop(context);
   }

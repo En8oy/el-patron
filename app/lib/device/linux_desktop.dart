@@ -4,9 +4,11 @@ import 'dart:ui';
 
 import 'package:flutter/services.dart';
 
+import 'app_window.dart';
+
 /// The window, the monitors and the notifications of Linux, which linux/runner
 /// looks after. There is one, in `main`.
-class LinuxDesktop {
+class LinuxDesktop implements AppWindow {
   LinuxDesktop() {
     _channel.setMethodCallHandler(_fromSystem);
   }
@@ -15,6 +17,7 @@ class LinuxDesktop {
 
   final _touched = StreamController<int>.broadcast();
   final _hidden = StreamController<void>.broadcast();
+  final _closeAsked = StreamController<void>.broadcast();
   final _monitorsChanged = StreamController<void>.broadcast();
   final _forgotten = StreamController<int>.broadcast();
 
@@ -29,7 +32,7 @@ class LinuxDesktop {
   /// The number of a notification that was touched. The window is shown then.
   Stream<int> get touched => _touched.stream;
 
-  /// When closing the window hid it.
+  /// When the window was hidden, instead of closed.
   Stream<void> get hidden => _hidden.stream;
 
   /// The number of a notification that is gone. It may be of another one later.
@@ -72,6 +75,16 @@ class LinuxDesktop {
   /// Whether closing the window only hides it, instead of ending the app.
   Future<void> hideOnClose(bool hides) => _ask('hideOnClose', hides);
 
+  @override
+  Future<void> askOnClose(bool asks) => _ask('askOnClose', asks);
+
+  @override
+  Stream<void> get closeAsked => _closeAsked.stream;
+
+  @override
+  Future<void> hideWindow() => _ask('hideWindow');
+
+  @override
   Future<void> showWindow() => _ask('showWindow');
 
   /// Ends the app, whatever closing the window does.
@@ -103,6 +116,8 @@ class LinuxDesktop {
         _monitorsChanged.add(null);
       case ('hidden', _):
         _hidden.add(null);
+      case ('closeAsked', _):
+        _closeAsked.add(null);
     }
   }
 

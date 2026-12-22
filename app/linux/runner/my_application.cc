@@ -21,6 +21,8 @@ struct _MyApplication {
   gboolean in_background;
   // Whether closing the window hides it, instead of ending the app.
   gboolean hides_on_close;
+  // Whether it asks Dart first, where it would hide it.
+  gboolean asks_on_close;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -58,6 +60,16 @@ static void show_window(MyApplication* self) {
   }
 }
 
+// Hides the window of the app, which goes on, and tells Dart.
+static void hide_window(MyApplication* self) {
+  if (!gtk_widget_get_visible(GTK_WIDGET(self->window))) {
+    return;
+  }
+  gtk_widget_hide(GTK_WIDGET(self->window));
+  fl_method_channel_invoke_method(self->channel, "hidden", nullptr, nullptr,
+                                  nullptr, nullptr);
+}
+
 // Handles the closing of the window before Flutter, which ends the app.
 static gboolean delete_event_cb(GtkWidget* window, GdkEvent* event,
                                 gpointer user_data) {
@@ -65,9 +77,12 @@ static gboolean delete_event_cb(GtkWidget* window, GdkEvent* event,
   if (!self->hides_on_close) {
     return FALSE;
   }
-  gtk_widget_hide(window);
-  fl_method_channel_invoke_method(self->channel, "hidden", nullptr, nullptr,
-                                  nullptr, nullptr);
+  if (self->asks_on_close) {
+    fl_method_channel_invoke_method(self->channel, "closeAsked", nullptr,
+                                    nullptr, nullptr, nullptr);
+  } else {
+    hide_window(self);
+  }
   return TRUE;
 }
 
@@ -113,6 +128,12 @@ static void method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
     fl_method_call_respond_success(call, ids, nullptr);
   } else if (strcmp(method, "hideOnClose") == 0) {
     self->hides_on_close = fl_value_get_bool(fl_method_call_get_args(call));
+    fl_method_call_respond_success(call, nullptr, nullptr);
+  } else if (strcmp(method, "askOnClose") == 0) {
+    self->asks_on_close = fl_value_get_bool(fl_method_call_get_args(call));
+    fl_method_call_respond_success(call, nullptr, nullptr);
+  } else if (strcmp(method, "hideWindow") == 0) {
+    hide_window(self);
     fl_method_call_respond_success(call, nullptr, nullptr);
   } else if (strcmp(method, "showWindow") == 0) {
     show_window(self);

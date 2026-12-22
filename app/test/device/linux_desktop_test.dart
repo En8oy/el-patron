@@ -64,6 +64,18 @@ void main() {
     await desktop.hideOnClose(true);
   });
 
+  test('tells when closing the window was held back, and hides it', () async {
+    var closings = 0;
+    desktop.closeAsked.listen((_) => closings++);
+    await desktop.askOnClose(true);
+    expect(calls.last.method, 'askOnClose');
+    expect(calls.last.arguments, true);
+    await call('closeAsked');
+    expect(closings, 1);
+    await desktop.hideWindow();
+    expect(calls.last.method, 'hideWindow');
+  });
+
   test('a touched notification of this app shows the window', () async {
     final touched = <int>[];
     desktop.touched.listen(touched.add);

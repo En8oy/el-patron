@@ -8,6 +8,7 @@ import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
+import 'package:el_patron/screens/opening_failed_screen.dart';
 import 'package:el_patron/screens/supervision_screen.dart';
 import 'package:el_patron/screens/task_screen.dart';
 import 'package:flutter/widgets.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../alerts/fake_alert_device.dart';
 import '../components/harness.dart';
+import '../device/fake_linux_desktop.dart';
 import 'signed_in_app.dart';
 
 RoutineEntry _entry(
@@ -55,6 +57,7 @@ void main() {
   late AppDatabase db;
   late FakeAlertDevice device;
   late FakeAccount account;
+  late FakeLinuxDesktop window;
   late DateTime now;
 
   /// Opens the app at 8:00 of a Tuesday, with the routine playing.
@@ -64,6 +67,7 @@ void main() {
     addTearDown(db.close);
     device = FakeAlertDevice();
     account = FakeAccount();
+    window = FakeLinuxDesktop();
     now = DateTime(2026, 12, 22, 8);
     await tester.runAsync(() async {
       for (final entry in _entries) {
@@ -74,7 +78,13 @@ void main() {
       await routines.play('r');
     });
     await tester.pumpWidget(
-      signedInApp(db, now: () => now, account: account, alerts: device),
+      signedInApp(
+        db,
+        now: () => now,
+        account: account,
+        alerts: device,
+        window: window,
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -165,6 +175,93 @@ void main() {
     await at(tester, 20);
     expect(notified(), ['Ladder', 'Water']);
     expect(device.covered, isEmpty);
+    await closeApp(tester);
+  });
+
+  group('closing the window', () {
+    Finder question() => find.text(textsIn('en').leaveSupervision);
+
+    Future<void> close(WidgetTester tester) async {
+      window.closeQuestions.add(null);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('during a supervision asks before hiding', (tester) async {
+      await open(tester);
+      expect(window.asks, isNot(contains(true)));
+      await tapOn(tester, find.text('Start'));
+      expect(window.asks.last, isTrue);
+      await close(tester);
+      expect(question(), findsOneWidget);
+      // Closing it again is the same question.
+      await close(tester);
+      expect(question(), findsOneWidget);
+
+      await tapOn(tester, find.text('Stay'));
+      expect(find.byType(SupervisionScreen), findsOneWidget);
+      expect(window.asked, isEmpty);
+
+      await close(tester);
+      await tapOn(tester, find.text('Leave').last);
+      expect(find.byType(SupervisionScreen), findsNothing);
+      expect(window.asked, ['hideWindow']);
+      expect(window.asks.last, isFalse);
+      await closeApp(tester);
+    });
+
+    testWidgets('after staying, leaving does not hide', (tester) async {
+      await open(tester);
+      await tapOn(tester, find.text('Start'));
+      await close(tester);
+      await tapOn(tester, find.text('Stay'));
+      await tapOn(tester, find.text('Leave'));
+      await tapOn(tester, find.text('Leave').last);
+      expect(find.byType(SupervisionScreen), findsNothing);
+      expect(window.asked, isEmpty);
+      await closeApp(tester);
+    });
+
+    testWidgets('with the question already there, leaving hides too', (
+      tester,
+    ) async {
+      await open(tester);
+      await tapOn(tester, find.text('Start'));
+      await tapOn(tester, find.text('Leave'));
+      await close(tester);
+      expect(question(), findsOneWidget);
+      await tapOn(tester, find.text('Leave').last);
+      expect(window.asked, ['hideWindow']);
+      await closeApp(tester);
+    });
+
+    testWidgets('with the results of one hides at once', (tester) async {
+      await open(tester);
+      await finishSupervision(tester, _entries.first.task);
+      expect(window.asks.last, isFalse);
+      // It was closed as the supervision finished.
+      await close(tester);
+      expect(window.asked, ['hideWindow']);
+      expect(find.byType(SupervisionScreen), findsOneWidget);
+      await closeApp(tester);
+    });
+  });
+
+  testWidgets('an opening that fails shows the window', (tester) async {
+    setView(tester);
+    db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    account = FakeAccount();
+    window = FakeLinuxDesktop();
+    await tester.pumpWidget(signedInApp(db, account: account, window: window));
+    await tester.pumpAndSettle();
+    expect(window.asked, isEmpty);
+    await closeApp(tester);
+
+    account = FakeAccount()..openingFailure = StateError('no file');
+    await tester.pumpWidget(signedInApp(db, account: account, window: window));
+    await tester.pumpAndSettle();
+    expect(find.byType(OpeningFailedScreen), findsOneWidget);
+    expect(window.asked, ['showWindow']);
     await closeApp(tester);
   });
 

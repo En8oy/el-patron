@@ -18,6 +18,8 @@ class FakeLinuxDesktop implements LinuxDesktop {
   final shown = <ShownNotice>[];
   final closed = <int>[];
   final hides = <bool>[];
+  final asks = <bool>[];
+  final closeQuestions = StreamController<void>.broadcast(sync: true);
 
   /// What else was asked, by name.
   final asked = <String>[];
@@ -75,6 +77,15 @@ class FakeLinuxDesktop implements LinuxDesktop {
 
   @override
   Future<void> hideOnClose(bool hides) async => this.hides.add(hides);
+
+  @override
+  Future<void> askOnClose(bool asks) async => this.asks.add(asks);
+
+  @override
+  Stream<void> get closeAsked => closeQuestions.stream;
+
+  @override
+  Future<void> hideWindow() async => asked.add('hideWindow');
 
   @override
   Future<void> showWindow() async => asked.add('showWindow');

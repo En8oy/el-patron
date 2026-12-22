@@ -15,6 +15,7 @@ import 'data/database.dart';
 import 'data/routine_repository.dart';
 import 'data/settings_repository.dart';
 import 'data/task_repository.dart';
+import 'device/app_window.dart';
 import 'domain/appearance.dart';
 import 'domain/language.dart';
 import 'domain/look.dart';
@@ -38,6 +39,7 @@ class ElPatronApp extends StatefulWidget {
     this.emailCodes = emailCodesEnabled,
     this.alerts,
     this.androidAlerts,
+    this.window,
     this.alertOptions = const AlertOptions(),
   });
 
@@ -57,6 +59,9 @@ class ElPatronApp extends StatefulWidget {
   /// Android, which shows them by itself; null in the others.
   final AndroidAlerts? androidAlerts;
 
+  /// Null where closing the window ends the app.
+  final AppWindow? window;
+
   /// What Settings offers about them.
   final AlertOptions alertOptions;
 
@@ -75,6 +80,8 @@ class _ElPatronAppState extends State<ElPatronApp> {
   /// Whether a supervision is running.
   final _supervising = ValueNotifier(false);
 
+  StreamSubscription<void>? _closings;
+
   /// Whether the first frame still waits for the look.
   var _holdsFirstFrame = true;
 
@@ -84,12 +91,22 @@ class _ElPatronAppState extends State<ElPatronApp> {
     // What the system shows while an app starts stays until the look is known:
     // no ground of this app is right before that.
     WidgetsBinding.instance.deferFirstFrame();
+    if (widget.window case final window?) {
+      _supervising.addListener(
+        () => unawaited(window.askOnClose(_supervising.value)),
+      );
+      _closings = window.closeAsked.listen((_) {
+        // It ended as the window was closed. Otherwise its screen asks.
+        if (!_supervising.value) unawaited(window.hideWindow());
+      });
+    }
     unawaited(_openAccount());
   }
 
   @override
   void dispose() {
     _showFirstFrame();
+    unawaited(_closings?.cancel());
     _supervising.dispose();
     super.dispose();
   }
@@ -107,6 +124,8 @@ class _ElPatronAppState extends State<ElPatronApp> {
     } catch (error, stack) {
       logAccountFailure(error, stack);
       opening = _Opening.failed;
+      // It may have started without it, and nothing else would tell.
+      unawaited(widget.window?.showWindow());
     }
     if (mounted) setState(() => _opening = opening);
   }
@@ -141,6 +160,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
                     details: detailsOf(look.style),
                     child: Supervising(
                       running: _supervising,
+                      window: widget.window,
                       child: _app(look, language, appearance, account),
                     ),
                   ),

@@ -30,9 +30,10 @@ Future<void> main(List<String> arguments) async {
   final database = AppDatabase();
   final account = await createAccount(database);
   final device = SystemDevice();
-  final linux = Platform.isLinux
-      ? _linuxAlerts(database, account, device)
-      : null;
+  final desktop = Platform.isLinux ? LinuxDesktop() : null;
+  final linux = desktop == null
+      ? null
+      : _linuxAlerts(desktop, database, account, device);
   final android = Platform.isAndroid ? AndroidAlerts() : null;
   runApp(
     DeviceScope(
@@ -42,6 +43,7 @@ Future<void> main(List<String> arguments) async {
         account: account,
         alerts: linux,
         androidAlerts: android,
+        window: desktop,
         // What a system does not have is null.
         alertOptions: linux == null
             ? AlertOptions(
@@ -65,11 +67,11 @@ AlertOptions _options(LinuxAlerts alerts) => AlertOptions(
 );
 
 LinuxAlerts _linuxAlerts(
+  LinuxDesktop desktop,
   AppDatabase database,
   Account account,
   SupervisionDevice device,
 ) {
-  final desktop = LinuxDesktop();
   LinuxBackground(desktop, SettingsRepository(database), account.state).start();
   return LinuxAlerts(
     desktop,

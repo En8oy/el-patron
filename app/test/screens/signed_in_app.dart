@@ -6,6 +6,7 @@ import 'package:el_patron/alerts/alert_options.dart';
 import 'package:el_patron/alerts/android_alerts.dart';
 import 'package:el_patron/app.dart';
 import 'package:el_patron/data/database.dart';
+import 'package:el_patron/device/app_window.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/screens/home_screen.dart';
 import 'package:el_patron/screens/supervision_screen.dart';
@@ -65,8 +66,13 @@ class FakeAccount implements Account {
   /// What was asked of the account, by name.
   final asked = <String>[];
 
+  /// What [open] throws, while it is not null.
+  Object? openingFailure;
+
   @override
-  Future<void> open() async {}
+  Future<void> open() async {
+    if (openingFailure case final failure?) throw failure;
+  }
 
   /// While it is not null, [tryToEmpty] waits for it.
   Completer<void>? emptying;
@@ -109,6 +115,7 @@ ElPatronApp signedInApp(
   Account? account,
   AlertDevice? alerts,
   AndroidAlerts? androidAlerts,
+  AppWindow? window,
   AlertOptions alertOptions = const AlertOptions(),
 }) => ElPatronApp(
   database: database,
@@ -116,6 +123,7 @@ ElPatronApp signedInApp(
   now: now,
   alerts: alerts,
   androidAlerts: androidAlerts,
+  window: window,
   alertOptions: alertOptions,
 );
 
