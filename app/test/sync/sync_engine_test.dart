@@ -27,6 +27,7 @@ void main() {
   });
 
   sameRowsOnBothDevices(() async => (device(), device()));
+  firstSignInKeepsBoth(() async => (device(), device()));
 
   group('sending', () {
     test('a push whose answer was lost is repeated without harm', () async {

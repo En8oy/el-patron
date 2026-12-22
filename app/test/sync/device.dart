@@ -634,3 +634,46 @@ void mixesAreRepaired(Future<(Device, Device)> Function() open) {
     });
   });
 }
+
+/// Spec 4.3: a device with data of its own signs in for the first time to an
+/// account that another device already filled. [open] gives two devices of the
+/// same person, run against the fake and the real server.
+void firstSignInKeepsBoth(Future<(Device, Device)> Function() open) {
+  test('the first sign-in of a device with data keeps both sets', () async {
+    final (a, b) = await open();
+    final ofA = task('of-a', name: 'Gym', usual: evenings);
+    await a.tasks.save(ofA);
+    await a.routines.save(
+      Routine(
+        id: 'routine-a',
+        name: 'Morning',
+        entries: [RoutineEntry(id: 'entry-a', task: ofA)],
+      ),
+    );
+    await a.sync();
+
+    // B was used without an account, and has a task with the same name.
+    final ofB = task('of-b', name: 'Gym');
+    await b.tasks.save(ofB);
+    await b.routines.save(
+      Routine(
+        id: 'routine-b',
+        name: 'Morning',
+        entries: [RoutineEntry(id: 'entry-b', task: ofB)],
+      ),
+    );
+    expect(await b.store.revision(), 0);
+    await b.sync();
+    await a.sync();
+
+    for (final device in [a, b]) {
+      expect(await device.name('of-a'), 'Gym');
+      expect(await device.name('of-b'), 'Gym');
+      expect(await device.count('tasks'), 2);
+      expect(await device.count('routines'), 2);
+      expect(await device.count('routine_entries'), 2);
+      expect(await device.pending(), 0);
+    }
+    expect(await a.rows(), await b.rows());
+  });
+}

@@ -26,6 +26,7 @@ void main() {
 
   sameRowsOnBothDevices(twoDevices);
   mixesAreRepaired(twoDevices);
+  firstSignInKeepsBoth(twoDevices);
 
   test('a push whose answer was lost is repeated without harm', () async {
     final person = await server.newPerson();
