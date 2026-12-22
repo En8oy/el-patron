@@ -40,6 +40,9 @@ class _FakeAutostart implements Autostart {
   Future<bool> get isOn async => on;
 
   @override
+  Future<void> repair() async {}
+
+  @override
   Future<void> turnOn() => _write(true);
 
   @override

@@ -12,12 +12,23 @@ void main() {
   Directory folder() => Directory('${home.path}/config/autostart');
   Autostart autostart([String program = '/opt/el patron/el_patron']) =>
       Autostart(folder(), program);
+
+  /// A program that is there, called [name].
+  String program(String name) =>
+      (File('${home.path}/$name')..createSync(recursive: true)).path;
+
+  /// Writes the file by hand.
+  void write(String text) => (File(
+    '${folder().path}/dev.elpatron.app.desktop',
+  )..createSync(recursive: true)).writeAsStringSync(text);
   String written() => (folder().listSync().single as File).readAsStringSync();
 
   test('is off until it is turned on', () async {
-    expect(await autostart().isOn, isFalse);
+    final here = autostart(program('el patron/el_patron'));
+    expect(await here.isOn, isFalse);
+    await here.turnOn();
+    expect(await here.isOn, isTrue);
     await autostart().turnOn();
-    expect(await autostart().isOn, isTrue);
     expect(
       folder().listSync().single.uri.pathSegments.last,
       'dev.elpatron.app.desktop',
@@ -36,6 +47,72 @@ Terminal=false
     await autostart('/new/el_patron').turnOn();
     expect(written(), contains('Exec="/new/el_patron" --background\n'));
   });
+
+  // Elsewhere paths have other rules.
+  final onlyLinux = Platform.isLinux ? false : 'Only for Linux';
+
+  test('is off when the program that it opens is gone', () async {
+    final old = program('old/el_patron');
+    await autostart(old).turnOn();
+    // Another copy that is there counts.
+    expect(await autostart(program('new/el_patron')).isOn, isTrue);
+    File(old).deleteSync();
+    expect(await autostart(program('new/el_patron')).isOn, isFalse);
+    // Turning it off still deletes the file.
+    await autostart().turnOff();
+    expect(folder().listSync(), isEmpty);
+  }, skip: onlyLinux);
+
+  test('reads back any path that it writes', () async {
+    for (final name in [r'a"b$c`d\e', '100% %% %f', 'é ñ', r'"', 'a b']) {
+      final path = program(name);
+      await autostart(path).turnOn();
+      expect(await autostart(path).isOn, isTrue, reason: name);
+      File(path).deleteSync();
+      expect(await autostart(path).isOn, isFalse, reason: name);
+    }
+  }, skip: onlyLinux);
+
+  group('when the app starts', () {
+    test('takes the place of a program that is gone', () async {
+      await autostart('/gone/el_patron').turnOn();
+      final now = program('new/el_patron');
+      await autostart(now).repair();
+      expect(written(), contains('Exec="$now" --background\n'));
+      expect(await autostart(now).isOn, isTrue);
+    });
+
+    test('leaves another copy that is still there', () async {
+      final other = program('other/el_patron');
+      await autostart(other).turnOn();
+      final before = written();
+      await autostart(program('new/el_patron')).repair();
+      expect(written(), before);
+    });
+
+    test('writes nothing without the file', () async {
+      await autostart(program('new/el_patron')).repair();
+      expect(folder().existsSync(), isFalse);
+    });
+
+    test('keeps the rest of the file, as who turned it off there', () async {
+      write('[Desktop Entry]\nExec=/gone/el_patron --background\nHidden=true');
+      final now = program('new/el_patron');
+      await autostart(now).repair();
+      expect(
+        written(),
+        '[Desktop Entry]\nExec="$now" --background\nHidden=true',
+      );
+    });
+
+    test('leaves what it cannot tell', () async {
+      for (final text in ['', 'Exec=', 'Exec=el_patron --background']) {
+        write(text);
+        await autostart(program('new/el_patron')).repair();
+        expect(written(), text);
+      }
+    });
+  }, skip: onlyLinux);
 
   test('turning it off deletes the file, also twice', () async {
     await autostart().turnOn();

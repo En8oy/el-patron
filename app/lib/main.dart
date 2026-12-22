@@ -62,6 +62,8 @@ AlertOptions _options(LinuxAlerts alerts, LinuxDesktop desktop) {
     Autostart.folderIn(Platform.environment),
     Platform.resolvedExecutable,
   );
+  // Settings shows how it is if this fails.
+  autostart.repair().ignore();
   return AlertOptions(
     trial: alerts.trial,
     autostart: autostart,
