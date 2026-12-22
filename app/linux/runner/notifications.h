@@ -16,8 +16,9 @@ void notifications_show(GDBusConnection* bus, FlMethodCall* call,
 void notifications_close(GDBusConnection* bus, FlMethodCall* call);
 
 // Calls "touched" and "closed" on @channel with the number of each notification
-// that is, also those of other programs, and "serviceGone" when the service
-// that numbers them ends. Goes on until this program ends.
+// that is, also those of other programs, "serviceHere" when the service that
+// numbers them starts and "serviceGone" when it ends. Goes on until this
+// program ends.
 void notifications_listen(GDBusConnection* bus, FlMethodChannel* channel);
 
 #endif  // RUNNER_NOTIFICATIONS_H_

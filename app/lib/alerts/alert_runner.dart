@@ -63,6 +63,15 @@ class AlertRunner {
   /// The id of the one on the screen.
   String? _covering;
 
+  /// The ids of those whose notification is on its way.
+  final _notifying = <String>{};
+
+  /// Those that nobody answered, by their id, until their notice is shown.
+  final _unanswered = <String, ({AlertContent content, DateTime since})>{};
+
+  /// Whether what there was is gone because alerts are off.
+  var _cleared = false;
+
   /// The last message of each task, by its id.
   final _lastMessages = <String, String>{};
 
@@ -100,17 +109,30 @@ class AlertRunner {
     final now = _now();
     _planned = _source.plannedOn(now);
     if (_source.on) {
+      _cleared = false;
       for (final alert in dueAt(_planned, log, now)) {
-        // It stays due until it is answered.
-        if (alert.id == _covering) continue;
+        // They stay due until they are answered, or their notice is shown.
+        if (alert.id == _covering ||
+            _notifying.contains(alert.id) ||
+            _unanswered.containsKey(alert.id)) {
+          continue;
+        }
         if (supervising || alert.style == AlertStyle.notification) {
           _notify(alert, now);
         } else {
           _waiting.add(alert.id);
         }
       }
+      _unanswered.removeWhere(
+        (_, left) => now.difference(left.since) > lateLimit,
+      );
+      for (final (:content, since: _) in _unanswered.values) {
+        unawaited(_show(content));
+      }
     } else {
       _waiting.clear();
+      if (!_cleared) unawaited(_safely(_device.closeAll));
+      _cleared = true;
     }
     _coverNext();
 
@@ -165,6 +187,13 @@ class AlertRunner {
     if (_stopped) return;
 
     final now = _now();
+    if (answer case AlertAnswer.timeout || AlertAnswer.failed) {
+      _covering = null;
+      // With alerts off, it was taken away.
+      if (_source.on) _unanswered[alert.id] = (content: content, since: now);
+      return _check();
+    }
+
     final log = _log!;
     // One that cannot be snoozed any more would stay due.
     final snoozes = answer == AlertAnswer.snooze && log.canSnooze(alert.id);
@@ -174,13 +203,7 @@ class AlertRunner {
     if (_stopped) return;
 
     _covering = null;
-    switch (answer) {
-      case AlertAnswer.timeout || AlertAnswer.failed:
-        unawaited(_safely(() => _device.notify(content)));
-      case AlertAnswer.start:
-        _started.add(_asNow(alert));
-      case AlertAnswer.snooze || AlertAnswer.skip:
-    }
+    if (answer == AlertAnswer.start) _started.add(_asNow(alert));
     _check();
   }
 
@@ -203,10 +226,23 @@ class AlertRunner {
 
   void _notify(Alert alert, DateTime now) {
     _waiting.remove(alert.id);
-    final content = _contentOf(alert, now, canSnooze: false);
-    _log = _log!.answer(alert.id, now).withoutOld(now);
-    unawaited(_safely(() => _device.notify(content)));
-    unawaited(_write());
+    unawaited(_show(_contentOf(alert, now, canSnooze: false)));
+  }
+
+  /// Notifies [content]. Its alert is done with once that is shown; until then
+  /// the next checks try again.
+  Future<void> _show(AlertContent content) async {
+    final id = content.id;
+    if (!_notifying.add(id)) return;
+    var shown = false;
+    await _safely(() async => shown = await _device.notify(content));
+    _notifying.remove(id);
+    if (_stopped || !shown) return;
+
+    _unanswered.remove(id);
+    final now = _now();
+    _log = _log!.answer(id, now).withoutOld(now);
+    await _write();
   }
 
   AlertContent _contentOf(

@@ -64,6 +64,33 @@ void main() {
     await desktop.hideOnClose(true);
   });
 
+  test('knows that the last notification could not be shown', () async {
+    final heard = <bool>[];
+    desktop.cannotNotify.addListener(
+      () => heard.add(desktop.cannotNotify.value),
+    );
+    answer = (_) => 4;
+    await notify('Legs');
+    // Without a service yet, the first notification can start one.
+    await call('serviceGone');
+    expect(heard, isEmpty);
+    answer = (_) => throw PlatformException(code: 'notifications');
+    await notify('Legs');
+    await notify('Legs');
+    expect(heard, [true]);
+    answer = (_) => 5;
+    await notify('Legs');
+    expect(heard, [true, false]);
+  });
+
+  test('a service that starts can show the next ones', () async {
+    answer = (_) => throw PlatformException(code: 'notifications');
+    await notify('Legs');
+    expect(desktop.cannotNotify.value, isTrue);
+    await call('serviceHere');
+    expect(desktop.cannotNotify.value, isFalse);
+  });
+
   test('tells when closing the window was held back, and hides it', () async {
     var closings = 0;
     desktop.closeAsked.listen((_) => closings++);

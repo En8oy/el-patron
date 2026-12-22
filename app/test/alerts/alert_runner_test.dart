@@ -327,12 +327,124 @@ void main() {
   }
 
   scenario('an error of the device counts as failed', () {
-    device.broken = true;
     play([_entry('a', 8, 10), _entry('b', 8, 20)]);
     start();
+    until(8, 9);
+    device.broken = true;
+    until(8, 10);
+    expect(notified(), ['a']);
+    device.broken = false;
+    until(8, 11);
+    device.broken = true;
+    until(8, 20);
+    device.broken = false;
     until(9, 0);
     expect(covered(), ['a', 'b']);
-    expect(notified(), ['a', 'b']);
+    // Each one again until it was shown.
+    expect(notified(), ['a', 'a', 'b', 'b']);
+  });
+
+  /// The ids of the alerts that are written as answered.
+  List<String> written() {
+    final row = read(db.select(db.deviceSettings).get())
+        .where((row) => row.key == 'alert_log')
+        .firstOrNull;
+    return [...?(row == null ? null : jsonDecode(row.value) as Map)?.keys];
+  }
+
+  scenario('one that could not be shown is tried again each minute', () {
+    device.mute = true;
+    play([_entry('a', 8, 10, alert: AlertStyle.notification)]);
+    start();
+    until(8, 12);
+    expect(notified(), ['a', 'a', 'a']);
+    expect(written(), isEmpty);
+    device.mute = false;
+    until(8, 13);
+    expect(notified(), hasLength(4));
+    expect(written(), hasLength(1));
+    until(9, 0);
+    expect(notified(), hasLength(4));
+  });
+
+  scenario('one that could not be shown is given up after 30 minutes', () {
+    device.mute = true;
+    play([_entry('a', 8, 10, alert: AlertStyle.notification)]);
+    start();
+    until(8, 40);
+    expect(notified(), hasLength(31));
+    device.mute = false;
+    until(9, 0);
+    expect(notified(), hasLength(31));
+  });
+
+  scenario('one on its way is not sent twice, nor covers the screen', () {
+    device.showing = Completer();
+    play([_entry('a', 8, 10)]);
+    runner.supervising = true;
+    start();
+    until(8, 10);
+    runner.supervising = false;
+    until(8, 15);
+    expect(notified(), ['a']);
+    expect(covered(), isEmpty);
+    expect(written(), isEmpty);
+    device.showing!.complete();
+    device.showing = null;
+    until(9, 0);
+    expect(notified(), ['a']);
+    expect(covered(), isEmpty);
+    expect(written(), hasLength(1));
+  });
+
+  scenario('the notice of an unanswered one is tried again, and does not cover '
+      'the screen twice', () {
+    device.mute = true;
+    play([_entry('a', 8, 10), _entry('b', 8, 10)]);
+    start();
+    // Its own 30 minutes are over by then.
+    until(8, 45);
+    answer(AlertAnswer.timeout);
+    // The next one does not wait for it.
+    expect(covered(), ['a', 'b']);
+    expect(written(), isEmpty);
+    until(8, 47);
+    expect(notified(), ['a', 'a', 'a']);
+    device.mute = false;
+    until(8, 48);
+    expect(notified(), hasLength(4));
+    expect(written(), hasLength(1));
+    until(9, 30);
+    expect(notified(), hasLength(4));
+    expect(covered(), ['a', 'b']);
+    expect({for (final c in device.notified) c.message}, hasLength(1));
+  });
+
+  scenario('the notice of an unanswered one is given up after 30 minutes', () {
+    device.mute = true;
+    play([_entry('a', 8, 10)]);
+    start();
+    until(8, 20);
+    answer(AlertAnswer.timeout);
+    until(10, 0);
+    expect(notified(), hasLength(31));
+    expect(covered(), ['a']);
+  });
+
+  scenario('turning alerts off takes away what there is, once', () {
+    play([_entry('a', 8, 10), _entry('b', 8, 20)]);
+    start();
+    until(8, 10);
+    expect(device.closed, 0);
+    run(() => settings.setAlertsOn(false));
+    until(8, 30);
+    expect(device.closed, 1);
+    expect(device.covering, isFalse);
+    // Nobody left it without an answer.
+    expect(notified(), isEmpty);
+    run(() => settings.setAlertsOn(true));
+    run(() => settings.setAlertsOn(false));
+    expect(device.closed, 2);
   });
 
   scenario('during a supervision everything notifies', () {
@@ -375,7 +487,8 @@ void main() {
     start();
     until(8, 10);
     run(() => settings.setAlertsOn(false));
-    answer(AlertAnswer.skip);
+    expect(device.covering, isFalse);
+    until(9, 0);
     expect(covered(), ['a']);
   });
 
@@ -712,19 +825,30 @@ void main() {
     expect(started.single.entry.task.supervision, supervision);
   });
 
-  for (final given in [AlertAnswer.start, AlertAnswer.timeout]) {
-    scenario('stopped while ${given.name} is written, nothing follows', () {
-      play([_entry('a', 8, 10), _entry('b', 8, 10)]);
-      start();
-      until(8, 10);
-      settings.holding = Completer<void>();
-      answer(given);
-      run(runner.stop);
-      settings.holding!.complete();
-      settle();
-      expect(started, isEmpty);
-      expect(covered(), ['a']);
-      expect(notified(), isEmpty);
-    });
-  }
+  scenario('stopped while an answer is written, nothing follows', () {
+    play([_entry('a', 8, 10), _entry('b', 8, 10)]);
+    start();
+    until(8, 10);
+    settings.holding = Completer<void>();
+    answer(AlertAnswer.start);
+    run(runner.stop);
+    settings.holding!.complete();
+    settle();
+    expect(started, isEmpty);
+    expect(covered(), ['a']);
+    expect(notified(), isEmpty);
+  });
+
+  scenario('stopped while a notice is on its way, nothing is written', () {
+    play([_entry('a', 8, 10)]);
+    start();
+    until(8, 10);
+    device.showing = Completer<void>();
+    answer(AlertAnswer.timeout);
+    run(runner.stop);
+    device.showing!.complete();
+    settle();
+    expect(notified(), ['a']);
+    expect(written(), isEmpty);
+  });
 }

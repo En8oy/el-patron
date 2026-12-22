@@ -8,11 +8,8 @@ abstract class AlertDevice {
   /// Covers the screen with the alert until it is answered.
   Future<AlertAnswer> cover(AlertContent content);
 
-  /// Shows a normal notification.
-  Future<void> notify(AlertContent content);
-
-  /// Takes away the notification of the alert [id].
-  Future<void> clear(String id);
+  /// Shows a normal notification, and says whether it could.
+  Future<bool> notify(AlertContent content);
 
   /// The id of a notification that was touched. Each sign-in listens anew.
   Stream<String> get opened;
@@ -20,6 +17,7 @@ abstract class AlertDevice {
   /// Brings the app to the front: it may be hidden.
   Future<void> openApp();
 
-  /// Takes away what is on the screen, and the pending [cover] ends.
+  /// Takes away what is on the screen and every notification of an alert. The
+  /// pending [cover] ends.
   Future<void> closeAll();
 }

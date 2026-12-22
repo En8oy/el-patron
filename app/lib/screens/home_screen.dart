@@ -234,6 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return AlertsNotices(
       settings: widget.settings,
       permissions: widget.alertOptions.permissions,
+      cannotNotify: widget.alertOptions.cannotNotify,
       onOpenSettings: () => _goTo(_Section.settings),
       child: today,
     );

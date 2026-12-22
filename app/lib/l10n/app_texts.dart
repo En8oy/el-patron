@@ -3142,6 +3142,12 @@ abstract class AppTexts {
   /// **'Open Settings'**
   String get openSettings;
 
+  /// Linux: a notice in Today and in Settings, while the desktop has nothing that shows notifications
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts can fail: this PC does not show notifications.'**
+  String get alertsCannotNotify;
+
   /// Android: a kind of notification, in the settings of the system
   ///
   /// In en, this message translates to:

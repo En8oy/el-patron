@@ -1969,6 +1969,10 @@ class AppTextsEs extends AppTexts {
   String get openSettings => 'Abrir Ajustes';
 
   @override
+  @override
+  String get alertsCannotNotify =>
+      'Las alertas pueden fallar: esta PC no muestra notificaciones.';
+
   String get alertsChannel => 'Alertas que cubren la pantalla';
 
   @override

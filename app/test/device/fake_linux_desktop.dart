@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:el_patron/device/linux_desktop.dart';
+import 'package:flutter/foundation.dart';
 
 typedef ShownNotice = ({
   String title,
@@ -28,6 +29,9 @@ class FakeLinuxDesktop implements LinuxDesktop {
 
   /// Whether there is no service of notifications.
   bool mute = false;
+
+  @override
+  final cannotNotify = ValueNotifier(false);
 
   /// How long a notification takes to be shown and to be closed.
   Duration showing = Duration.zero;

@@ -15,6 +15,12 @@ class FakeAlertDevice implements AlertDevice {
   /// Whether [cover] and [notify] fail.
   bool broken = false;
 
+  /// Whether there is nobody to show notifications.
+  bool mute = false;
+
+  /// While it is not null, a notification waits for it.
+  Completer<void>? showing;
+
   /// Whether [closeAll] leaves the pending [cover] as it is.
   bool stuck = false;
 
@@ -41,13 +47,12 @@ class FakeAlertDevice implements AlertDevice {
   }
 
   @override
-  Future<void> notify(AlertContent content) async {
+  Future<bool> notify(AlertContent content) async {
     notified.add(content);
     if (broken) throw StateError('notify');
+    await showing?.future;
+    return !mute;
   }
-
-  @override
-  Future<void> clear(String id) async {}
 
   @override
   Stream<String> get opened => touches.stream;

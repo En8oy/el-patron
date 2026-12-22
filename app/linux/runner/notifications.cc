@@ -130,6 +130,12 @@ static void notice_closed_cb(GDBusConnection* bus, const char* sender,
                                   nullptr, nullptr, nullptr);
 }
 
+static void service_here_cb(GDBusConnection* bus, const char* name,
+                            const char* owner, gpointer user_data) {
+  fl_method_channel_invoke_method(FL_METHOD_CHANNEL(user_data), "serviceHere",
+                                  nullptr, nullptr, nullptr, nullptr);
+}
+
 static void service_gone_cb(GDBusConnection* bus, const char* name,
                             gpointer user_data) {
   fl_method_channel_invoke_method(FL_METHOD_CHANNEL(user_data), "serviceGone",
@@ -149,6 +155,6 @@ void notifications_listen(GDBusConnection* bus, FlMethodChannel* channel) {
       G_DBUS_SIGNAL_FLAGS_NONE, notice_closed_cb, g_object_ref(channel),
       g_object_unref);
   g_bus_watch_name_on_connection(bus, kService, G_BUS_NAME_WATCHER_FLAGS_NONE,
-                                 nullptr, service_gone_cb,
+                                 service_here_cb, service_gone_cb,
                                  g_object_ref(channel), g_object_unref);
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'app_window.dart';
@@ -18,6 +19,7 @@ class LinuxDesktop implements AppWindow {
   final _touched = StreamController<int>.broadcast();
   final _hidden = StreamController<void>.broadcast();
   final _closeAsked = StreamController<void>.broadcast();
+  final _cannotNotify = ValueNotifier(false);
   final _monitorsChanged = StreamController<void>.broadcast();
   final _forgotten = StreamController<int>.broadcast();
 
@@ -34,6 +36,10 @@ class LinuxDesktop implements AppWindow {
 
   /// When the window was hidden, instead of closed.
   Stream<void> get hidden => _hidden.stream;
+
+  /// Whether the last notification could not be shown, and nothing has changed
+  /// since.
+  ValueListenable<bool> get cannotNotify => _cannotNotify;
 
   /// The number of a notification that is gone. It may be of another one later.
   Stream<int> get forgotten => _forgotten.stream;
@@ -64,6 +70,7 @@ class LinuxDesktop implements AppWindow {
       'silent': silent,
     });
     if (number != null) _own.add(number);
+    _cannotNotify.value = number == null;
     return number;
   }
 
@@ -112,6 +119,8 @@ class LinuxDesktop implements AppWindow {
       case ('serviceGone', _):
         // The next one counts from the start.
         _own.toList().forEach(_forget);
+      case ('serviceHere', _):
+        _cannotNotify.value = false;
       case ('monitorsChanged', _):
         _monitorsChanged.add(null);
       case ('hidden', _):

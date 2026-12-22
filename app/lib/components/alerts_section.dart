@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -263,6 +264,14 @@ class AlertsSectionState extends State<AlertsSection>
                     color: theme.colorScheme.mutedForeground,
                   ),
                 ),
+              if (options.cannotNotify case final cannotNotify?
+                  when on ?? false)
+                ValueListenableBuilder(
+                  valueListenable: cannotNotify,
+                  builder: (context, cannot, _) => cannot
+                      ? ProblemNotice(texts.alertsCannotNotify)
+                      : const SizedBox.shrink(),
+                ),
             ],
           ),
         ),
@@ -325,12 +334,16 @@ class AlertsNotices extends StatefulWidget {
     super.key,
     required this.settings,
     required this.permissions,
+    this.cannotNotify,
     required this.onOpenSettings,
     required this.child,
   });
 
   final SettingsRepository settings;
   final AlertPermissions? permissions;
+
+  /// See [AlertOptions.cannotNotify].
+  final ValueListenable<bool>? cannotNotify;
   final VoidCallback onOpenSettings;
   final Widget child;
 
@@ -361,10 +374,14 @@ class _AlertsNoticesState extends State<AlertsNotices>
       // Settings shows that it cannot be read.
       onError: (Object _) => setState(() => _read = true),
     );
+    widget.cannotNotify?.addListener(_onCannotNotify);
   }
+
+  void _onCannotNotify() => setState(() {});
 
   @override
   void dispose() {
+    widget.cannotNotify?.removeListener(_onCannotNotify);
     unawaited(_changes.cancel());
     super.dispose();
   }
@@ -380,16 +397,18 @@ class _AlertsNoticesState extends State<AlertsNotices>
   @override
   Widget build(BuildContext context) {
     final texts = context.texts;
-    final problem = switch (_on) {
-      _ when !_read => null,
-      false => texts.alertsAreOff,
-      _ when _missing.isNotEmpty => texts.alertsCanFail,
-      _ => null,
-    };
+    final problems = [
+      if (_read && _on == false)
+        texts.alertsAreOff
+      else if (_read) ...[
+        if (_missing.isNotEmpty) texts.alertsCanFail,
+        if (widget.cannotNotify?.value ?? false) texts.alertsCannotNotify,
+      ],
+    ];
     return SectionNotices(
       notices: [
         ...SectionNotices.of(context),
-        if (problem != null)
+        for (final problem in problems)
           ProblemNotice(
             problem,
             actions: [

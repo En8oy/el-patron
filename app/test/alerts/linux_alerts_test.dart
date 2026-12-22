@@ -525,6 +525,22 @@ void main() {
     });
   });
 
+  test('closing all takes away every notification, also one on its way', () {
+    fakeAsync((time) {
+      unawaited(alerts.notify(_content()));
+      time.flushMicrotasks();
+      desktop.showing = const Duration(seconds: 1);
+      unawaited(alerts.notify(_content(id: 'other')));
+      var closed = false;
+      unawaited(alerts.closeAll().then((_) => closed = true));
+      time.flushMicrotasks();
+      expect(desktop.closed, [1]);
+      time.elapse(desktop.showing);
+      expect(desktop.closed, [1, 2]);
+      expect(closed, isTrue);
+    });
+  });
+
   test('closing all without an alert does nothing', () async {
     await alerts.closeAll();
     expect(desktop.closed, isEmpty);
@@ -545,6 +561,32 @@ void main() {
       await alerts.notify(_content(aim: null, language: AppLanguage.spanish));
       expect(desktop.shown.single.text, 'Good technique before weight.');
       expect(desktop.shown.single.openLabel, 'Abrir');
+    });
+
+    test('says whether it was shown', () async {
+      desktop.mute = true;
+      expect(await alerts.notify(_content()), isFalse);
+      desktop.mute = false;
+      expect(await alerts.notify(_content()), isTrue);
+      await alerts.quit();
+      expect(await alerts.notify(_content()), isFalse);
+    });
+
+    test('those that nobody answered stay, however late they are shown', () {
+      fakeAsync((time) {
+        desktop.mute = true;
+        for (final id in ['a', 'b']) {
+          unawaited(alerts.cover(_content(id: id)));
+          time.flushMicrotasks();
+          processes.last.end(13);
+          time.flushMicrotasks();
+        }
+        desktop.mute = false;
+        unawaited(alerts.notify(_content(id: 'a')));
+        unawaited(alerts.notify(_content(id: 'b')));
+        time.flushMicrotasks();
+        expect([for (final n in desktop.shown) n.stays], [true, true]);
+      });
     });
 
     test('ends quietly without a service', () async {

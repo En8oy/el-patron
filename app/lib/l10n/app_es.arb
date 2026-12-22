@@ -518,6 +518,7 @@
   "alertsAreOff": "Las alertas están apagadas en este dispositivo.",
   "alertsCanFail": "Las alertas pueden fallar: falta un permiso.",
   "openSettings": "Abrir Ajustes",
+  "alertsCannotNotify": "Las alertas pueden fallar: esta PC no muestra notificaciones.",
   "alertsChannel": "Alertas que cubren la pantalla",
   "alertsAgainChannel": "Alertas que regresan, sin sonido",
   "noticesChannel": "Alertas como notificación",

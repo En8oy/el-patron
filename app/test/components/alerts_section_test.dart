@@ -97,6 +97,7 @@ void main() {
   late FakeAccount account;
   late _FakeAutostart autostart;
   late _FakePermissions permissions;
+  late ValueNotifier<bool> cannotNotify;
   late int quits;
 
   /// What each trial answers: whether its sound played.
@@ -109,6 +110,7 @@ void main() {
     account = FakeAccount();
     autostart = _FakeAutostart();
     permissions = _FakePermissions();
+    cannotNotify = ValueNotifier(false);
     quits = 0;
     sounds = true;
   });
@@ -123,6 +125,7 @@ void main() {
     trial: trial,
     autostart: autostart,
     quit: () async => quits++,
+    cannotNotify: cannotNotify,
   );
 
   AlertOptions android() =>
@@ -580,6 +583,30 @@ void main() {
       await goTo(tester, 'today');
       expect(find.text(en().alertsCanFail), findsNothing);
     });
+
+    testAlerts('says that notifications are not shown while that lasts, also '
+        'in Settings', (tester) async {
+      final notice = find.text(en().alertsCannotNotify);
+      await open(tester, settingsOpen: false);
+      expect(notice, findsNothing);
+      cannotNotify.value = true;
+      await tester.pumpAndSettle();
+      expect(notice, findsOneWidget);
+      await tapOn(tester, find.text(en().openSettings));
+      expect(section, findsOneWidget);
+      expect(notice, findsOneWidget);
+      cannotNotify.value = false;
+      await tester.pumpAndSettle();
+      expect(notice, findsNothing);
+      await goTo(tester, 'today');
+      expect(notice, findsNothing);
+
+      // Only that they are off matters then.
+      cannotNotify.value = true;
+      await setOn(tester, false);
+      expect(notice, findsNothing);
+      expect(find.text(en().alertsAreOff), findsOneWidget);
+    });
   });
 
   group('the notice, before the choice is read', () {
@@ -640,6 +667,7 @@ void main() {
         await tester.runAsync(() => settings.setStyle(style));
         final t = textsIn('$locale');
         sounds = false;
+        cannotNotify.value = true;
         permissions.lacking = [...AlertPermission.values];
         // Every part at once, which no system has.
         await open(
@@ -649,6 +677,7 @@ void main() {
             autostart: autostart,
             quit: () async {},
             permissions: permissions,
+            cannotNotify: cannotNotify,
           ),
         );
         await tapOn(tester, find.text(t.tryAlert));
@@ -660,6 +689,7 @@ void main() {
         await expectFits(tester);
         await goTo(tester, 'today');
         expect(find.text(t.alertsCanFail), findsOneWidget);
+        expect(find.text(t.alertsCannotNotify), findsOneWidget);
         await expectFits(tester);
         await setOn(tester, false);
         expect(find.text(t.alertsAreOff), findsOneWidget);

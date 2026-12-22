@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../device/autostart.dart';
 import 'alert_content.dart';
 
@@ -30,6 +32,7 @@ class AlertOptions {
     this.autostart,
     this.quit,
     this.permissions,
+    this.cannotNotify,
   });
 
   final TryAlert? trial;
@@ -45,4 +48,7 @@ class AlertOptions {
   final Future<void> Function()? quit;
 
   final AlertPermissions? permissions;
+
+  /// Whether the last notification could not be shown, where that is known.
+  final ValueListenable<bool>? cannotNotify;
 }

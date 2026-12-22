@@ -51,20 +51,24 @@ Future<void> main(List<String> arguments) async {
                 systemWaits: android != null,
                 permissions: android,
               )
-            : _options(linux),
+            : _options(linux, desktop!),
       ),
     ),
   );
 }
 
-AlertOptions _options(LinuxAlerts alerts) => AlertOptions(
-  trial: alerts.trial,
-  autostart: Autostart(
+AlertOptions _options(LinuxAlerts alerts, LinuxDesktop desktop) {
+  final autostart = Autostart(
     Autostart.folderIn(Platform.environment),
     Platform.resolvedExecutable,
-  ),
-  quit: alerts.quit,
-);
+  );
+  return AlertOptions(
+    trial: alerts.trial,
+    autostart: autostart,
+    quit: alerts.quit,
+    cannotNotify: desktop.cannotNotify,
+  );
+}
 
 LinuxAlerts _linuxAlerts(
   LinuxDesktop desktop,

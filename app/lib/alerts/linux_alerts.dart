@@ -175,8 +175,8 @@ class LinuxAlerts implements AlertDevice {
   /// Whether the app is about to end: nothing else is shown.
   var _quitting = false;
 
-  /// The last alert that ended without an answer of the person.
-  String? _unanswered;
+  /// The alerts that ended without an answer, until their notice is shown.
+  final _unanswered = <String>{};
 
   /// The number of the notification of each alert, or null if it had none.
   final _notices = <String, Future<int?>>{};
@@ -297,7 +297,7 @@ class LinuxAlerts implements AlertDevice {
     if (_covering != covering) return;
     _takeAway(covering);
     if (answer case AlertAnswer.timeout || AlertAnswer.failed) {
-      _unanswered = covering.content.id;
+      _unanswered.add(covering.content.id);
     }
     covering.answer.complete(answer);
   }
@@ -316,12 +316,15 @@ class LinuxAlerts implements AlertDevice {
 
   /// The one of an alert that nobody answered stays until it is seen.
   @override
-  Future<void> notify(AlertContent content) async {
-    if (_quitting) return;
-    await _notify(content, stays: content.id == _unanswered);
+  Future<bool> notify(AlertContent content) async {
+    if (_quitting) return false;
+    final stays = _unanswered.contains(content.id);
+    if (await _notify(content, stays: stays) == null) return false;
+    _unanswered.remove(content.id);
+    return true;
   }
 
-  Future<void> _notify(
+  Future<int?> _notify(
     AlertContent content, {
     required bool stays,
     bool silent = false,
@@ -333,7 +336,7 @@ class LinuxAlerts implements AlertDevice {
     silent: silent,
   );
 
-  @override
+  /// Takes away the notification of the alert [id].
   Future<void> clear(String id) async {
     // It may still be on its way.
     final number = await _notices.remove(id);
@@ -363,10 +366,9 @@ class LinuxAlerts implements AlertDevice {
 
   @override
   Future<void> closeAll() async {
-    final covering = _covering;
-    if (covering == null) return;
-    _end(covering, AlertAnswer.failed);
-    await clear(covering.content.id);
+    if (_covering case final covering?) _end(covering, AlertAnswer.failed);
+    _unanswered.clear();
+    await [..._notices.keys].map(clear).wait;
   }
 
   /// Ends the app for good, also with alerts on. The pending [cover] does not
