@@ -5,15 +5,12 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'domain/look.dart';
 import 'theme/palette.dart';
+import 'theme/style_details.dart';
 
-/// The dance poster theme: loud colors, a chunky title face, big controls.
-/// See docs/superpowers/design/stage-1a.md.
+/// The theme of a look. Comic, the first one, is a dance poster: loud colors, a
+/// chunky title face, big controls. See docs/superpowers/design/stage-1a.md.
 
-const _titleFamily = 'Chango';
-const _bodyFamily = 'Archivo';
-const _radius = 14.0;
 const _minTarget = 44.0;
-const _borderWidth = 2.0;
 
 /// The header band is the strip at the top of a screen and above a
 /// call-out. The block card is [ShadColorScheme.card], used for a routine's
@@ -36,6 +33,10 @@ void registerFontLicenses() {
     for (final (name, asset) in [
       ('Chango', 'assets/fonts/OFL-chango.txt'),
       ('Archivo', 'assets/fonts/OFL-archivo.txt'),
+      ('Pixelify Sans', 'assets/fonts/OFL-pixelify-sans.txt'),
+      ('Righteous', 'assets/fonts/OFL-righteous.txt'),
+      ('Bodoni Moda', 'assets/fonts/OFL-bodoni-moda.txt'),
+      ('Figtree', 'assets/fonts/OFL-figtree.txt'),
     ]) {
       yield LicenseEntryWithLineBreaks([
         name,
@@ -44,16 +45,22 @@ void registerFontLicenses() {
   });
 }
 
-TextStyle _title(double size, double height) => TextStyle(
-  fontFamily: _titleFamily,
-  fontWeight: FontWeight.w400,
+TextStyle _title(StyleDetails details, double size, double height) => TextStyle(
+  fontFamily: details.titleFamily,
+  fontWeight: details.titleWeight,
+  fontVariations: details.titleVariations(size),
   fontSize: size,
   height: height,
 );
 
 // The variation makes the one variable font file draw the requested weight.
-TextStyle _body(double size, FontWeight weight, double height) => TextStyle(
-  fontFamily: _bodyFamily,
+TextStyle _body(
+  StyleDetails details,
+  double size,
+  FontWeight weight,
+  double height,
+) => TextStyle(
+  fontFamily: details.bodyFamily,
   fontWeight: weight,
   fontVariations: [FontVariation('wght', weight.value.toDouble())],
   fontSize: size,
@@ -62,9 +69,10 @@ TextStyle _body(double size, FontWeight weight, double height) => TextStyle(
 
 ShadThemeData patronTheme(Brightness brightness, [Look look = const Look()]) {
   final colors = colorsOf(look, brightness);
-  const radius = BorderRadius.all(Radius.circular(_radius));
+  final details = detailsOf(look.style);
+  final radius = BorderRadius.all(Radius.circular(details.radius));
   final border = ShadBorder.all(
-    width: _borderWidth,
+    width: details.outline,
     color: colors.border,
     radius: radius,
   );
@@ -73,11 +81,13 @@ ShadThemeData patronTheme(Brightness brightness, [Look look = const Look()]) {
     padding: EdgeInsets.symmetric(horizontal: 16),
   );
   final muted = _body(
+    details,
     14,
     FontWeight.w400,
     1.4,
   ).copyWith(color: colors.mutedForeground);
   final option = _body(
+    details,
     17,
     FontWeight.w600,
     1.35,
@@ -90,19 +100,20 @@ ShadThemeData patronTheme(Brightness brightness, [Look look = const Look()]) {
     // Not merged with the package defaults, which carry their own spacing.
     textTheme: ShadTextTheme.custom(
       canMerge: false,
-      family: _bodyFamily,
-      h1Large: _title(40, 1.08),
-      h1: _title(32, 1.08),
-      h2: _title(22, 1.15),
-      h3: _title(21, 1.15),
-      h4: _body(17, FontWeight.w700, 1.3),
-      p: _body(17, FontWeight.w400, 1.35),
-      blockquote: _body(16, FontWeight.w400, 1.4),
-      table: _body(15, FontWeight.w400, 1.35),
-      list: _body(16, FontWeight.w400, 1.4),
-      lead: _body(16, FontWeight.w400, 1.4),
-      large: _body(17, FontWeight.w600, 1.3),
-      small: _body(15, FontWeight.w600, 1.3),
+      family: details.bodyFamily,
+      // The spec gives no size for it: as much above h1 as in comic.
+      h1Large: _title(details, details.h1 + 8, 1.08),
+      h1: _title(details, details.h1, 1.08),
+      h2: _title(details, details.h2, 1.15),
+      h3: _title(details, details.h3, 1.15),
+      h4: _body(details, 17, FontWeight.w700, 1.3),
+      p: _body(details, 17, FontWeight.w400, 1.35),
+      blockquote: _body(details, 16, FontWeight.w400, 1.4),
+      table: _body(details, 15, FontWeight.w400, 1.35),
+      list: _body(details, 16, FontWeight.w400, 1.4),
+      lead: _body(details, 16, FontWeight.w400, 1.4),
+      large: _body(details, 17, FontWeight.w600, 1.3),
+      small: _body(details, 15, FontWeight.w600, 1.3),
       muted: muted,
     ),
     buttonSizesTheme: const ShadButtonSizesTheme(
@@ -131,6 +142,7 @@ ShadThemeData patronTheme(Brightness brightness, [Look look = const Look()]) {
       // The default is the fill color, too pale for a thin line in some looks.
       cursorColor: colors.primaryText,
       style: _body(
+        details,
         17,
         FontWeight.w400,
         1.35,
@@ -152,7 +164,7 @@ ShadThemeData patronTheme(Brightness brightness, [Look look = const Look()]) {
       hoveredBackgroundColor: colors.selection,
     ),
     timePickerTheme: ShadTimePickerTheme(
-      style: _body(17, FontWeight.w600, 1.35),
+      style: _body(details, 17, FontWeight.w600, 1.35),
       placeholderStyle: muted.copyWith(fontSize: 17, height: 1.35),
       fieldPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       fieldDecoration: ShadDecoration(border: border),

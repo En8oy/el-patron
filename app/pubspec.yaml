@@ -95,9 +95,34 @@ flutter:
           weight: 600
         - asset: assets/fonts/Archivo-Variable.ttf
           weight: 700
+    - family: Pixelify Sans
+      fonts:
+        - asset: assets/fonts/PixelifySans-Variable.ttf
+          weight: 700
+    - family: Righteous
+      fonts:
+        - asset: assets/fonts/Righteous-Regular.ttf
+    - family: Bodoni Moda
+      fonts:
+        - asset: assets/fonts/BodoniModa-Variable.ttf
+          weight: 500
+    - family: Figtree
+      fonts:
+        - asset: assets/fonts/Figtree-Variable.ttf
+          weight: 400
+        - asset: assets/fonts/Figtree-Variable.ttf
+          weight: 500
+        - asset: assets/fonts/Figtree-Variable.ttf
+          weight: 600
+        - asset: assets/fonts/Figtree-Variable.ttf
+          weight: 700
 
   assets:
     - assets/fonts/OFL-chango.txt
     - assets/fonts/OFL-archivo.txt
+    - assets/fonts/OFL-pixelify-sans.txt
+    - assets/fonts/OFL-righteous.txt
+    - assets/fonts/OFL-bodoni-moda.txt
+    - assets/fonts/OFL-figtree.txt
     # Made by tool/make_sounds.dart.
     - assets/sounds/

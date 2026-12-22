@@ -1,6 +1,8 @@
 import 'package:el_patron/components/frequency_picker.dart';
+import 'package:el_patron/domain/look.dart';
 import 'package:el_patron/l10n/texts.dart';
 import 'package:el_patron/theme.dart';
+import 'package:el_patron/theme/style_details.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -66,18 +68,27 @@ Future<void> expectReachableControls(WidgetTester tester) async {
 
 /// Draws titles in their own font until the end of the file, so that they are as
 /// wide as in the app. Tests use a font with square letters otherwise.
-Future<void> loadTitleFont() => _loadFont(_titleFont, 'Chango-Regular.ttf');
+Future<void> loadTitleFont([PatronStyle style = PatronStyle.comic]) =>
+    _loadFont(detailsOf(style).titleFamily);
 
 /// Like [loadTitleFont], for the font of everything else.
-Future<void> loadBodyFont() => _loadFont('Archivo', 'Archivo-Variable.ttf');
+Future<void> loadBodyFont([PatronStyle style = PatronStyle.comic]) =>
+    _loadFont(detailsOf(style).bodyFamily);
 
-const _titleFont = 'Chango';
+const _fontFiles = {
+  'Chango': 'Chango-Regular.ttf',
+  'Archivo': 'Archivo-Variable.ttf',
+  'Pixelify Sans': 'PixelifySans-Variable.ttf',
+  'Righteous': 'Righteous-Regular.ttf',
+  'Bodoni Moda': 'BodoniModa-Variable.ttf',
+  'Figtree': 'Figtree-Variable.ttf',
+};
 
-Future<void> _loadFont(String family, String file) {
+Future<void> _loadFont(String family) {
   TestWidgetsFlutterBinding.ensureInitialized();
   return (FontLoader(
     family,
-  )..addFont(rootBundle.load('assets/fonts/$file'))).load();
+  )..addFont(rootBundle.load('assets/fonts/${_fontFiles[family]}'))).load();
 }
 
 /// Everything on the page can be used and read: see [expectReachableControls],
@@ -91,10 +102,15 @@ Future<void> expectFits(
   expectWholeWords(tester, titleTexts, names: names);
 }
 
-/// What is drawn in the font of the titles.
+/// What is drawn in the font of the titles of any style.
 final titleTexts = find.byWidgetPredicate(
-  (widget) => widget is RichText && widget.text.style?.fontFamily == _titleFont,
+  (widget) =>
+      widget is RichText && _titleFonts.contains(widget.text.style?.fontFamily),
 );
+
+final _titleFonts = {
+  for (final style in PatronStyle.values) detailsOf(style).titleFamily,
+};
 
 /// No text in [texts] splits a word between two lines, except those of [names].
 void expectWholeWords(

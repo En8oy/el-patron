@@ -24,6 +24,15 @@ double contrast(Color a, Color b) {
 
 const modes = [Brightness.light, Brightness.dark];
 
+const families = [
+  'Chango',
+  'Archivo',
+  'Pixelify Sans',
+  'Righteous',
+  'Bodoni Moda',
+  'Figtree',
+];
+
 /// Makes the system light or dark until the end of the test.
 void setBrightness(WidgetTester tester, Brightness brightness) {
   tester.platformDispatcher.platformBrightnessTestValue = brightness;
@@ -98,17 +107,26 @@ void main() {
   });
 
   group('fonts', () {
-    testWidgets('both families are declared and their files bundled', (
+    testWidgets('the six families are declared and their files bundled', (
       tester,
     ) async {
       final manifest = await rootBundle.loadString('FontManifest.json');
-      expect(manifest, contains('"family":"Chango"'));
-      expect(manifest, contains('"family":"Archivo"'));
+      for (final family in families) {
+        expect(manifest, contains('"family":"$family"'));
+      }
       for (final asset in [
         'assets/fonts/Chango-Regular.ttf',
         'assets/fonts/Archivo-Variable.ttf',
+        'assets/fonts/PixelifySans-Variable.ttf',
+        'assets/fonts/Righteous-Regular.ttf',
+        'assets/fonts/BodoniModa-Variable.ttf',
+        'assets/fonts/Figtree-Variable.ttf',
         'assets/fonts/OFL-chango.txt',
         'assets/fonts/OFL-archivo.txt',
+        'assets/fonts/OFL-pixelify-sans.txt',
+        'assets/fonts/OFL-righteous.txt',
+        'assets/fonts/OFL-bodoni-moda.txt',
+        'assets/fonts/OFL-figtree.txt',
       ]) {
         expect((await rootBundle.load(asset)).lengthInBytes, greaterThan(0));
       }
@@ -123,29 +141,36 @@ void main() {
       expect(text.muted.fontFamily, 'Archivo');
     });
 
-    test('weights 400 to 700 of Archivo render differently', () async {
-      TestWidgetsFlutterBinding.ensureInitialized();
-      // flutter test does not load the app fonts by itself.
-      final loader = FontLoader('Archivo')
-        ..addFont(rootBundle.load('assets/fonts/Archivo-Variable.ttf'));
-      await loader.load();
+    // Each has one file for every weight.
+    for (final (family, style) in [
+      ('Archivo', PatronStyle.comic),
+      ('Figtree', PatronStyle.neon),
+    ]) {
+      test('weights 400 to 700 of $family render differently', () async {
+        // flutter test does not load the app fonts by itself.
+        await loadBodyFont(style);
 
-      final text = patronTheme(Brightness.light).textTheme;
-      final widths = [
-        for (final style in [text.p, text.large, text.h4])
-          (TextPainter(
-                text: TextSpan(
-                  text: 'Push-ups at noon, every hour',
-                  style: style,
-                ),
-                textDirection: TextDirection.ltr,
-              )..layout()).width /
-              style.fontSize!,
-      ];
-      // Weights 400, 600 and 700, as width per em: each is wider than the last.
-      expect(widths[0], lessThan(widths[1]));
-      expect(widths[1], lessThan(widths[2]));
-    });
+        final text = patronTheme(
+          Brightness.light,
+          Look(style: style),
+        ).textTheme;
+        final widths = [
+          for (final style in [text.p, text.large, text.h4])
+            (TextPainter(
+                  text: TextSpan(
+                    text: 'Push-ups at noon, every hour',
+                    style: style,
+                  ),
+                  textDirection: TextDirection.ltr,
+                )..layout()).width /
+                style.fontSize!,
+        ];
+        // Weights 400, 600 and 700, as width per em: each is wider than the
+        // last.
+        expect(widths[0], lessThan(widths[1]));
+        expect(widths[1], lessThan(widths[2]));
+      });
+    }
 
     test('the licenses are listed on the license page', () async {
       registerFontLicenses();
@@ -153,7 +178,7 @@ void main() {
       await for (final entry in LicenseRegistry.licenses) {
         packages.addAll(entry.packages);
       }
-      expect(packages, containsAll(['Chango', 'Archivo']));
+      expect(packages, containsAll(families));
     });
   });
 
