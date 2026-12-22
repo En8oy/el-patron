@@ -279,22 +279,18 @@ class _BarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final colors = theme.colorScheme;
-    final details = StyleScope.of(context);
-    final (spot, ink) = details.barSpotIsBand
-        ? (colors.band, colors.bandForeground)
-        : (colors.primary, colors.primaryForeground);
     final children = [
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
         decoration: ShapeDecoration(
-          shape: details.tag,
-          color: selected ? spot : null,
+          shape: StyleScope.of(context).tag,
+          color: selected ? colors.barSpot : null,
         ),
         child: Icon(
           section.icon,
           size: 20,
           applyTextScaling: true,
-          color: selected ? ink : colors.mutedForeground,
+          color: selected ? colors.barSpotForeground : colors.mutedForeground,
         ),
       ),
       Flexible(

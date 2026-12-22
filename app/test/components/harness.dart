@@ -49,6 +49,18 @@ void setView(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
+/// Makes the system light or dark until the end of the test.
+void setBrightness(WidgetTester tester, Brightness brightness) {
+  tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+}
+
+/// Takes the app away. Closing the streams of its database takes one more frame.
+Future<void> closeApp(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(Duration.zero);
+}
+
 /// Each of these sizes and text scales, once per language of the app.
 List<(Size, double, Locale)> inEveryLanguage(List<(Size, double)> windows) => [
   for (final locale in AppTexts.supportedLocales)

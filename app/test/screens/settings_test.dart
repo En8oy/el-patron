@@ -88,12 +88,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Closing the streams of the database takes one more frame.
-  Future<void> close(WidgetTester tester) async {
-    await tester.pumpWidget(const SizedBox());
-    await tester.pump(Duration.zero);
-  }
-
   /// Runs [body] on a system that lists the languages in [system].
   void testSettings(
     String name,
@@ -106,7 +100,7 @@ void main() {
     tester.platformDispatcher.localesTestValue = system;
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
     await body(tester);
-    await close(tester);
+    await closeApp(tester);
   });
 
   Future<void> choose(WidgetTester tester, AppLanguage? language) async {
@@ -172,7 +166,7 @@ void main() {
     expect(isChosen<AppLanguage>(tester, 'Español'), isTrue);
     expect(isChosen<AppLanguage>(tester, 'Igual que el sistema'), isFalse);
 
-    await close(tester);
+    await closeApp(tester);
     await open(tester);
     expect(find.text('Hoy'), findsNWidgets(2));
   });
@@ -207,7 +201,7 @@ void main() {
     expect(isChosen<Appearance>(tester, 'Light'), isTrue);
     expect(background(tester), backgroundIn(Brightness.light));
 
-    await close(tester);
+    await closeApp(tester);
     await open(tester);
     expect(background(tester), backgroundIn(Brightness.light));
 
@@ -304,7 +298,7 @@ void main() {
     expect(isChosen<AppLanguage>(tester, 'Igual que el sistema'), isTrue);
     // The message goes away by itself.
     await tester.pumpAndSettle(const Duration(seconds: 10));
-    await close(tester);
+    await closeApp(tester);
   });
 
   testSettings('a later error keeps the language already read', (tester) async {
@@ -461,7 +455,7 @@ void main() {
     expectLook(tester, chosen);
     expect(chosenLook(tester), ['Pixel art', 'Purple', 'Yellow']);
 
-    await close(tester);
+    await closeApp(tester);
     await open(tester);
     await tapOn(tester, item('settings'));
     expectLook(tester, chosen);
@@ -636,26 +630,4 @@ void main() {
     await open(tester, account: FakeAccount(state: const SignedOut()));
     expectLook(tester, chosen, inside: find.byType(SignInScreen));
   });
-
-  for (final (size, textScale, system) in inEveryLanguage([
-    (const Size(320, 568), 2.0),
-  ])) {
-    for (final style in PatronStyle.values) {
-      testSettings(
-        'the look can be chosen at ${size.width} px and $textScale text in '
-        '$system with ${style.name}',
-        system: [system],
-        size: size,
-        textScale: textScale,
-        (tester) async {
-          final semantics = tester.ensureSemantics();
-          await save(tester, Look(style: style));
-          await open(tester);
-          await tapOn(tester, item('settings'));
-          await expectFits(tester);
-          semantics.dispose();
-        },
-      );
-    }
-  }
 }

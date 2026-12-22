@@ -1,7 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../theme.dart';
 import '../theme/style_details.dart';
 import 'surface.dart';
 
@@ -15,7 +14,6 @@ class GrowingButton extends StatelessWidget {
     this.icon,
     this.variant = ShadButtonVariant.outline,
     this.color,
-    this.onBand = false,
     this.large = false,
     this.fills = false,
     required this.onPressed,
@@ -32,10 +30,6 @@ class GrowingButton extends StatelessWidget {
   /// The color of the label and the outline, instead of the theme's.
   final Color? color;
 
-  /// Whether it is an outline button drawn on the band, which has its own
-  /// colors, also under the pointer and for the focus ring.
-  final bool onBand;
-
   /// The height of a primary call to action.
   final bool large;
 
@@ -51,13 +45,14 @@ class GrowingButton extends StatelessWidget {
     final details = StyleScope.of(context);
     final colors = theme.colorScheme;
     final primary = colors.primary;
-    final color = onBand ? colors.bandForeground : this.color;
     final fill = switch (variant) {
       ShadButtonVariant.primary => primary,
       ShadButtonVariant.destructive => colors.destructive,
       _ => null,
     };
     final strip = fill == null ? 0.0 : details.buttonStrip;
+    final sizes = theme.buttonSizesTheme;
+    final padding = (large ? sizes.lg : sizes.regular)?.padding;
     final button = ConstrainedBox(
       constraints: BoxConstraints(minHeight: large ? 54 : 44),
       child: ControlFill(
@@ -72,14 +67,11 @@ class GrowingButton extends StatelessWidget {
           // stays centered.
           padding: strip == 0
               ? null
-              : EdgeInsets.symmetric(
-                  horizontal: large ? 24 : 16,
-                  vertical: strip + 2,
-                ),
+              : padding?.add(EdgeInsets.symmetric(vertical: strip + 2)),
           backgroundColor: clear,
-          hoverBackgroundColor: onBand ? colors.bandHover : clear,
+          hoverBackgroundColor: clear,
           foregroundColor: color,
-          hoverForegroundColor: onBand ? colors.bandHoverForeground : color,
+          hoverForegroundColor: color,
           shadows:
               variant == ShadButtonVariant.primary &&
                   details.glowsIn(theme.brightness)
@@ -98,10 +90,6 @@ class GrowingButton extends StatelessWidget {
                     color: color,
                     radius: theme.radius,
                   ),
-                  // Only the color changes: the rest of the ring is the theme's.
-                  secondaryFocusedBorder: onBand
-                      ? ShadBorder.all(width: 2, color: colors.bandRing)
-                      : null,
                 ),
           leading: icon == null
               ? null

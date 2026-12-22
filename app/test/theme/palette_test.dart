@@ -37,6 +37,8 @@ const comic = {
     'bandHoverForeground': Color(0xFF1B1208),
     'bandRing': Color(0xFFD10050),
     'bandLine': Color(0xFFFFC31F),
+    'barSpot': Color(0xFFFFC31F),
+    'barSpotForeground': Color(0xFF1B1208),
     'primaryText': Color(0xFFD10050),
   },
   Brightness.dark: {
@@ -66,6 +68,8 @@ const comic = {
     'bandHoverForeground': Color(0xFFFFFFFF),
     'bandRing': Color(0xFFFFC31F),
     'bandLine': Color(0xFFD10050),
+    'barSpot': Color(0xFFD10050),
+    'barSpotForeground': Color(0xFFFFFFFF),
     'primaryText': Color(0xFFFFC31F),
   },
 };
@@ -126,6 +130,7 @@ Iterable<String> failures(Look look, Brightness mode) sync* {
     ('destructive', 'card'),
     ('bandForeground', 'band'),
     ('bandHoverForeground', 'bandHover'),
+    ('barSpotForeground', 'barSpot'),
   ]) {
     yield* atLeast(4.5, text, ground);
   }

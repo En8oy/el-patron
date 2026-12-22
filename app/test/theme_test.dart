@@ -33,12 +33,6 @@ const families = [
   'Figtree',
 ];
 
-/// Makes the system light or dark until the end of the test.
-void setBrightness(WidgetTester tester, Brightness brightness) {
-  tester.platformDispatcher.platformBrightnessTestValue = brightness;
-  addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-}
-
 void main() {
   group('text contrast', () {
     for (final mode in modes) {

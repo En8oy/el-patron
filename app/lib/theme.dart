@@ -29,6 +29,10 @@ extension PatronColors on ShadColorScheme {
   /// The gold line under the band. In the other styles it is the band.
   Color get bandLine => custom['bandLine']!;
 
+  /// Behind the icon of the current section in the bars, and that icon.
+  Color get barSpot => custom['barSpot']!;
+  Color get barSpotForeground => custom['barSpotForeground']!;
+
   /// [primary] where it is text, an icon or a ring on the ground: a shade of
   /// it that reads there. [primary] itself is only a fill.
   Color get primaryText => custom['primaryText']!;
@@ -175,6 +179,33 @@ ShadThemeData patronTheme(Brightness brightness, [Look look = const Look()]) {
       placeholderStyle: muted.copyWith(fontSize: 17, height: 1.35),
       fieldPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       fieldDecoration: ShadDecoration(border: border),
+    ),
+  );
+}
+
+/// [theme] for what is drawn on the band, where outline buttons have colors of
+/// their own, also under the pointer and for the focus ring.
+ShadThemeData onBand(ShadThemeData theme, StyleDetails details) {
+  final colors = theme.colorScheme;
+  return theme.copyWith(
+    outlineButtonTheme: theme.outlineButtonTheme.merge(
+      ShadButtonTheme(
+        foregroundColor: colors.bandForeground,
+        hoverForegroundColor: colors.bandHoverForeground,
+        hoverBackgroundColor: colors.bandHover,
+        decoration: ShadDecoration(
+          border: ShadBorder.all(
+            width: details.outline,
+            color: colors.bandForeground,
+            radius: theme.radius,
+          ),
+          // Only the color changes: the rest of the ring is the theme's.
+          secondaryFocusedBorder: ShadBorder.all(
+            width: 2,
+            color: colors.bandRing,
+          ),
+        ),
+      ),
     ),
   );
 }

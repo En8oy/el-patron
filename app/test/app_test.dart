@@ -344,8 +344,7 @@ void main() {
     testWholeApp('the status bar icons suit what is behind them in $mode', (
       tester,
     ) async {
-      tester.platformDispatcher.platformBrightnessTestValue = mode;
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      setBrightness(tester, mode);
       tester.view.padding = const FakeViewPadding(top: 32);
       final settings = SettingsRepository(db);
       await tester.runAsync(() => settings.setStyle(look.style));

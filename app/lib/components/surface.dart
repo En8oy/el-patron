@@ -9,12 +9,16 @@ class Surface extends StatelessWidget {
   const Surface({
     super.key,
     this.color,
+    this.filled = true,
     this.padding = EdgeInsets.zero,
     required this.child,
   });
 
   /// Instead of the color of cards.
   final Color? color;
+
+  /// Without a fill, only the place of the card is left.
+  final bool filled;
 
   final EdgeInsets padding;
   final Widget child;
@@ -23,7 +27,7 @@ class Surface extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: padding,
     decoration: ShapeDecoration(
-      color: color ?? ShadTheme.of(context).colorScheme.card,
+      color: filled ? color ?? ShadTheme.of(context).colorScheme.card : null,
       shape: StyleScope.of(context).surface,
     ),
     child: child,

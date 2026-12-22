@@ -20,6 +20,7 @@ import 'screens/home_screen.dart';
 import 'screens/opening_failed_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'theme.dart';
+import 'theme/palette.dart';
 import 'theme/style_details.dart';
 
 /// The whole app: its theme, its navigation and the data it shows, which needs
@@ -116,7 +117,10 @@ class _ElPatronAppState extends State<ElPatronApp> {
             valueListenable: widget.account.state,
             builder: (context, account, _) => _opening == _Opening.running
                 ? background
-                : _app(look, language, appearance, account),
+                : StyleScope(
+                    details: detailsOf(look.style),
+                    child: _app(look, language, appearance, account),
+                  ),
           ),
         ),
       );
@@ -124,16 +128,6 @@ class _ElPatronAppState extends State<ElPatronApp> {
   );
 
   Widget _app(
-    Look look,
-    AppLanguage? language,
-    Appearance? appearance,
-    AccountState account,
-  ) => StyleScope(
-    details: detailsOf(look.style),
-    child: _shadApp(look, language, appearance, account),
-  );
-
-  Widget _shadApp(
     Look look,
     AppLanguage? language,
     Appearance? appearance,
@@ -190,10 +184,10 @@ class _Background extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = patronTheme(
-      MediaQuery.platformBrightnessOf(context),
+    final color = colorsOf(
       look,
-    ).colorScheme.background;
+      MediaQuery.platformBrightnessOf(context),
+    ).background;
     return StatusBarIcons(
       over: color,
       child: ColoredBox(color: color),

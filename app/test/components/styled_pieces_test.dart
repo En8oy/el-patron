@@ -77,13 +77,16 @@ Future<Picture> pictureOf(WidgetTester tester) async {
 }
 
 /// The same color, except for what rounding changes in a channel.
-Matcher looksLike(Color color) => predicate<Color>(
-  (other) =>
-      ((color.r - other.r).abs() < .009) &&
-      ((color.g - other.g).abs() < .009) &&
-      ((color.b - other.b).abs() < .009),
-  'looks like $color',
-);
+Matcher looksLike(Color color) => isSameColorAs(color, threshold: .009);
+
+/// The color that [text] is written in.
+Color? inkOf(WidgetTester tester, String text) => tester
+    .widget<RichText>(
+      find.descendant(of: find.text(text), matching: find.byType(RichText)),
+    )
+    .text
+    .style!
+    .color;
 
 /// How the corner of a filled box is cut.
 enum Corner { stepped, round, whole }
@@ -126,8 +129,7 @@ void main() {
     EdgeInsets padding = const EdgeInsets.all(40),
   }) async {
     setView(tester);
-    tester.platformDispatcher.platformBrightnessTestValue = mode;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    setBrightness(tester, mode);
     colors = patronTheme(mode, look).colorScheme;
     details = detailsOf(look.style);
     await tester.pumpWidget(
@@ -367,17 +369,7 @@ void main() {
           cornerOfStyle[look.style],
         );
         for (final text in texts) {
-          final drawn = tester.widget<RichText>(
-            find.descendant(
-              of: find.text(text),
-              matching: find.byType(RichText),
-            ),
-          );
-          expect(
-            drawn.text.style!.color,
-            colors.primaryForeground,
-            reason: text,
-          );
+          expect(inkOf(tester, text), colors.primaryForeground, reason: text);
         }
       }
     });
@@ -480,13 +472,7 @@ void main() {
                 reason: state,
               );
               final ink = hovered ? label : colors.bandForeground;
-              final drawn = tester.widget<RichText>(
-                find.descendant(
-                  of: find.text(text),
-                  matching: find.byType(RichText),
-                ),
-              );
-              expect(drawn.text.style!.color, ink, reason: state);
+              expect(inkOf(tester, text), ink, reason: state);
               final icon = find.descendant(
                 of: button,
                 matching: find.byType(Icon),
@@ -1022,17 +1008,11 @@ void main() {
       Size size = const Size(390, 844),
     }) async {
       setView(tester, size: size);
-      tester.platformDispatcher.platformBrightnessTestValue = mode;
-      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      setBrightness(tester, mode);
       colors = patronTheme(mode, look).colorScheme;
       details = detailsOf(look.style);
       await tester.pumpWidget(testApp(look: look, home: screen));
       await tester.pumpAndSettle();
-    }
-
-    Future<void> close(WidgetTester tester) async {
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(Duration.zero);
     }
 
     inEveryLook('the spot of the current section', (tester, look, mode) async {
@@ -1072,7 +1052,7 @@ void main() {
               ? looksLike(spot)
               : isNot(looksLike(spot)),
         );
-        await close(tester);
+        await closeApp(tester);
       }
     });
 
@@ -1121,7 +1101,7 @@ void main() {
       final x = band.left + ((row.right - 100 - band.left) / 16).floor() * 16;
       expect(picture.at(Offset(x + 4, y)), looksLike(colors.band));
       expect(picture.at(Offset(x + 12, y)), looksLike(colors.card));
-      await close(tester);
+      await closeApp(tester);
     });
   });
 }

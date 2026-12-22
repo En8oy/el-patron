@@ -54,32 +54,34 @@ class SettingsScreenState extends State<SettingsScreen> with SingleWrite {
   Future<void> _chooseStyle(PatronStyle style) =>
       write(context.texts.styleNotSaved, () => widget.settings.setStyle(style));
 
-  Future<void> _chooseMainColor(PatronColor? color) => write(
-    context.texts.colorNotSaved,
-    () => widget.settings.setMainColor(color),
+  /// Offers the original color of the style, and each color with its spot.
+  Widget _colorPicker(
+    AppTexts texts, {
+    required Key key,
+    required String label,
+    required PatronColor? value,
+    required Future<void> Function(PatronColor? color) save,
+  }) => ChoicePicker<PatronColor?>(
+    key: key,
+    label: label,
+    choices: [
+      Choice(null, texts.originalColor),
+      for (final color in PatronColor.values)
+        Choice(color, switch (color) {
+          PatronColor.red => texts.colorRed,
+          PatronColor.orange => texts.colorOrange,
+          PatronColor.yellow => texts.colorYellow,
+          PatronColor.green => texts.colorGreen,
+          PatronColor.turquoise => texts.colorTurquoise,
+          PatronColor.blue => texts.colorBlue,
+          PatronColor.purple => texts.colorPurple,
+          PatronColor.pink => texts.colorPink,
+          PatronColor.gray => texts.colorGray,
+        }, spot: swatchOf(color)),
+    ],
+    value: value,
+    onChanged: (color) => write(texts.colorNotSaved, () => save(color)),
   );
-
-  Future<void> _chooseAccentColor(PatronColor? color) => write(
-    context.texts.colorNotSaved,
-    () => widget.settings.setAccentColor(color),
-  );
-
-  /// The original color of the style, and each color with its spot.
-  List<Choice<PatronColor?>> _colorChoices(AppTexts texts) => [
-    Choice(null, texts.originalColor),
-    for (final color in PatronColor.values)
-      Choice(color, switch (color) {
-        PatronColor.red => texts.colorRed,
-        PatronColor.orange => texts.colorOrange,
-        PatronColor.yellow => texts.colorYellow,
-        PatronColor.green => texts.colorGreen,
-        PatronColor.turquoise => texts.colorTurquoise,
-        PatronColor.blue => texts.colorBlue,
-        PatronColor.purple => texts.colorPurple,
-        PatronColor.pink => texts.colorPink,
-        PatronColor.gray => texts.colorGray,
-      }, spot: swatchOf(color)),
-  ];
 
   Widget _lookPickers(BuildContext context, Look look) {
     final texts = context.texts;
@@ -101,19 +103,19 @@ class SettingsScreenState extends State<SettingsScreen> with SingleWrite {
           value: look.style,
           onChanged: _chooseStyle,
         ),
-        ChoicePicker<PatronColor?>(
+        _colorPicker(
+          texts,
           key: const ValueKey('main color'),
           label: texts.mainColor,
-          choices: _colorChoices(texts),
           value: look.main,
-          onChanged: _chooseMainColor,
+          save: widget.settings.setMainColor,
         ),
-        ChoicePicker<PatronColor?>(
+        _colorPicker(
+          texts,
           key: const ValueKey('button color'),
           label: texts.buttonColor,
-          choices: _colorChoices(texts),
           value: look.accent,
-          onChanged: _chooseAccentColor,
+          save: widget.settings.setAccentColor,
         ),
       ],
     );

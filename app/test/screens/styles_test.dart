@@ -170,9 +170,7 @@ void main() {
         await goTo('settings');
         await expectScreen(find.text(t.appearance));
 
-        // Closing the streams of the database takes one more frame.
-        await tester.pumpWidget(const SizedBox());
-        await tester.pump(Duration.zero);
+        await closeApp(tester);
         semantics.dispose();
       });
     }

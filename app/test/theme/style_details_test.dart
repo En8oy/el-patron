@@ -79,7 +79,6 @@ void main() {
       final effects = [
         for (final style in PatronStyle.values)
           (
-            detailsOf(style).barSpotIsBand,
             detailsOf(style).bandEdge,
             detailsOf(style).bandExtraPadding,
             detailsOf(style).buttonStrip,
@@ -87,10 +86,10 @@ void main() {
           ),
       ];
       expect(effects, [
-        (true, BandEdge.none, 0.0, 0.0, false),
-        (false, BandEdge.squares, 0.0, 6.0, false),
-        (false, BandEdge.glow, 0.0, 0.0, true),
-        (false, BandEdge.line, 8.0, 0.0, false),
+        (BandEdge.none, 0.0, 0.0, false),
+        (BandEdge.squares, 0.0, 6.0, false),
+        (BandEdge.glow, 0.0, 0.0, true),
+        (BandEdge.line, 8.0, 0.0, false),
       ]);
     });
 

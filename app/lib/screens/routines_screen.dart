@@ -215,7 +215,6 @@ class _RoutineRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = ShadTheme.of(context);
     final texts = context.texts;
     final playing = this.playing;
     final tasks = texts.taskCount(routine.entries.length);
@@ -223,7 +222,7 @@ class _RoutineRow extends StatelessWidget {
     return Surface(
       padding: EdgeInsets.only(top: playing == null ? 0 : 12, bottom: 8),
       // Only the one that plays stands out from the page.
-      color: playing == null ? theme.colorScheme.background : null,
+      filled: playing != null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

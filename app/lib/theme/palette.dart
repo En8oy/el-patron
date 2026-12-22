@@ -168,9 +168,7 @@ ShadColorScheme colorsOf(Look look, Brightness brightness) {
     asText = toColor(base);
     // In dark it also has to stand out from what it is on.
     final standing = light ? asText : readable(asText, grounds, brightness, 3);
-    final fill = _underText(toOklch(standing));
-    button = toColor(fill);
-    onButton = _inkOn(button, fill);
+    (button, onButton) = _inked(_underText(toOklch(standing)));
   }
   final primaryText = readable(asText, grounds, brightness);
 
@@ -195,6 +193,11 @@ ShadColorScheme colorsOf(Look look, Brightness brightness) {
   // ring in the ink of the band: those two read on each other in every look.
   // Comic with its original colors keeps the card and the ring of the rest.
   final asBefore = look == const Look();
+
+  // The other bands nearly vanish on a dark ground, so the bars use the buttons.
+  final (barSpot, onBarSpot) = look.style == PatronStyle.comic
+      ? (band, bandInk)
+      : (button, onButton);
 
   return ShadColorScheme(
     background: ground,
@@ -224,6 +227,8 @@ ShadColorScheme colorsOf(Look look, Brightness brightness) {
       'bandHoverForeground': asBefore ? bandInk : band,
       'bandRing': asBefore ? primaryText : bandInk,
       'bandLine': _bandLine(look, band),
+      'barSpot': barSpot,
+      'barSpotForeground': onBarSpot,
       'primaryText': primaryText,
     },
   );
@@ -247,13 +252,13 @@ _Palette _tinted(
   final Color bandInk;
   switch (look.style) {
     case PatronStyle.comic || PatronStyle.pixel:
-      final fill = _underText(main);
-      band = toColor(fill);
-      bandInk = _inkOn(band, fill);
+      (band, bandInk) = _inked(_underText(main));
     case PatronStyle.neon when light:
-      final fill = (l: math.min(main.l, .46), c: main.c, h: main.h);
-      band = toColor(fill);
-      bandInk = _inkOn(band, fill);
+      (band, bandInk) = _inked((
+        l: math.min(main.l, .46),
+        c: main.c,
+        h: main.h,
+      ));
     case PatronStyle.neon:
       band = shade(.20, .06);
       bandInk = readable(shade(.78, main.c), [band], brightness);
@@ -297,19 +302,22 @@ Color _bandLine(Look look, Color band) {
   return const Color(0xFFC9A95C);
 }
 
-/// The dark ink of the hue of [fill] or white, the one that contrasts more.
-Color _inkOn(Color color, Oklch fill) {
+/// The color of [fill] and what is written on it: the dark ink of its hue or
+/// white, the one that contrasts more.
+(Color, Color) _inked(Oklch fill) {
+  final color = toColor(fill);
   // A gray read back from a color keeps a trace of chroma.
   final dark = toColor((l: .2, c: fill.c < .001 ? 0 : .02, h: fill.h));
-  return contrast(dark, color) >= contrast(_white, color) ? dark : _white;
+  final ink = contrast(dark, color) >= contrast(_white, color) ? dark : _white;
+  return (color, ink);
 }
 
 /// [fill], lighter if neither ink reaches 4.5:1 on it.
 Oklch _underText(Oklch fill) {
   var result = fill;
   while (result.l < 1) {
-    final color = toColor(result);
-    if (contrast(_inkOn(color, result), color) >= 4.5) break;
+    final (color, ink) = _inked(result);
+    if (contrast(ink, color) >= 4.5) break;
     result = (l: result.l + .01, c: result.c, h: result.h);
   }
   return result;

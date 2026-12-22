@@ -98,7 +98,6 @@ class ScreenBand extends StatelessWidget {
         GrowingButton(
           label: action.label,
           icon: action.icon,
-          onBand: true,
           onPressed: action.onPressed,
         ),
     ];
@@ -115,33 +114,35 @@ class ScreenBand extends StatelessWidget {
           color: band,
           child: SafeArea(
             bottom: false,
-            child: PageColumn(
-              maxWidth: maxWidth,
-              padding: EdgeInsets.fromLTRB(
-                24,
-                28 + details.bandExtraPadding,
-                24,
-                22 + details.bandExtraPadding,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
-                children: [
-                  if (onBack != null)
-                    GrowingButton(
-                      label: context.texts.back,
-                      icon: LucideIcons.arrowLeft,
-                      onBand: true,
-                      onPressed: onBack!,
-                    ),
-                  if (status == null) ...[
-                    _beside(heading, buttons),
-                    ?about,
-                  ] else ...[
-                    heading,
-                    _beside(about!, buttons),
+            child: ShadTheme(
+              data: onBand(theme, details),
+              child: PageColumn(
+                maxWidth: maxWidth,
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  28 + details.bandExtraPadding,
+                  24,
+                  22 + details.bandExtraPadding,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 12,
+                  children: [
+                    if (onBack != null)
+                      GrowingButton(
+                        label: context.texts.back,
+                        icon: LucideIcons.arrowLeft,
+                        onPressed: onBack!,
+                      ),
+                    if (status == null) ...[
+                      _beside(heading, buttons),
+                      ?about,
+                    ] else ...[
+                      heading,
+                      _beside(about!, buttons),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

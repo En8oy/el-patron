@@ -38,7 +38,6 @@ class StyleDetails {
     required this.longestSection,
     required this.surface,
     required this.tag,
-    this.barSpotIsBand = false,
     required this.bandEdge,
     this.bandExtraPadding = 0,
     this.buttonStrip = 0,
@@ -75,10 +74,6 @@ class StyleDetails {
 
   /// The shape of tags, and of the spot of the current section in the bars.
   final OutlinedBorder tag;
-
-  /// Whether that spot has the color of the band. It has the one of the
-  /// buttons where the band nearly vanishes on a dark ground.
-  final bool barSpotIsBand;
 
   final BandEdge bandEdge;
 
@@ -131,7 +126,6 @@ final _comic = StyleDetails(
   longestSection: 73,
   surface: _round(14),
   tag: const StadiumBorder(),
-  barSpotIsBand: true,
   bandEdge: BandEdge.none,
 );
 
