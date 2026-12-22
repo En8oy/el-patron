@@ -1833,5 +1833,5 @@ class AppTextsEs extends AppTexts {
   String get alertAsNotification => 'Notificación';
 
   @override
-  String get alerts => 'Avisos';
+  String get alerts => 'Alertas';
 }

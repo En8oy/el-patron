@@ -57,6 +57,8 @@ Routine week([List<RoutineEntry> entries = const []]) =>
     Routine(id: 'week', name: 'Semana', entries: entries);
 
 void main() {
+  setUpAll(loadTitleFont);
+
   late AppDatabase db;
   late TaskRepository tasks;
   late RoutineRepository routines;
@@ -278,8 +280,8 @@ void main() {
     (tester) async {
       await goTo(tester, 'routines');
       await tapText(tester, 'Semana');
-      await tapText(tester, 'Avisos');
-      expectTexts(['Avisos', 'Gimnasio', 'Cubre la pantalla', 'Notificación']);
+      await tapText(tester, 'Alertas');
+      expectTexts(['Alertas', 'Gimnasio', 'Cubre la pantalla', 'Notificación']);
       await expectFits(tester, names: ['Gimnasio']);
     },
   );

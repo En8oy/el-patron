@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:drift_dev/api/migrations_native.dart';
+import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/sync_store.dart';
 import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/sync/sync_api.dart';
 import 'package:el_patron/sync/sync_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../data/schemas/schema.dart';
 import 'device.dart';
 import 'fake_sync_api.dart';
 
@@ -167,6 +171,29 @@ void main() {
       await a.sync();
       await expectLater(broken.sync(), throwsA(isA<ServerFailure>()));
     });
+  });
+
+  test('a device upgraded from version 4 gets the choices made '
+      'meanwhile', () async {
+    final a = device();
+    await a.tasks.save(task('t').copyWith(alert: AlertStyle.fullScreen));
+    await a.sync();
+    // It downloaded the task before it had the column, and is up to date.
+    final old = await SchemaVerifier(GeneratedHelper()).schemaAt(4);
+    old.rawDatabase
+      ..execute(
+        "INSERT INTO tasks VALUES ('t', '2026-12-15T22:29:32.000Z', NULL, "
+        "'t', 'other', 'optionalNote', NULL, '[]', '[]', NULL, NULL)",
+      )
+      ..execute(
+        "INSERT INTO sync_state VALUES ('revision', '${server.revision}')",
+      );
+    final b = Device(FakeSyncApi(server), db: AppDatabase(old.newConnection()));
+
+    await b.sync();
+
+    final stored = (await b.tasks.watchAll().first).single;
+    expect(stored.alert, AlertStyle.fullScreen);
   });
 
   group('the clock', () {

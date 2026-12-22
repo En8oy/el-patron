@@ -53,7 +53,10 @@ one the value never reaches the other devices, and nothing fails.
    ```
 
    Let the column accept null. An older app does not send it, and the server
-   would not give it a default.
+   would not give it a default. The local migration also has to forget the sync
+   revision, as the one to version 5 does: a device drops the columns it does not
+   know from what it downloads, and would neither get those values later nor
+   keep them when it sends the row.
 2. Apply it to the local database with `npx supabase@3.7.0 migration up`.
 3. Set `dataVersion`, in `app/lib/sync/sync_api.dart`, to the new
    `schemaVersion`. A test fails while they differ.

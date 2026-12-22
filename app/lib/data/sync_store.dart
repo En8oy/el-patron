@@ -13,7 +13,6 @@ typedef SyncRow = Map<String, Object?>;
 /// Rows by the SQL name of their table.
 typedef SyncRows = Map<String, List<SyncRow>>;
 
-const _revision = 'revision';
 const _owner = 'owner';
 const _ownerEmail = 'owner_email';
 const _lastSync = 'last_sync';
@@ -148,7 +147,7 @@ class SyncStore {
             await _write(table, {...?ours, ...theirs});
           }
         }
-        if (revision != null) await _set(_revision, '$revision');
+        if (revision != null) await _set(revisionKey, '$revision');
       });
 
   /// Whether the waiting row [ours] wins over the downloaded [theirs].
@@ -159,7 +158,7 @@ class SyncStore {
   }
 
   /// How far the changes of the account were downloaded. 0 at first.
-  Future<int> revision() async => int.parse(await _get(_revision) ?? '0');
+  Future<int> revision() async => int.parse(await _get(revisionKey) ?? '0');
 
   /// Moves back by [ahead] the waiting rows whose time is after [now], the time
   /// of the server, and to [now] those that would still be after it: the clock

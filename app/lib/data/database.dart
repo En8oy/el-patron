@@ -107,6 +107,9 @@ class PendingChanges extends Table {
   Set<Column> get primaryKey => {changedTable, rowId};
 }
 
+/// The key in [SyncState] of how far the account was downloaded.
+const revisionKey = 'revision';
+
 /// What the sync remembers between runs, such as whose the data is.
 @DataClassName('SyncStateRow')
 class SyncState extends Table {
@@ -165,8 +168,12 @@ class AppDatabase extends _$AppDatabase {
           await _listStoredRows();
         });
       }
-      if (from < 5 && !await _hasColumn('tasks', 'alert')) {
-        await m.addColumn(tasks, tasks.alert);
+      if (from < 5) {
+        if (!await _hasColumn('tasks', 'alert')) {
+          await m.addColumn(tasks, tasks.alert);
+        }
+        // The rows downloaded until now lack the column: all is asked again.
+        await (delete(syncState)..where((s) => s.key.equals(revisionKey))).go();
       }
     },
   );

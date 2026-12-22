@@ -133,6 +133,11 @@ void main() {
     expect(copyFromBank(task).supervision, supervision);
   });
 
+  test('a copy keeps how it alerts', () {
+    final task = all.first.copyWith(alert: AlertStyle.notification);
+    expect(copyFromBank(task).alert, AlertStyle.notification);
+  });
+
   test('has the tasks people expect', () {
     for (final name in [
       'Stretching',

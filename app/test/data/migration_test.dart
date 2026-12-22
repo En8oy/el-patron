@@ -203,6 +203,34 @@ void main() {
     }
   });
 
+  test(
+    'migrating from 4 forgets the revision, to download all again',
+    () async {
+      final old = GeneratedHelper().databaseForVersion(NativeDatabase(file), 4);
+      for (final row in [
+        "INSERT INTO sync_state VALUES ('revision', '7')",
+        "INSERT INTO sync_state VALUES ('owner', 'ana')",
+        "INSERT INTO sync_state VALUES ('last_sync', "
+            "'2026-12-15T22:29:32.000Z')",
+        "INSERT INTO pending_changes VALUES ('tasks', 'gym', 1)",
+      ]) {
+        await old.customStatement(row);
+      }
+      await old.close();
+
+      // Twice: the app can be closed before the new version is stored.
+      for (var i = 0; i < 2; i++) {
+        final db = AppDatabase(NativeDatabase(file));
+        final kept = await db.select(db.syncState).get();
+        expect({for (final row in kept) row.key}, {'owner', 'last_sync'});
+        final waiting = await db.select(db.pendingChanges).get();
+        expect([for (final row in waiting) row.rowId], ['gym']);
+        await db.customStatement('PRAGMA user_version = 4');
+        await db.close();
+      }
+    },
+  );
+
   test('migrating from 3 lists what was stored', () async {
     final old = GeneratedHelper().databaseForVersion(NativeDatabase(file), 3);
     const at = "'2026-12-15T22:29:32.000Z'";
