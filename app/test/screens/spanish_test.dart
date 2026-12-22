@@ -796,6 +796,7 @@ void main() {
             routines: routines,
             settings: SettingsRepository(db),
             now: () => now,
+            emailCodes: false,
           ),
           ['Abriendo tu día', 'Abriendo tus rutinas', 'Abriendo tu biblioteca'],
         ),

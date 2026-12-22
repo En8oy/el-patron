@@ -45,6 +45,7 @@ class HomeScreen extends StatefulWidget {
     required this.routines,
     required this.settings,
     required this.now,
+    required this.emailCodes,
   });
 
   final Account account;
@@ -52,6 +53,9 @@ class HomeScreen extends StatefulWidget {
   final RoutineRepository routines;
   final SettingsRepository settings;
   final DateTime Function() now;
+
+  /// Whether signing in again offers to recover the password with a code.
+  final bool emailCodes;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -76,7 +80,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mayLeave && mounted) setState(() => _current = section);
   }
 
-  void _signInAgain() => openSignInAgain(context, widget.account, widget.now);
+  void _signInAgain() => openSignInAgain(
+    context,
+    widget.account,
+    widget.now,
+    emailCodes: widget.emailCodes,
+  );
 
   void _back() {
     // The form beside the library closes itself first.

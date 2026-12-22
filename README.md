@@ -12,6 +12,12 @@ The app needs an account, so that your phone and your PC have the same tasks and
 routines. You sign in with Google, or with an email and a password of 8 to 72
 characters.
 
+Creating an account with an email, and recovering a password, need emails with
+a code, which the hosted project does not send yet. Until then the app offers
+only Google and signing in to an account that already exists. A build with
+`--dart-define=EMAIL_CODES=true` offers both, once the project sends those
+emails: [steps 5 and 6 of the setup](docs/supabase-setup.md#5-set-up-your-own-email-service).
+
 - Only the first sign-in on a device needs internet. After it the app works with
   or without it, and sends your changes when it can.
 - Signing out deletes the tasks and routines from that device, after sending to
@@ -59,8 +65,11 @@ npx supabase@3.7.0 status    # shows the publishable key
 Then, from the `app` folder, with that key, which begins with `sb_publishable_`:
 
 ```sh
-flutter run -d linux --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_KEY=<publishable key>
+flutter run -d linux --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_KEY=<publishable key> --dart-define=EMAIL_CODES=true
 ```
+
+Keep `EMAIL_CODES=true`: without it the app offers no way to create an account
+with an email, and the local server has no Google.
 
 On an Android phone or emulator that address is the device itself, so send its
 port to your PC first:

@@ -27,12 +27,18 @@ class SignInScreen extends StatefulWidget {
     super.key,
     required this.auth,
     required this.now,
+    required this.emailCodes,
     this.email,
     this.onBack,
   });
 
   final AuthApi auth;
   final DateTime Function() now;
+
+  /// Whether accounts can be created and passwords recovered with a code sent
+  /// by email. Without them only an account that exists can sign in with its
+  /// password, and nothing leads to a code.
+  final bool emailCodes;
 
   /// The email of the account that owns the data, to sign in again. Then no
   /// other account is offered.
@@ -106,7 +112,7 @@ class _SignInScreenState extends State<SignInScreen> {
       await action();
     } on AuthRefused catch (refused) {
       if (refused.problem == AuthProblem.cancelled && _gaveUp) return;
-      _showProblem(_fieldOf(refused.problem), refused.problem.textIn);
+      _showProblem(_fieldOf(refused.problem), _textOf(refused.problem));
     } catch (error, stack) {
       // Only its kind, in case it repeats what was typed.
       logAccountFailure(error.runtimeType, stack);
@@ -115,6 +121,17 @@ class _SignInScreenState extends State<SignInScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  /// What to do about [problem], without recovering or confirming when there
+  /// are no codes.
+  String Function(AppTexts) _textOf(AuthProblem problem) => switch ((
+    problem,
+    widget.emailCodes,
+  )) {
+    (AuthProblem.wrongPassword, false) => (t) => t.wrongPasswordWithoutCodes,
+    (AuthProblem.notConfirmed, false) => (t) => t.notConfirmedWithoutCodes,
+    _ => problem.textIn,
+  };
 
   static _Field? _fieldOf(AuthProblem problem) => switch (problem) {
     AuthProblem.invalidEmail => _Field.email,
@@ -228,7 +245,9 @@ class _SignInScreenState extends State<SignInScreen> {
         await widget.auth.signIn(email, _password.text);
         _offerToSave();
       } on AuthRefused catch (refused) {
-        if (refused.problem != AuthProblem.notConfirmed) rethrow;
+        if (refused.problem != AuthProblem.notConfirmed || !widget.emailCodes) {
+          rethrow;
+        }
         await _confirmAgain(email);
       }
     });
@@ -376,18 +395,20 @@ class _SignInScreenState extends State<SignInScreen> {
       ..._emailField(texts),
       ..._passwordField(texts.password, _password, _signIn),
       ..._send(texts, texts.signIn, _signIn),
-      if (widget.email == null)
+      if (widget.emailCodes) ...[
+        if (widget.email == null)
+          GrowingButton(
+            label: texts.createAnAccount,
+            fills: true,
+            onPressed: () => _goTo(_Step.create),
+          ),
         GrowingButton(
-          label: texts.createAnAccount,
+          label: texts.forgotYourPassword,
+          variant: ShadButtonVariant.ghost,
           fills: true,
-          onPressed: () => _goTo(_Step.create),
+          onPressed: () => _goTo(_Step.forgot),
         ),
-      GrowingButton(
-        label: texts.forgotYourPassword,
-        variant: ShadButtonVariant.ghost,
-        fills: true,
-        onPressed: () => _goTo(_Step.forgot),
-      ),
+      ],
     ],
     _Step.create => [
       ..._emailField(texts),
@@ -518,19 +539,26 @@ class _Divider extends StatelessWidget {
 Future<void> openSignInAgain(
   BuildContext context,
   Account account,
-  DateTime Function() now,
-) => Navigator.push(
+  DateTime Function() now, {
+  required bool emailCodes,
+}) => Navigator.push(
   context,
   MaterialPageRoute<void>(
-    builder: (_) => _SignInAgain(account: account, now: now),
+    builder: (_) =>
+        _SignInAgain(account: account, now: now, emailCodes: emailCodes),
   ),
 );
 
 class _SignInAgain extends StatefulWidget {
-  const _SignInAgain({required this.account, required this.now});
+  const _SignInAgain({
+    required this.account,
+    required this.now,
+    required this.emailCodes,
+  });
 
   final Account account;
   final DateTime Function() now;
+  final bool emailCodes;
 
   @override
   State<_SignInAgain> createState() => _SignInAgainState();
@@ -568,6 +596,7 @@ class _SignInAgainState extends State<_SignInAgain> {
   Widget build(BuildContext context) => SignInScreen(
     auth: widget.account.auth,
     now: widget.now,
+    emailCodes: widget.emailCodes,
     email: _email,
     onBack: () => Navigator.pop(context),
   );

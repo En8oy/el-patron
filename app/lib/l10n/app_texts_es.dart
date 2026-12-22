@@ -1457,8 +1457,16 @@ class AppTextsEs extends AppTexts {
   String get typeTheCode => 'Escribe el código del correo.';
 
   @override
+  String get wrongPasswordWithoutCodes =>
+      'El correo o la contraseña no son correctos. Revisa los dos o continúa con Google.';
+
+  @override
   String get wrongPassword =>
       'El correo o la contraseña no son correctos. Revisa los dos o recupera tu contraseña.';
+
+  @override
+  String get notConfirmedWithoutCodes =>
+      'Este correo nunca se confirmó. Continúa con Google usando este correo.';
 
   @override
   String get notConfirmed =>

@@ -27,6 +27,7 @@ class ElPatronApp extends StatefulWidget {
     required this.database,
     required this.account,
     this.now = DateTime.now,
+    this.emailCodes = emailCodesEnabled,
   });
 
   final AppDatabase database;
@@ -35,6 +36,9 @@ class ElPatronApp extends StatefulWidget {
   final Account account;
 
   final DateTime Function() now;
+
+  /// Whether accounts can be created and passwords recovered with email codes.
+  final bool emailCodes;
 
   @override
   State<ElPatronApp> createState() => _ElPatronAppState();
@@ -114,6 +118,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
       (_, SignedOut()) => SignInScreen(
         auth: widget.account.auth,
         now: widget.now,
+        emailCodes: widget.emailCodes,
       ),
       // Without a session the data is still theirs.
       (_, SignedIn() || SessionExpired()) => HomeScreen(
@@ -122,6 +127,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
         routines: _routines,
         settings: _settings,
         now: widget.now,
+        emailCodes: widget.emailCodes,
       ),
     },
   );

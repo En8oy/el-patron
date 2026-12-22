@@ -1085,9 +1085,17 @@
   "continueInBrowser": "Continue in the browser, and come back here when you finish.",
   "typeYourPassword": "Type your password.",
   "typeTheCode": "Type the code from the email.",
+  "wrongPasswordWithoutCodes": "That email or password is not right. Check both, or continue with Google.",
+  "@wrongPasswordWithoutCodes": {
+    "description": "When accounts cannot get email codes, so there is no recovery. It must not say which of them"
+  },
   "wrongPassword": "That email or password is not right. Check both, or recover your password.",
   "@wrongPassword": {
     "description": "It must not say which of them"
+  },
+  "notConfirmedWithoutCodes": "This email was never confirmed. Continue with Google using this email.",
+  "@notConfirmedWithoutCodes": {
+    "description": "When accounts cannot get email codes"
   },
   "notConfirmed": "This email was never confirmed. Type its code, or ask for another.",
   "wrongCode": "That code is wrong or no longer works. Check the last email, or ask for another code.",

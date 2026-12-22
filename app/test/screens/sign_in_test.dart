@@ -62,6 +62,7 @@ void main() {
     double textScale = 1,
     Future<void> Function()? before,
     Person? session,
+    bool emailCodes = true,
   }) => testWidgets(name, (tester) async {
     setView(tester, size: size, textScale: textScale);
     tester.platformDispatcher.localesTestValue = [locale];
@@ -81,6 +82,7 @@ void main() {
         database: db,
         account: account,
         now: () => tester.binding.clock.now(),
+        emailCodes: emailCodes,
       ),
     );
     await tester.pumpAndSettle();
@@ -295,6 +297,91 @@ void main() {
       await tapText(tester, 'Confirm');
       expectHome();
     });
+  });
+
+  group('without email codes', () {
+    testSignIn(
+      'signs in with an email and its password, or with Google',
+      emailCodes: false,
+      before: () async => accounts.create(email),
+      (tester) async {
+        expect(find.text('Continue with Google'), findsOneWidget);
+        expect(find.text('Create an account'), findsNothing);
+        expect(find.text('Forgot your password?'), findsNothing);
+        await signIn(tester);
+        expectHome();
+      },
+    );
+
+    testSignIn('a wrong password offers no recovery', emailCodes: false, (
+      tester,
+    ) async {
+      await signIn(tester);
+      expectProblem(
+        tester,
+        'That email or password is not right. Check both, or continue with '
+        'Google.',
+      );
+      expect(find.text('Forgot your password?'), findsNothing);
+    });
+
+    testSignIn(
+      'an email that was never confirmed gets no code',
+      emailCodes: false,
+      before: () => auth.signUp(email, 'password'),
+      (tester) async {
+        await signIn(tester);
+        expect(auth.sent, [email]);
+        expectProblem(
+          tester,
+          'This email was never confirmed. Continue with Google using this '
+          'email.',
+        );
+        expect(find.text('Code'), findsNothing);
+        expect(find.byType(HomeScreen), findsNothing);
+      },
+    );
+
+    testSignIn(
+      'signing in again offers no recovery',
+      emailCodes: false,
+      before: () async {
+        accounts.create(email);
+        await store.setOwner('person-1', email);
+      },
+      (tester) async {
+        await tapText(tester, 'Sign in again to sync');
+        expect(find.text('Forgot your password?'), findsNothing);
+        await type(tester, 'Password', 'password');
+        await tapText(tester, 'Sign in');
+        expect(account.state.value, isA<SignedIn>());
+      },
+    );
+
+    for (final locale in [english, spanish]) {
+      testSignIn(
+        'fits at 320 px and 2.0 text in ${locale.languageCode}',
+        emailCodes: false,
+        locale: locale,
+        size: narrow,
+        textScale: 2,
+        before: () => auth.signUp(email, 'password'),
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          final t = textsIn(locale.languageCode);
+          await expectFits(tester);
+          await type(tester, t.email, email);
+          await type(tester, t.password, 'wrong');
+          await tapText(tester, t.signIn);
+          await expectFits(tester);
+          await type(tester, t.password, 'password');
+          await tapText(tester, t.signIn);
+          expect(find.byType(ProblemNotice).hitTestable(), findsOneWidget);
+          await expectFits(tester);
+          semantics.dispose();
+        },
+      );
+    }
   });
 
   group('two quick touches send one request', () {

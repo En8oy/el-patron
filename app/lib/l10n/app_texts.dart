@@ -2344,11 +2344,23 @@ abstract class AppTexts {
   /// **'Type the code from the email.'**
   String get typeTheCode;
 
+  /// When accounts cannot get email codes, so there is no recovery. It must not say which of them
+  ///
+  /// In en, this message translates to:
+  /// **'That email or password is not right. Check both, or continue with Google.'**
+  String get wrongPasswordWithoutCodes;
+
   /// It must not say which of them
   ///
   /// In en, this message translates to:
   /// **'That email or password is not right. Check both, or recover your password.'**
   String get wrongPassword;
+
+  /// When accounts cannot get email codes
+  ///
+  /// In en, this message translates to:
+  /// **'This email was never confirmed. Continue with Google using this email.'**
+  String get notConfirmedWithoutCodes;
 
   /// No description provided for @notConfirmed.
   ///
