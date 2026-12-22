@@ -51,6 +51,11 @@ class LibraryScreenState extends State<LibraryScreen> {
   /// The tasks as last read, which the open form follows.
   List<Task> _listed = const [];
 
+  /// The open task as it was last listed, which a form keeps when the task is
+  /// deleted elsewhere. Then what was not touched does not go back to older
+  /// values.
+  Task? _lastListed;
+
   /// Opens the form of [task], or of a new one.
   Future<void> _edit(Task? task) async {
     if (MediaQuery.widthOf(context) < wideWindow) {
@@ -286,13 +291,15 @@ class LibraryScreenState extends State<LibraryScreen> {
   Widget _editor(_Open open, bool wide) {
     final title = open.task?.name ?? context.texts.newTask;
     final opened = open.task;
+    if (opened != null) {
+      final listed = _listed.firstWhereOrNull((t) => t.id == opened.id);
+      if (listed != null || _lastListed?.id != opened.id) _lastListed = listed;
+    }
     return TaskEditor(
       key: open.editor,
       tasks: widget.tasks,
-      // As stored now; one that was deleted stays as it was.
-      task: opened == null
-          ? null
-          : _listed.firstWhereOrNull((t) => t.id == opened.id) ?? opened,
+      // As stored now; one that was deleted stays as it was last listed.
+      task: opened == null ? null : _lastListed ?? opened,
       watches: false,
       inLibrary: open.task != null,
       onClose: () => setState(() => _open = null),

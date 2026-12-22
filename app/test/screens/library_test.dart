@@ -954,6 +954,31 @@ void main() {
     }
 
     testLibrary(
+      'saves as new what a download changed before deleting it',
+      library: [gym],
+      size: desktop,
+      (tester) async {
+        await tapText(tester, 'Gym');
+        await tapText(tester, 'Study');
+        await behind(
+          tester,
+          () => tasks.save(
+            gym.copyWith(name: 'Gym at noon', goal: const Minutes(30)),
+          ),
+        );
+        await behind(tester, () => tasks.delete('gym'));
+        expect(textIn(tester, 'Name'), 'Gym at noon');
+        await tapText(tester, 'Save');
+        await tapText(tester, 'Save as new');
+        final saved = (await stored(tester)).single;
+        expect(saved.id, isNot('gym'));
+        expect(saved.name, 'Gym at noon');
+        expect(saved.goal, const Minutes(30));
+        expect(saved.type, TaskType.study);
+      },
+    );
+
+    testLibrary(
       'the question of a deleted task fits 320 px and 2x text in Spanish',
       library: [gym],
       size: const Size(320, 568),
