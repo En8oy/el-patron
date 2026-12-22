@@ -21,6 +21,21 @@ enum BandEdge {
   line,
 }
 
+/// How a style draws El Patrón.
+enum BossDrawing {
+  /// Filled shapes.
+  flat,
+
+  /// Squares.
+  pixels,
+
+  /// Outlines, like tubes of light.
+  tubes,
+
+  /// Fine limbs, a pointed brow, a monocle and a cane.
+  fine,
+}
+
 /// The fonts, sizes, shapes and effects of a style.
 class StyleDetails {
   const StyleDetails({
@@ -39,6 +54,8 @@ class StyleDetails {
     required this.surface,
     required this.tag,
     required this.bandEdge,
+    required this.boss,
+    this.capHeight = .7,
     this.bandExtraPadding = 0,
     this.buttonStrip = 0,
     this.glows = false,
@@ -76,6 +93,12 @@ class StyleDetails {
   final OutlinedBorder tag;
 
   final BandEdge bandEdge;
+
+  /// How El Patrón is drawn.
+  final BossDrawing boss;
+
+  /// The height of the capitals of the title font, in font sizes.
+  final double capHeight;
 
   /// Padding that the band has above and below, besides the usual.
   final double bandExtraPadding;
@@ -127,6 +150,7 @@ final _comic = StyleDetails(
   surface: _round(14),
   tag: const StadiumBorder(),
   bandEdge: BandEdge.none,
+  boss: BossDrawing.flat,
 );
 
 final _pixel = StyleDetails(
@@ -145,6 +169,7 @@ final _pixel = StyleDetails(
   surface: const SteppedBorder(),
   tag: _round(0),
   bandEdge: BandEdge.squares,
+  boss: BossDrawing.pixels,
   buttonStrip: 6,
 );
 
@@ -163,6 +188,7 @@ final _neon = StyleDetails(
   surface: _round(24),
   tag: const StadiumBorder(),
   bandEdge: BandEdge.glow,
+  boss: BossDrawing.tubes,
   glows: true,
 );
 
@@ -182,6 +208,8 @@ final _elegant = StyleDetails(
   surface: _round(3),
   tag: _round(3),
   bandEdge: BandEdge.line,
+  boss: BossDrawing.fine,
+  capHeight: .75,
   bandExtraPadding: 8,
 );
 
