@@ -1,8 +1,9 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:el_patron/device/routine_file.dart';
 import 'package:el_patron/domain/routine_format.dart';
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const valid = '{"format":"el-patron-routine","version":1,"name":"Mañana"}';
@@ -20,7 +21,59 @@ class LargeFile extends Fake implements XFile {
   Future<Uint8List> readAsBytes() => fail('it was read');
 }
 
+/// The chooser of the system, where the person cancels.
+class FakeChooser extends FileSelectorPlatform {
+  List<XTypeGroup>? asked;
+
+  @override
+  Future<XFile?> openFile({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async {
+    asked = acceptedTypeGroups;
+    return null;
+  }
+}
+
+/// The only filter that [chooseRoutineFile] asks for on [platform].
+Future<XTypeGroup> filterOn(TargetPlatform platform) async {
+  final chooser = FakeChooser();
+  FileSelectorPlatform.instance = chooser;
+  debugDefaultTargetPlatformOverride = platform;
+  addTearDown(() => debugDefaultTargetPlatformOverride = null);
+  await chooseRoutineFile();
+  return chooser.asked!.single;
+}
+
 void main() {
+  final system = FileSelectorPlatform.instance;
+  tearDown(() => FileSelectorPlatform.instance = system);
+
+  test('offers JSON and text files on Android', () async {
+    final filter = await filterOn(TargetPlatform.android);
+
+    expect(filter.mimeTypes, [
+      'application/json',
+      'text/plain',
+      'application/octet-stream',
+    ]);
+    expect(filter.extensions, isNull);
+  });
+
+  test('offers .json files on Linux', () async {
+    final filter = await filterOn(TargetPlatform.linux);
+
+    expect(filter.extensions, ['json']);
+    expect(filter.mimeTypes, isNull);
+  });
+
+  test('gives no file when the person cancels', () async {
+    FileSelectorPlatform.instance = FakeChooser();
+
+    expect(await chooseRoutineFile(), isNull);
+  });
+
   test('reads a routine in UTF-8', () async {
     final result = await readRoutineFile(fileOf(utf8.encode(valid)));
 

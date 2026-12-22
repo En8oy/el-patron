@@ -41,8 +41,8 @@ If saving fails, the app says that the routine was not imported, as with the oth
 
 ## 4. How it works
 
-- **Choosing:** `file_selector`, from the Flutter team, which covers the three platforms. It sits behind a small interface in `lib/device`, so that tests need no system dialog. On PC it filters by `.json`. On Android it accepts any file, because other apps often send JSON with another type; the reader refuses what is not a routine.
-- **Reading:** the size is checked against the 1 MiB of the format before reading the content. Then the bytes are decoded as UTF-8, where a failure counts as not JSON, and go to `readRoutine`, which does not change.
+- **Choosing:** `file_selector`, from the Flutter team, which covers the three platforms. It sits behind a small interface in `lib/device`, so that tests need no system dialog. On PC it filters by `.json`. On Android it filters by type: `application/json`, `text/plain` and `application/octet-stream`, because other apps send JSON as any of those. Photos and videos cannot be chosen, and the reader refuses what is not a routine.
+- **Reading:** the size is checked against the 1 MiB of the format. On PC this comes before reading the content. On Android the chooser reads the file first, so a very large file of those types can still fill the memory. Then the bytes are decoded as UTF-8, where a failure counts as not JSON, and go to `readRoutine`, which does not change.
 - **Saving:** a new method of `RoutineRepository` saves the new tasks and then the routine in one transaction: everything or nothing. The reader gives new identifiers, so it cannot touch existing rows.
 - **Sync:** an imported routine is made of ordinary rows, so it reaches the other devices of the account like any other.
 - **Texts:** in English and Spanish, one for each `FormatIssue`.
