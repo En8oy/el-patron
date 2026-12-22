@@ -199,18 +199,24 @@ class AlertSource {
 
   Look get look => _look;
 
-  /// The one chosen, or that of the system.
-  Brightness get brightness => switch (_appearance) {
-    null => WidgetsBinding.instance.platformDispatcher.platformBrightness,
+  /// The one chosen, or null to follow the system.
+  Brightness? get chosenBrightness => switch (_appearance) {
+    null => null,
     Appearance.light => Brightness.light,
     Appearance.dark => Brightness.dark,
   };
+
+  /// The one chosen, or that of the system now.
+  Brightness get brightnessNow =>
+      chosenBrightness ??
+      WidgetsBinding.instance.platformDispatcher.platformBrightness;
 
   /// What [alert] shows at [now]. See [contentOf].
   AlertContent contentAt(
     Alert alert,
     DateTime now, {
     required bool canSnooze,
+    required Brightness? brightness,
     String? last,
   }) => contentOf(
     alert,

@@ -255,6 +255,7 @@ class AlertRunner {
       alert,
       now,
       canSnooze: canSnooze,
+      brightness: _source.brightnessNow,
       last: _lastMessages[task],
     );
     if (alert.reason == AlertReason.task) {

@@ -127,6 +127,10 @@ class _ElPatronAppState extends State<ElPatronApp> {
       // It may have started without it, and nothing else would tell.
       unawaited(widget.window?.showWindow());
     }
+    if (opening == _Opening.done && widget.account.state.value is SignedOut) {
+      // A sign-out that was cut short may have left some.
+      widget.androidAlerts?.clearAll().ignore();
+    }
     if (mounted) setState(() => _opening = opening);
   }
 

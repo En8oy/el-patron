@@ -87,15 +87,21 @@ object AlertNotices {
         }
     }
 
-    /** Whether the person would see and hear an alert as a notification. */
-    fun canNotify(context: Context): Boolean {
-        val manager = managerOf(context)
-        // False too without the permission of Android 13.
-        if (!manager.areNotificationsEnabled()) return false
-        return Build.VERSION.SDK_INT < 26 ||
-            manager.getNotificationChannel(ALARM_CHANNEL)?.importance !=
+    /** Whether the person would see and hear one that covers the screen. */
+    fun canNotify(context: Context): Boolean =
+        areAllowed(context) && !isBlocked(context, ALARM_CHANNEL)
+
+    /** Whether the app may notify. False too without the permission of Android 13. */
+    fun areAllowed(context: Context) = managerOf(context).areNotificationsEnabled()
+
+    /** The first kind that alerts need and the person blocked, if there is one. */
+    fun blockedChannel(context: Context): String? =
+        listOf(ALARM_CHANNEL, NOTICE_CHANNEL).find { isBlocked(context, it) }
+
+    private fun isBlocked(context: Context, channel: String) =
+        Build.VERSION.SDK_INT >= 26 &&
+            managerOf(context).getNotificationChannel(channel)?.importance ==
             NotificationManager.IMPORTANCE_NONE
-    }
 
     /** Does nothing if they exist, except for giving them their names again. */
     fun createChannels(context: Context, state: AlarmState) {

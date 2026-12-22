@@ -47,7 +47,7 @@ class AlertContent {
         'style': final String style,
         'main': final String? main,
         'accent': final String? accent,
-        'brightness': final String brightness,
+        'brightness': final String? brightness,
       }:
         // The farthest a moment can be from the epoch. Not with [int.abs],
         // which stays negative for the smallest integer.
@@ -67,7 +67,9 @@ class AlertContent {
             main: color(main),
             accent: color(accent),
           ),
-          brightness: named(Brightness.values, brightness, (b) => b.name),
+          brightness: brightness == null
+              ? null
+              : named<Brightness>(Brightness.values, brightness, (b) => b.name),
         );
       default:
         throw const FormatException('Not an alert');
@@ -89,7 +91,9 @@ class AlertContent {
   final bool canSnooze;
   final AppLanguage language;
   final Look look;
-  final Brightness brightness;
+
+  /// Null to follow the system when it is shown.
+  final Brightness? brightness;
 
   /// The same, with another message.
   AlertContent saying(String message) => AlertContent(
@@ -115,7 +119,7 @@ class AlertContent {
     'style': look.style.code,
     'main': look.main?.code,
     'accent': look.accent?.code,
-    'brightness': brightness.name,
+    'brightness': brightness?.name,
   });
 }
 
@@ -150,7 +154,7 @@ AlertContent contentOf(
   required DateTime now,
   required bool canSnooze,
   required Look look,
-  required Brightness brightness,
+  required Brightness? brightness,
   String? last,
   Random? random,
 }) {

@@ -170,6 +170,34 @@ void main() {
     await closeApp(tester);
   });
 
+  for (final (state, cleared) in [
+    (const SignedOut(), 1),
+    (const SignedIn(ana), 0),
+    (const SessionExpired('ana@example.com'), 0),
+  ]) {
+    testWidgets(
+      'opening as ${state.runtimeType} takes away $cleared times what '
+      'a sign-out cut short left',
+      (tester) async {
+        setView(tester);
+        android = FakeAndroid(tester.binding);
+        addTearDown(() => android.close());
+        db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        await tester.pumpWidget(
+          signedInApp(
+            db,
+            account: FakeAccount(state: state),
+            androidAlerts: AndroidAlerts(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(android.cleared, cleared);
+        await closeApp(tester);
+      },
+    );
+  }
+
   testWidgets('signing out takes the alerts away', (tester) async {
     await open(tester);
     expect(android.cleared, 0);

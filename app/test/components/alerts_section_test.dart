@@ -532,6 +532,7 @@ void main() {
         en().permissionFullScreen,
         en().permissionOverlay,
         en().permissionBattery,
+        en().permissionExactAlarms,
       ];
       for (final (i, permission) in AlertPermission.values.indexed) {
         expect(find.text(names[i]), findsOneWidget);

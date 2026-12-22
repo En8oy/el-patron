@@ -187,6 +187,19 @@ void main() {
       });
     }
 
+    scenario('leaves to Android whether each one is light or dark, unless the '
+        'person chose', () {
+      Set<Brightness?> looks() => {
+        for (final alert in android.lists.last) alert.content.brightness,
+      };
+      play([_entry('a')]);
+      start();
+      expect(looks(), {null});
+      run(() => settings.setAppearance(Appearance.light));
+      async.elapse(_second);
+      expect(looks(), {Brightness.light});
+    });
+
     scenario('sends them once for several changes in a second', () {
       play([_entry('a')]);
       start();
@@ -420,7 +433,13 @@ void main() {
     });
 
     test('names the permissions as Android does', () async {
-      android.missing = ['notifications', 'fullScreen', 'overlay', 'battery'];
+      android.missing = [
+        'notifications',
+        'fullScreen',
+        'overlay',
+        'battery',
+        'exactAlarms',
+      ];
       expect(await alerts.missing(), AlertPermission.values);
       // One that this version does not know.
       android.missing = ['overlay', 'other'];

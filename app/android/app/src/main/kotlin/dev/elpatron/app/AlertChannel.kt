@@ -2,6 +2,7 @@ package dev.elpatron.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -105,24 +106,37 @@ class AlertChannel(private val activity: Activity, messenger: BinaryMessenger) {
         val manager = context.getSystemService(NotificationManager::class.java)
         val power = context.getSystemService(PowerManager::class.java)
         return buildList {
-            if (!AlertNotices.canNotify(context)) add("notifications")
+            if (!AlertNotices.areAllowed(context) || AlertNotices.blockedChannel(context) != null) {
+                add("notifications")
+            }
             if (Build.VERSION.SDK_INT >= 34 && !manager.canUseFullScreenIntent()) add("fullScreen")
             if (!Settings.canDrawOverlays(context)) add("overlay")
             if (!power.isIgnoringBatteryOptimizations(context.packageName)) add("battery")
+            // Later USE_EXACT_ALARM gives it, and before nobody asked.
+            if (Build.VERSION.SDK_INT in 31..32) {
+                val alarms = context.getSystemService(AlarmManager::class.java)
+                if (!alarms.canScheduleExactAlarms()) add("exactAlarms")
+            }
         }
     }
 
     private fun open(permission: String) {
         val app = Uri.parse("package:${context.packageName}")
         when (permission) {
-            "notifications" ->
-                if (Build.VERSION.SDK_INT >= 33 && isFirstQuestion()) {
+            "notifications" -> {
+                // Only with the app allowed: its page is above the one of a kind.
+                val blocked =
+                    if (AlertNotices.areAllowed(context)) AlertNotices.blockedChannel(context) else null
+                if (Build.VERSION.SDK_INT >= 26 && blocked != null) {
+                    openChannelSettings(blocked)
+                } else if (Build.VERSION.SDK_INT >= 33 && isFirstQuestion()) {
                     activity.requestPermissions(
                         arrayOf(Manifest.permission.POST_NOTIFICATIONS), PERMISSION_REQUEST,
                     )
                 } else {
                     openNotificationSettings(app)
                 }
+            }
             "fullScreen" ->
                 if (Build.VERSION.SDK_INT >= 34) {
                     activity.startActivity(
@@ -135,8 +149,20 @@ class AlertChannel(private val activity: Activity, messenger: BinaryMessenger) {
                 activity.startActivity(
                     Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
                 )
+            "exactAlarms" ->
+                if (Build.VERSION.SDK_INT >= 31) {
+                    activity.startActivity(
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, app),
+                    )
+                }
         }
     }
+
+    private fun openChannelSettings(channel: String) = activity.startActivity(
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, channel),
+    )
 
     private fun openNotificationSettings(app: Uri) = activity.startActivity(
         if (Build.VERSION.SDK_INT >= 26) {

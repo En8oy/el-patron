@@ -4,7 +4,13 @@ import '../device/autostart.dart';
 import 'alert_content.dart';
 
 /// What can keep alerts from working until the person allows it.
-enum AlertPermission { notifications, fullScreen, overlay, battery }
+enum AlertPermission {
+  notifications,
+  fullScreen,
+  overlay,
+  battery,
+  exactAlarms,
+}
 
 /// Looks after the permissions that alerts need, where there are any to give.
 abstract class AlertPermissions {

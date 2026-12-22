@@ -313,6 +313,7 @@ class AlertsSectionState extends State<AlertsSection>
       AlertPermission.fullScreen => texts.permissionFullScreen,
       AlertPermission.overlay => texts.permissionOverlay,
       AlertPermission.battery => texts.permissionBattery,
+      AlertPermission.exactAlarms => texts.permissionExactAlarms,
     };
     return ProblemNotice(
       problem,

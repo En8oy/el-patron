@@ -81,7 +81,10 @@ class AlertApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ShadApp(
     title: appName,
-    theme: patronTheme(content.brightness, content.look),
+    theme: patronTheme(
+      content.brightness ?? MediaQuery.platformBrightnessOf(context),
+      content.look,
+    ),
     locale: Locale(content.language.code),
     supportedLocales: AppTexts.supportedLocales,
     localizationsDelegates: const [AppTexts.delegate],

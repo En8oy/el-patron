@@ -3106,6 +3106,12 @@ abstract class AppTexts {
   /// **'The battery saver can stop alerts.'**
   String get permissionBattery;
 
+  /// Android: a missing permission
+  ///
+  /// In en, this message translates to:
+  /// **'Alarms at an exact time are not allowed.'**
+  String get permissionExactAlarms;
+
   /// Android: a button that opens where a missing permission is allowed
   ///
   /// In en, this message translates to:
@@ -3136,17 +3142,17 @@ abstract class AppTexts {
   /// **'Alerts can fail: a permission is missing.'**
   String get alertsCanFail;
 
-  /// A button that goes to the Settings section
-  ///
-  /// In en, this message translates to:
-  /// **'Open Settings'**
-  String get openSettings;
-
   /// Linux: a notice in Today and in Settings, while the desktop has nothing that shows notifications
   ///
   /// In en, this message translates to:
   /// **'Alerts can fail: this PC does not show notifications.'**
   String get alertsCannotNotify;
+
+  /// A button that goes to the Settings section
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get openSettings;
 
   /// Android: a kind of notification, in the settings of the system
   ///

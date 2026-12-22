@@ -1400,6 +1400,10 @@
   "@permissionBattery": {
     "description": "Android: a missing permission"
   },
+  "permissionExactAlarms": "Alarms at an exact time are not allowed.",
+  "@permissionExactAlarms": {
+    "description": "Android: a missing permission"
+  },
   "fixPermission": "Fix",
   "@fixPermission": {
     "description": "Android: a button that opens where a missing permission is allowed"
@@ -1417,13 +1421,13 @@
   "@alertsCanFail": {
     "description": "A notice in Today"
   },
-  "openSettings": "Open Settings",
-  "@openSettings": {
-    "description": "A button that goes to the Settings section"
-  },
   "alertsCannotNotify": "Alerts can fail: this PC does not show notifications.",
   "@alertsCannotNotify": {
     "description": "Linux: a notice in Today and in Settings, while the desktop has nothing that shows notifications"
+  },
+  "openSettings": "Open Settings",
+  "@openSettings": {
+    "description": "A button that goes to the Settings section"
   },
   "alertsChannel": "Alerts that cover the screen",
   "@alertsChannel": {

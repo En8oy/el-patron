@@ -292,6 +292,8 @@ class AlertPlanner with WidgetsBindingObserver {
         alert,
         at,
         canSnooze: style == AlertStyle.fullScreen,
+        // The system may be another by then.
+        brightness: _source.chosenBrightness,
         last: messages[task?.id],
       );
       if (shown?.id == alert.id && shown!.language == content.language) {
@@ -334,6 +336,7 @@ class AlertPlanner with WidgetsBindingObserver {
               alert,
               alert.at.add(Duration(minutes: late)),
               canSnooze: false,
+              brightness: null,
             )
             .message,
     ];
@@ -355,7 +358,7 @@ class AlertPlanner with WidgetsBindingObserver {
         canSnooze: false,
         language: languageOf(texts),
         look: _source.look,
-        brightness: _source.brightness,
+        brightness: _source.chosenBrightness,
       ),
       style: AlertStyle.notification,
     );

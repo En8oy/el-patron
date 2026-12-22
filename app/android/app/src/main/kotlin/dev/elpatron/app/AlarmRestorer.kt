@@ -5,8 +5,9 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * Android forgets the alarms when the phone restarts, and they are for another
- * moment when the clock or the time zone changes.
+ * Android forgets the alarms when the phone restarts, or while the person
+ * forbids exact ones on Android 12. They are for another moment when the clock
+ * or the time zone changes.
  *
  * After a restart, Android only calls it once the person unlocks the phone for
  * the first time, which is also when the file can be read. What was due before

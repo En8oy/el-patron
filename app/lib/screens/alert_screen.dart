@@ -66,7 +66,10 @@ class _AlertScreenState extends State<AlertScreen> {
     return StyleScope(
       details: detailsOf(content.look.style),
       child: ShadTheme(
-        data: patronTheme(content.brightness, content.look),
+        data: patronTheme(
+          content.brightness ?? ShadTheme.of(context).brightness,
+          content.look,
+        ),
         child: Localizations.override(
           context: context,
           locale: Locale(content.language.code),

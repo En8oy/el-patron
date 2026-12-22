@@ -1950,6 +1950,10 @@ class AppTextsEs extends AppTexts {
       'El ahorro de batería puede detener las alertas.';
 
   @override
+  String get permissionExactAlarms =>
+      'No se permiten alarmas a una hora exacta.';
+
+  @override
   String get fixPermission => 'Arreglar';
 
   @override
@@ -1966,13 +1970,13 @@ class AppTextsEs extends AppTexts {
   String get alertsCanFail => 'Las alertas pueden fallar: falta un permiso.';
 
   @override
-  String get openSettings => 'Abrir Ajustes';
-
-  @override
-  @override
   String get alertsCannotNotify =>
       'Las alertas pueden fallar: esta PC no muestra notificaciones.';
 
+  @override
+  String get openSettings => 'Abrir Ajustes';
+
+  @override
   String get alertsChannel => 'Alertas que cubren la pantalla';
 
   @override

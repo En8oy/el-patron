@@ -8,6 +8,7 @@ import 'package:el_patron/domain/look.dart';
 import 'package:el_patron/screens/alert_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/harness.dart';
 
@@ -139,6 +140,22 @@ void main() {
       expect(answers.last, {
         'answer': {'id': 'water', 'answer': 'start'},
       });
+      await closeApp(tester);
+    });
+
+    testWidgets('follows the system when nothing was chosen', (tester) async {
+      Brightness shown() =>
+          ShadTheme.of(tester.element(find.byType(AlertScreen))).brightness;
+      setBrightness(tester, Brightness.dark);
+      asked = _content.toJson().replaceFirst('"dark"', 'null');
+      await open(tester);
+      expect(shown(), Brightness.dark);
+      tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      await tester.pumpAndSettle();
+      expect(shown(), Brightness.light);
+      // One that was chosen stays.
+      await show(tester, _content.toJson());
+      expect(shown(), Brightness.dark);
       await closeApp(tester);
     });
 

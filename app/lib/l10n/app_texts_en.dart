@@ -1938,6 +1938,10 @@ class AppTextsEn extends AppTexts {
   String get permissionBattery => 'The battery saver can stop alerts.';
 
   @override
+  String get permissionExactAlarms =>
+      'Alarms at an exact time are not allowed.';
+
+  @override
   String get fixPermission => 'Fix';
 
   @override
@@ -1954,13 +1958,13 @@ class AppTextsEn extends AppTexts {
   String get alertsCanFail => 'Alerts can fail: a permission is missing.';
 
   @override
-  String get openSettings => 'Open Settings';
-
-  @override
-  @override
   String get alertsCannotNotify =>
       'Alerts can fail: this PC does not show notifications.';
 
+  @override
+  String get openSettings => 'Open Settings';
+
+  @override
   String get alertsChannel => 'Alerts that cover the screen';
 
   @override
