@@ -30,7 +30,7 @@ extension FrequencyText on Frequency {
 extension ScheduleText on Schedule {
   /// The days and times, such as "Mon to Fri, at 17:30".
   String textIn(AppTexts t) =>
-      [?_days(weekdays, t), frequency.textIn(t)].join(', ').capitalized;
+      [?daysText(weekdays, t), frequency.textIn(t)].join(', ').capitalized;
 }
 
 extension on Window {
@@ -57,7 +57,8 @@ DateTime _dayOn(int weekday) => DateTime(2024, 1, weekday);
 String _interval(int minutes, AppTexts t) =>
     minutes % 60 == 0 ? t.everyHours(minutes ~/ 60) : t.everyMinutes(minutes);
 
-String? _days(Set<int> weekdays, AppTexts t) {
+/// The days, such as "Mon to Fri" or "every day". Null when there is none.
+String? daysText(Set<int> weekdays, AppTexts t) {
   if (weekdays.isEmpty) return null;
   if (weekdays.length == 7) return t.everyDay;
   final days = weekdays.toList()..sort();

@@ -107,10 +107,11 @@ describes them.
 
 ## Routines as files
 
-[The routine format](docs/routine-format.md) explains the JSON that describes a
-routine, for a person or an AI to write one. The app has the code that reads,
-checks and writes it, in `app/lib/domain/routine_format.dart`, but no button
-uses it yet.
+In Routines, Import reads a routine from a JSON file. You see how many tasks it
+has and on which days, and it is added as a new routine: nothing you have
+changes. A file that cannot be used says what to correct.
+[The routine format](docs/routine-format.md) explains that JSON, for a person or
+an AI to write one.
 
 ## Languages
 
