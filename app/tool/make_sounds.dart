@@ -1,4 +1,4 @@
-// Writes the sounds of a supervision to assets/sounds. Run it from `app`:
+// Writes the sounds of a supervision and of an alert to assets/sounds. Run it from `app`:
 //
 //   dart run tool/make_sounds.dart
 //
@@ -16,12 +16,14 @@ const _rate = 44100;
 const _peak = 0.8;
 
 /// A tone of [hz] that lasts [seconds], with a short fade in and an
-/// exponential fade out. A little of the second harmonic warms it up.
+/// exponential fade out, of [decay]. A little of the second harmonic warms it
+/// up.
 List<double> _tone(
   double hz,
   double seconds, {
   double attack = 0.006,
   double warmth = 0.25,
+  double decay = 4,
 }) {
   final count = (seconds * _rate).round();
   return [
@@ -29,8 +31,11 @@ List<double> _tone(
       () {
         final t = i / _rate;
         final fadeIn = math.min(1.0, t / attack);
-        // Reaches about 2% at the end, so that it never ends with a click.
-        final fadeOut = math.exp(-4 * i / count);
+        // With 4 it reaches about 2% at the end. The last 10 ms go down to
+        // nothing, so that a slower one does not end with a click either.
+        final fadeOut =
+            math.exp(-decay * i / count) *
+            (decay < 4 ? math.min(1.0, (count - i) / (0.01 * _rate)) : 1);
         final wave =
             math.sin(2 * math.pi * hz * t) +
             warmth * math.sin(4 * math.pi * hz * t);
@@ -110,6 +115,19 @@ Map<String, Uint8List> buildSounds() => {
       _tone(783.99, 0.14),
       _silence(0.04),
       _tone(1046.5, 0.6),
+    ]),
+  ),
+  // An alarm clock: three times four high beeps that barely decay, to be heard
+  // with the volume low. It lasts almost until it comes again, 3 seconds later.
+  'alert': _wav(
+    _join([
+      for (var time = 0; time < 3; time++) ...[
+        if (time > 0) _silence(0.28),
+        for (var beep = 0; beep < 4; beep++) ...[
+          _tone(beep.isEven ? 1046.5 : 1318.5, 0.13, warmth: 0.5, decay: 0.5),
+          if (beep < 3) _silence(0.05),
+        ],
+      ],
     ]),
   ),
 };

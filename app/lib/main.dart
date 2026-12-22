@@ -76,12 +76,13 @@ LinuxAlerts _linuxAlerts(
   LinuxDesktop desktop,
   AppDatabase database,
   Account account,
-  SupervisionDevice device,
+  SystemDevice device,
 ) {
   LinuxBackground(desktop, SettingsRepository(database), account.state).start();
   return LinuxAlerts(
     desktop,
     launch: alertLauncher(Platform.resolvedExecutable),
-    ring: () => device.play(Cue.insists),
+    ring: () => device.play(Cue.alert),
+    hush: () => device.hush(Cue.alert),
   );
 }

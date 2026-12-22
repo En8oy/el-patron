@@ -73,6 +73,7 @@ void main() {
   late FakeLinuxDesktop desktop;
   late List<_FakeProcess> processes;
   late int rings;
+  late int hushes;
   late LinuxAlerts alerts;
 
   /// How long the next processes take to start.
@@ -85,6 +86,7 @@ void main() {
     desktop = FakeLinuxDesktop()..monitors = [7, 8];
     processes = [];
     rings = 0;
+    hushes = 0;
     starting = Duration.zero;
     broken = false;
     alerts = LinuxAlerts(
@@ -97,6 +99,7 @@ void main() {
         return process;
       },
       ring: () async => rings++,
+      hush: () async => hushes++,
     );
   });
 
@@ -146,6 +149,7 @@ void main() {
         ring: () async {
           if (broken) throw Exception('no plug-in');
         },
+        hush: () async {},
       );
       fakeAsync((time) {
         expect(tried(time, alerts), isFalse);
@@ -453,6 +457,29 @@ void main() {
       });
     });
 
+    test('its answer cuts the sound short, also one that was loading', () {
+      late Completer<void> loading;
+      alerts = LinuxAlerts(
+        desktop,
+        launch: (monitor, content) async {
+          final process = _FakeProcess(monitor, content);
+          processes.add(process);
+          return process;
+        },
+        ring: () => (loading = Completer()).future,
+        hush: () async => hushes++,
+      );
+      covering((time, answer) {
+        processes.first.end(10);
+        time.flushMicrotasks();
+        expect(answer(), AlertAnswer.start);
+        expect(hushes, 0);
+        loading.complete();
+        time.flushMicrotasks();
+        expect(hushes, 1);
+      });
+    });
+
     test('a sound that fails changes nothing', () {
       alerts = LinuxAlerts(
         desktop,
@@ -462,6 +489,7 @@ void main() {
           return process;
         },
         ring: () => Future.error(StateError('no sound')),
+        hush: () => Future.error(StateError('no sound')),
       );
       covering((time, answer) {
         time.elapse(const Duration(seconds: 10));

@@ -40,6 +40,7 @@ void main() {
 
   /// The sounds that are playing: each one ends with its function.
   late List<void Function()> sounding;
+  late int stops;
   late SystemDevice device;
 
   setUp(() {
@@ -47,6 +48,7 @@ void main() {
     calls = [];
     answers = {};
     sounding = [];
+    stops = 0;
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       return answers[call.method]?.call();
@@ -68,6 +70,8 @@ void main() {
             );
           case 'setSourceUrl':
             events[id]!.success({'event': 'audio.onPrepared', 'value': true});
+          case 'stop':
+            stops++;
           case 'resume':
             sounding.add(
               () => events[id]!.success({'event': 'audio.onComplete'}),
@@ -190,6 +194,7 @@ void main() {
     (Cue.restStarts, [0, 250, 150, 250]),
     (Cue.insists, [0, 900]),
     (Cue.finished, [0, 300, 150, 300, 150, 300]),
+    (Cue.alert, [0, 900]),
   ]) {
     test('${cue.name} vibrates and sounds', () async {
       unawaited(device.play(cue));
@@ -201,6 +206,15 @@ void main() {
       expect(sounding, hasLength(1));
     });
   }
+
+  test('hush stops a sound, and nothing if it never sounded', () async {
+    await device.hush(Cue.alert);
+    expect(stops, 0);
+    await device.play(Cue.alert);
+    final before = stops;
+    await device.hush(Cue.alert);
+    expect(stops, before + 1);
+  });
 
   test('it vibrates also when the sound fails', () async {
     messenger.setMockMethodCallHandler(players, null);

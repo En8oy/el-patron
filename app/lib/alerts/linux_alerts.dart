@@ -147,7 +147,12 @@ class _Keeper {
 /// Shows alerts on Linux: a process of this same program covers each monitor,
 /// and this one sounds and notifies.
 class LinuxAlerts implements AlertDevice {
-  LinuxAlerts(this._desktop, {required this._launch, required this._ring}) {
+  LinuxAlerts(
+    this._desktop, {
+    required this._launch,
+    required this._ring,
+    required this._hush,
+  }) {
     _desktop.forgotten.listen((number) => unawaited(_forget(number)));
   }
 
@@ -166,6 +171,12 @@ class LinuxAlerts implements AlertDevice {
 
   /// Sounds once.
   final Future<void> Function() _ring;
+
+  /// Cuts that sound short.
+  final Future<void> Function() _hush;
+
+  /// The last sound, which may still be loading.
+  Future<void> _ringing = Future.value();
 
   _Covering? _covering;
 
@@ -209,17 +220,27 @@ class LinuxAlerts implements AlertDevice {
   }
 
   Timer _startSound() {
-    void ring() => unawaited(
-      _ring().catchError((_) {
-        _soundFailed = true;
-      }),
-    );
+    void ring() => _ringing = _ring().catchError((_) {
+      _soundFailed = true;
+    });
     ring();
     var rings = 1;
     return Timer.periodic(_ringEvery, (timer) {
       ring();
       if (++rings == _rings) timer.cancel();
     });
+  }
+
+  /// Stopped while it loads, a sound would start later.
+  Future<void> _silence() async {
+    await _ringing;
+    // The next alert may be ringing already.
+    if (_covering != null) return;
+    try {
+      await _hush();
+    } catch (_) {
+      // It ends by itself.
+    }
   }
 
   /// Reads the monitors again once they stop changing: they come and go
@@ -307,6 +328,7 @@ class LinuxAlerts implements AlertDevice {
     _covering = null;
     covering.limit.cancel();
     covering.sound.cancel();
+    unawaited(_silence());
     covering.settling?.cancel();
     unawaited(covering.changes.cancel());
     for (final keeper in covering.keepers.values) {
