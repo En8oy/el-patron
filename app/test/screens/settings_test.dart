@@ -38,11 +38,15 @@ const spanish = Locale('es', 'MX');
 /// A language the app will never speak.
 const unknown = Locale('xx');
 
-/// Keeps the reads of the language waiting until [answer].
-class _SlowLanguage extends QueryInterceptor {
+/// Keeps the reads of one setting waiting until [answer].
+class _SlowRead extends QueryInterceptor {
+  _SlowRead(this.key);
+
+  final String key;
+
   final _gate = Completer<void>();
 
-  /// Whether the language has been read for.
+  /// Whether it has been read for.
   bool asked = false;
 
   void answer() {
@@ -55,7 +59,7 @@ class _SlowLanguage extends QueryInterceptor {
     String statement,
     List<Object?> args,
   ) async {
-    if (args.contains('language')) {
+    if (args.contains(key)) {
       asked = true;
       await _gate.future;
     }
@@ -67,12 +71,7 @@ class _SlowLanguage extends QueryInterceptor {
 Finder item(String section) => find.byKey(ValueKey('go to $section'));
 
 void main() {
-  setUpAll(() async {
-    for (final style in PatronStyle.values) {
-      await loadTitleFont(style);
-      await loadBodyFont(style);
-    }
-  });
+  setUpAll(loadStyleFonts);
 
   late AppDatabase db;
   late SettingsRepository settings;
@@ -565,7 +564,7 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     // The language is read after the look, so that frames are drawn between.
-    final language = _SlowLanguage();
+    final language = _SlowRead('language');
     await tester.runAsync(() async {
       await db.close();
       db = AppDatabase(NativeDatabase.memory().interceptWith(language));
@@ -605,6 +604,31 @@ void main() {
     expect(waited, greaterThanOrEqualTo(3));
     expect(find.byType(ScreenBand), findsOneWidget);
     await tester.pumpAndSettle();
+  });
+
+  testSettings('shows no frame until it knows the look', (tester) async {
+    final look = _SlowRead('style');
+    await tester.runAsync(() async {
+      await db.close();
+      db = AppDatabase(NativeDatabase.memory().interceptWith(look));
+      await SettingsRepository(db).setStyle(PatronStyle.neon);
+    });
+    // As when the app starts: the frames of the tests before do not count.
+    tester.binding.resetFirstFrameSent();
+
+    await tester.pumpWidget(signedInApp(db));
+    for (var frame = 0; frame < 100 && !look.asked; frame++) {
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+    expect(look.asked, isTrue);
+    await tester.pump(const Duration(milliseconds: 1));
+    // What the system shows while an app starts stays, not comic.
+    expect(tester.binding.sendFramesToEngine, isFalse);
+
+    look.answer();
+    await tester.pumpAndSettle();
+    expect(tester.binding.sendFramesToEngine, isTrue);
+    expect(find.byType(ScreenBand), findsWidgets);
   });
 
   testSettings('the sign-in screen has the chosen look', (tester) async {

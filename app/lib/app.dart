@@ -55,10 +55,28 @@ class _ElPatronAppState extends State<ElPatronApp> {
   late final _settings = SettingsRepository(widget.database);
   var _opening = _Opening.running;
 
+  /// Whether the first frame still waits for the look.
+  var _holdsFirstFrame = true;
+
   @override
   void initState() {
     super.initState();
+    // What the system shows while an app starts stays until the look is known:
+    // no ground of this app is right before that.
+    WidgetsBinding.instance.deferFirstFrame();
     unawaited(_openAccount());
+  }
+
+  @override
+  void dispose() {
+    _showFirstFrame();
+    super.dispose();
+  }
+
+  void _showFirstFrame() {
+    if (!_holdsFirstFrame) return;
+    _holdsFirstFrame = false;
+    WidgetsBinding.instance.allowFirstFrame();
   }
 
   Future<void> _openAccount() async {
@@ -77,12 +95,14 @@ class _ElPatronAppState extends State<ElPatronApp> {
     unawaited(_openAccount());
   }
 
-  // The look first, so that the ground has it while the rest is read.
+  // The look first, so that the ground has it while the rest is read. The
+  // ground shown until then is built but not drawn.
   @override
   Widget build(BuildContext context) => SettingBuilder(
     watch: _settings.watchLook,
     loading: const _Background(),
     builder: (context, chosen) {
+      _showFirstFrame();
       // Null when it cannot be read.
       final look = chosen ?? const Look();
       final background = _Background(look);

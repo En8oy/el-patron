@@ -75,6 +75,14 @@ Future<void> loadTitleFont([PatronStyle style = PatronStyle.comic]) =>
 Future<void> loadBodyFont([PatronStyle style = PatronStyle.comic]) =>
     _loadFont(detailsOf(style).bodyFamily);
 
+/// The fonts of every style.
+Future<void> loadStyleFonts() async {
+  for (final style in PatronStyle.values) {
+    await loadTitleFont(style);
+    await loadBodyFont(style);
+  }
+}
+
 const _fontFiles = {
   'Chango': 'Chango-Regular.ttf',
   'Archivo': 'Archivo-Variable.ttf',
