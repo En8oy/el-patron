@@ -128,6 +128,8 @@ ShadThemeData patronTheme(Brightness brightness, [Look look = const Look()]) {
       hoverForegroundColor: colors.foreground,
     ),
     inputTheme: ShadInputTheme(
+      // The default is the fill color, too pale for a thin line in some looks.
+      cursorColor: colors.primaryText,
       style: _body(
         17,
         FontWeight.w400,

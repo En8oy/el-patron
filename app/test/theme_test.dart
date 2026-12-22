@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:el_patron/domain/look.dart';
 import 'package:el_patron/theme.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -73,6 +74,27 @@ void main() {
         expect(contrast(c.input, c.background), greaterThanOrEqualTo(3));
       });
     }
+  });
+
+  testWidgets('the cursor can be seen with yellow buttons', (tester) async {
+    // In light, yellow is far too pale to be a thin line on the ground.
+    final theme = patronTheme(
+      Brightness.light,
+      const Look(accent: PatronColor.yellow),
+    );
+    await tester.pumpWidget(
+      testApp(
+        home: ShadTheme(data: theme, child: const ShadInput()),
+      ),
+    );
+    final cursor = tester
+        .widget<EditableText>(find.byType(EditableText))
+        .cursorColor;
+    expect(cursor, theme.colorScheme.primaryText);
+    expect(
+      contrast(cursor, theme.colorScheme.background),
+      greaterThanOrEqualTo(3),
+    );
   });
 
   group('fonts', () {
