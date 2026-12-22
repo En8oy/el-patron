@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -28,6 +31,44 @@ Future<void> runAlertProcess(
     return answer(AlertAnswer.failed);
   }
   runApp(AlertApp(content: content, onAnswer: answer));
+}
+
+/// All that AlertActivity.kt shows on Android: the alert that is due, and those
+/// that come after it. It opens no database, no account and no network.
+Future<void> runAndroidAlert() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('dev.elpatron.app/alert');
+  // Android closes it, or sends the next one.
+  void answer(String? id, AlertAnswer answer) => channel.invokeMethod<void>(
+    'answer',
+    {'id': id, 'answer': answer.name},
+  ).ignore();
+
+  void show(String text) {
+    final AlertContent content;
+    try {
+      content = AlertContent.fromJson(text);
+    } on FormatException {
+      return answer(null, AlertAnswer.failed);
+    }
+    runApp(
+      AlertApp(
+        key: ValueKey(content.id),
+        content: content,
+        onAnswer: (given) => answer(content.id, given),
+      ),
+    );
+  }
+
+  channel.setMethodCallHandler((call) async {
+    if ((call.method, call.arguments) case ('show', final String text)) {
+      show(text);
+    }
+  });
+  // Null when it was taken away while this started.
+  if (await channel.invokeMethod<String>('content') case final text?) {
+    show(text);
+  }
 }
 
 /// The app around an [AlertScreen] that is alone.

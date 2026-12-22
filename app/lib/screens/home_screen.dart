@@ -8,6 +8,7 @@ import '../account/account.dart';
 import '../alerts/alert_device.dart';
 import '../alerts/alert_options.dart';
 import '../alerts/alert_runner.dart';
+import '../alerts/android_alerts.dart';
 import '../components/alerts_section.dart';
 import '../components/screen_band.dart';
 import '../components/section_notices.dart';
@@ -15,7 +16,7 @@ import '../components/text_growth.dart';
 import '../data/routine_repository.dart';
 import '../data/settings_repository.dart';
 import '../data/task_repository.dart';
-import '../domain/alert.dart';
+import '../domain/task.dart';
 import '../l10n/texts.dart';
 import '../theme.dart';
 import '../theme/style_details.dart';
@@ -56,6 +57,7 @@ class HomeScreen extends StatefulWidget {
     required this.now,
     required this.emailCodes,
     this.alerts,
+    this.androidAlerts,
     this.alertOptions = const AlertOptions(),
   });
 
@@ -68,8 +70,11 @@ class HomeScreen extends StatefulWidget {
   /// Whether signing in again offers to recover the password with a code.
   final bool emailCodes;
 
-  /// Where alerts are shown; null where there are none.
+  /// Where this app shows alerts while it is open; null where it does not.
   final AlertDevice? alerts;
+
+  /// Android, which shows them by itself; null in the others.
+  final AndroidAlerts? androidAlerts;
 
   /// What Settings offers about them.
   final AlertOptions alertOptions;
@@ -84,25 +89,40 @@ class _HomeScreenState extends State<HomeScreen> {
   final _settings = GlobalKey<SettingsScreenState>();
   var _current = _Section.today;
 
-  /// Null where there are no alerts. It ends with this screen, so that none
-  /// sounds after signing out.
+  // At most one of them, null where there are no alerts. They end with this
+  // screen, so that none sounds after signing out.
   AlertRunner? _alerts;
+  AlertPlanner? _planner;
+
   ValueNotifier<bool>? _supervising;
   StreamSubscription<String>? _touched;
 
   @override
   void initState() {
     super.initState();
-    final device = widget.alerts;
-    if (device == null) return;
+    _supervising = Supervising.of(context);
+    if (widget.alerts case final device?) _startRunner(device);
+    if (widget.androidAlerts case final alerts?) {
+      _planner = AlertPlanner(
+        routines: widget.routines,
+        settings: widget.settings,
+        alerts: alerts,
+        now: widget.now,
+      );
+      _planner!.opened.listen((entry) => _start(entry?.task));
+      _planner!.start();
+    }
+  }
+
+  void _startRunner(AlertDevice device) {
     final runner = _alerts = AlertRunner(
       routines: widget.routines,
       settings: widget.settings,
       device: device,
       now: widget.now,
     );
-    runner.started.listen(_start);
-    _supervising = Supervising.of(context)?..addListener(_tellSupervising);
+    runner.started.listen((alert) => _start(alert.entry.task));
+    _supervising?.addListener(_tellSupervising);
     try {
       _touched = device.opened.listen(
         (_) => unawaited(_openToday()),
@@ -119,27 +139,34 @@ class _HomeScreenState extends State<HomeScreen> {
     _supervising?.removeListener(_tellSupervising);
     unawaited(_touched?.cancel());
     unawaited(_alerts?.stop());
+    unawaited(_planner?.stop());
     super.dispose();
   }
 
   void _tellSupervising() => _alerts!.supervising = _supervising!.value;
 
-  void _start(Alert alert) {
-    final task = alert.entry.task;
-    if (task.supervision == null) {
+  /// The runner knows it before the screen of the supervision is there.
+  bool get _isSupervising =>
+      _alerts?.supervising ?? _supervising?.value ?? false;
+
+  /// Opens the supervision of [task], or Today when it has none.
+  void _start(Task? task) {
+    if (task?.supervision == null) {
       unawaited(_openToday());
       return;
     }
+    // Android can ask for another one while one is open.
+    if (_planner != null && _isSupervising) return;
     // Before the next alert is shown: the screen is not there yet.
-    _alerts!.supervising = true;
-    openSupervision(context, task);
+    _alerts?.supervising = true;
+    openSupervision(context, task!);
     // After it, so that the window does not show what was there before.
     unawaited(_openApp());
   }
 
   Future<void> _openApp() async {
     try {
-      await widget.alerts!.openApp();
+      await widget.alerts?.openApp();
     } catch (_) {
       // The supervision waits for the person to open it.
     }
@@ -148,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Closes what is over the sections, as far as each page lets it, and goes to
   /// Today. A supervision is left alone.
   Future<void> _openToday() async {
-    if (_alerts!.supervising) return;
+    if (_isSupervising) return;
     final navigator = Navigator.of(context);
     while (true) {
       late Route<Object?> top;
@@ -193,6 +220,8 @@ class _HomeScreenState extends State<HomeScreen> {
     _goTo(_Section.today);
   }
 
+  bool get _hasAlerts => widget.alerts != null || widget.androidAlerts != null;
+
   /// Today, which also says that alerts are off or can fail.
   Widget _today() {
     final today = TodayScreen(
@@ -201,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
       now: widget.now,
       onChooseRoutine: () => _goTo(_Section.routines),
     );
-    if (widget.alerts == null) return today;
+    if (!_hasAlerts) return today;
     return AlertsNotices(
       settings: widget.settings,
       permissions: widget.alertOptions.permissions,
@@ -259,9 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           account: widget.account,
                           now: widget.now,
                           onSignInAgain: _signInAgain,
-                          alerts: widget.alerts == null
-                              ? null
-                              : widget.alertOptions,
+                          alerts: _hasAlerts ? widget.alertOptions : null,
                         ),
                       ],
                     ),

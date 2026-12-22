@@ -11,7 +11,7 @@ import 'task.dart';
 enum AlertReason { task, reminder, blockStart }
 
 /// How late an alert can still be shown.
-const _lateLimit = Duration(minutes: 30);
+const lateLimit = Duration(minutes: 30);
 const _snooze = Duration(minutes: 5);
 const _maxSnoozes = 2;
 const _remembered = Duration(days: 2);
@@ -217,7 +217,7 @@ List<Alert> dueAt(List<Alert> alerts, AlertLog log, DateTime now) {
   final due = [
     for (final alert in alerts)
       if (log._dueTime(alert) case final time?
-          when !time.isAfter(now) && now.difference(time) <= _lateLimit)
+          when !time.isAfter(now) && now.difference(time) <= lateLimit)
         alert,
   ];
   mergeSort(due, compare: (a, b) => a.at.compareTo(b.at));

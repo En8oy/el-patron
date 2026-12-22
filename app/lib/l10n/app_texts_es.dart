@@ -1964,4 +1964,19 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get openSettings => 'Abrir Ajustes';
+
+  @override
+  String get alertsChannel => 'Alertas que cubren la pantalla';
+
+  @override
+  String get alertsAgainChannel => 'Alertas que regresan, sin sonido';
+
+  @override
+  String get noticesChannel => 'Alertas como notificación';
+
+  @override
+  String get renewTitle => 'Tus alertas se acaban en 2 días';
+
+  @override
+  String get renewMessage => 'Abre El Patrón y siguen llegando.';
 }

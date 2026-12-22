@@ -1416,5 +1416,22 @@
   "openSettings": "Open Settings",
   "@openSettings": {
     "description": "A button that goes to the Settings section"
-  }
+  },
+  "alertsChannel": "Alerts that cover the screen",
+  "@alertsChannel": {
+    "description": "Android: a kind of notification, in the settings of the system"
+  },
+  "alertsAgainChannel": "Alerts that come back, silent",
+  "@alertsAgainChannel": {
+    "description": "Android: a kind of notification, in the settings of the system. An alert that was left without answering"
+  },
+  "noticesChannel": "Alerts as a notification",
+  "@noticesChannel": {
+    "description": "Android: a kind of notification, in the settings of the system"
+  },
+  "renewTitle": "Your alerts run out in 2 days",
+  "@renewTitle": {
+    "description": "Android: a notification when the app was not opened for 12 days"
+  },
+  "renewMessage": "Open El Patrón and they go on."
 }

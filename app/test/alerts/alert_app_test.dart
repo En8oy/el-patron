@@ -82,4 +82,80 @@ void main() {
     expect(ended, [1]);
     expect(find.byType(AlertScreen), findsNothing);
   });
+
+  group('on Android', () {
+    const channel = MethodChannel('dev.elpatron.app/alert');
+
+    /// What AlertActivity.kt gives when it is asked.
+    String? asked;
+    late List<Object?> answers;
+
+    Future<void> open(WidgetTester tester) async {
+      setView(tester);
+      answers = [];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(channel, (call) async {
+          if (call.method == 'content') return asked;
+          answers.add({call.method: call.arguments});
+          return null;
+        });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      unawaited(runAndroidAlert());
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> show(WidgetTester tester, String content) async {
+      unawaited(
+        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          channel.name,
+          channel.codec.encodeMethodCall(MethodCall('show', content)),
+          (_) {},
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the alert that is due, and then the next one', (
+      tester,
+    ) async {
+      asked = _content.toJson();
+      await open(tester);
+      expect(find.text('Pierna'), findsOneWidget);
+      await tapOn(tester, find.text('En 5 minutos'));
+      expect(answers.single, {
+        'answer': {'id': 'gym', 'answer': 'snooze'},
+      });
+
+      await show(
+        tester,
+        _content
+            .toJson()
+            .replaceFirst('"gym"', '"water"')
+            .replaceFirst('Pierna', 'Agua'),
+      );
+      expect(find.text('Pierna'), findsNothing);
+      expect(find.text('Agua'), findsOneWidget);
+      await tapOn(tester, find.text('Sí, patrón'));
+      expect(answers.last, {
+        'answer': {'id': 'water', 'answer': 'start'},
+      });
+      await closeApp(tester);
+    });
+
+    testWidgets('one that cannot be read fails', (tester) async {
+      asked = '{}';
+      await open(tester);
+      expect(answers.single, {
+        'answer': {'id': null, 'answer': 'failed'},
+      });
+      expect(find.byType(AlertScreen), findsNothing);
+    });
+
+    testWidgets('without any it waits for Android to close it', (tester) async {
+      asked = null;
+      await open(tester);
+      expect(answers, isEmpty);
+      expect(find.byType(AlertScreen), findsNothing);
+    });
+  });
 }

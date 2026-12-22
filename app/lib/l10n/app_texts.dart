@@ -3135,6 +3135,36 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Open Settings'**
   String get openSettings;
+
+  /// Android: a kind of notification, in the settings of the system
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts that cover the screen'**
+  String get alertsChannel;
+
+  /// Android: a kind of notification, in the settings of the system. An alert that was left without answering
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts that come back, silent'**
+  String get alertsAgainChannel;
+
+  /// Android: a kind of notification, in the settings of the system
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts as a notification'**
+  String get noticesChannel;
+
+  /// Android: a notification when the app was not opened for 12 days
+  ///
+  /// In en, this message translates to:
+  /// **'Your alerts run out in 2 days'**
+  String get renewTitle;
+
+  /// No description provided for @renewMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open El Patrón and they go on.'**
+  String get renewMessage;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

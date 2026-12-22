@@ -3,9 +3,9 @@
 An invasive routine reminder for Android, Windows and Linux. Find your pattern.
 
 **Status:** early prototype. You can build routines from tasks, play one and
-see its plan for today. On Linux it also alerts you when each task is due. On
-Android and Windows it does not yet, and there is nothing to install yet: the
-only way to try it is to run it from source.
+see its plan for today. On Linux and Android it also alerts you when each task is
+due. On Windows it does not yet, and there is nothing to install yet: the only
+way to try it is to run it from source.
 
 ## Your account
 
@@ -43,6 +43,21 @@ after 10 minutes and leaves a notification.
   such as Hyprland, Sway and KDE Plasma on Wayland. In the others, such as GNOME,
   it is an ordinary window in full screen.
 - It cannot cover the lock screen: a notification goes with it.
+
+## Alerts on Android
+
+At the time of a task, El Patrón covers the screen, also over the lock screen,
+or shows a normal notification, as the task says. The app can be closed.
+
+- It needs permissions, which **Settings** lists while they are missing. Without
+  them, an alert that covers the screen is only a notification with the sound of
+  an alarm.
+- Phones of some brands, such as Xiaomi, also stop the apps that they do not
+  know. Allow the steps that **Settings** shows.
+- The phone knows the alerts of the next 14 days. A notification asks you to open
+  the app when 2 days are left, and what you change on another device arrives
+  when you open it.
+- After a restart there are no alerts until you unlock the phone once.
 
 ## Run it from source
 

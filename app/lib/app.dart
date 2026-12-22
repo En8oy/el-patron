@@ -7,6 +7,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import 'account/account.dart';
 import 'alerts/alert_device.dart';
 import 'alerts/alert_options.dart';
+import 'alerts/android_alerts.dart';
 import 'config.dart';
 import 'components/screen_band.dart';
 import 'components/setting_builder.dart';
@@ -36,6 +37,7 @@ class ElPatronApp extends StatefulWidget {
     this.now = DateTime.now,
     this.emailCodes = emailCodesEnabled,
     this.alerts,
+    this.androidAlerts,
     this.alertOptions = const AlertOptions(),
   });
 
@@ -49,8 +51,11 @@ class ElPatronApp extends StatefulWidget {
   /// Whether accounts can be created and passwords recovered with email codes.
   final bool emailCodes;
 
-  /// Where alerts are shown; null where there are none.
+  /// Where this app shows alerts while it is open; null where it does not.
   final AlertDevice? alerts;
+
+  /// Android, which shows them by itself; null in the others.
+  final AndroidAlerts? androidAlerts;
 
   /// What Settings offers about them.
   final AlertOptions alertOptions;
@@ -190,6 +195,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
         now: widget.now,
         emailCodes: widget.emailCodes,
         alerts: widget.alerts,
+        androidAlerts: widget.androidAlerts,
         alertOptions: widget.alertOptions,
       ),
     },

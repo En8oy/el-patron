@@ -6,6 +6,7 @@ import 'account/account.dart';
 import 'account/create_account.dart';
 import 'alerts/alert_app.dart';
 import 'alerts/alert_options.dart';
+import 'alerts/android_alerts.dart';
 import 'alerts/linux_alerts.dart';
 import 'app.dart';
 import 'data/database.dart';
@@ -16,6 +17,10 @@ import 'device/linux_desktop.dart';
 import 'device/supervision_device.dart';
 import 'device/system_device.dart';
 import 'theme.dart';
+
+/// Where AlertActivity.kt starts.
+@pragma('vm:entry-point')
+Future<void> alertMain() => runAndroidAlert();
 
 Future<void> main(List<String> arguments) async {
   if (Platform.isLinux && arguments.contains(alertArgument)) {
@@ -28,6 +33,7 @@ Future<void> main(List<String> arguments) async {
   final linux = Platform.isLinux
       ? _linuxAlerts(database, account, device)
       : null;
+  final android = Platform.isAndroid ? AndroidAlerts() : null;
   runApp(
     DeviceScope(
       device: device,
@@ -35,7 +41,11 @@ Future<void> main(List<String> arguments) async {
         database: database,
         account: account,
         alerts: linux,
-        alertOptions: linux == null ? const AlertOptions() : _options(linux),
+        androidAlerts: android,
+        // What a system does not have is null.
+        alertOptions: linux == null
+            ? AlertOptions(trial: android?.trial, permissions: android)
+            : _options(linux),
       ),
     ),
   );

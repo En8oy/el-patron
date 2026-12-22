@@ -106,6 +106,10 @@ class AlertContent {
   });
 }
 
+/// The language of [texts].
+AppLanguage languageOf(AppTexts texts) =>
+    AppLanguage.values.singleWhere((l) => l.code == texts.localeName);
+
 /// What the trial of an alert shows, in the language of [texts].
 AlertContent trialContent({
   required AppTexts texts,
@@ -118,7 +122,7 @@ AlertContent trialContent({
   title: texts.trialTitle,
   message: texts.trialMessage,
   canSnooze: false,
-  language: AppLanguage.values.singleWhere((l) => l.code == texts.localeName),
+  language: languageOf(texts),
   look: look,
   brightness: brightness,
 );
@@ -168,7 +172,7 @@ AlertContent contentOf(
       AlertReason.blockStart => texts.alertBlockStarts,
     },
     canSnooze: canSnooze,
-    language: AppLanguage.values.singleWhere((l) => l.code == texts.localeName),
+    language: languageOf(texts),
     look: look,
     brightness: brightness,
   );

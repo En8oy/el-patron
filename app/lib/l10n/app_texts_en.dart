@@ -1952,4 +1952,19 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get openSettings => 'Open Settings';
+
+  @override
+  String get alertsChannel => 'Alerts that cover the screen';
+
+  @override
+  String get alertsAgainChannel => 'Alerts that come back, silent';
+
+  @override
+  String get noticesChannel => 'Alerts as a notification';
+
+  @override
+  String get renewTitle => 'Your alerts run out in 2 days';
+
+  @override
+  String get renewMessage => 'Open El Patrón and they go on.';
 }
