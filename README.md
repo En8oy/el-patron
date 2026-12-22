@@ -22,7 +22,8 @@ emails: [steps 5 and 6 of the setup](docs/supabase-setup.md#5-set-up-your-own-em
   or without it, and sends your changes when it can.
 - Signing out deletes the tasks and routines from that device, after sending to
   your account the changes not sent yet. If some cannot be sent, the app warns
-  you first. Language and appearance stay on each device.
+  you first. The language, the appearance, the style and the colors stay on each
+  device.
 - You can delete your account, with everything in it, from Settings.
 
 The app talks to the project's hosted Supabase.
@@ -96,6 +97,13 @@ Run the tests with `flutter test`. Those that need the local server are left out
 
 The sounds in `app/assets/sounds` are made by `tool/make_sounds.dart`. To change
 them, edit it and run `dart run tool/make_sounds.dart` from `app`.
+
+## How it looks
+
+In Settings you choose one of four styles, comic, pixel art, neon and elegant, a
+main color and a color for the buttons, and light or dark.
+[Styles and colors](docs/superpowers/specs/2026-12-22-styles-and-colors-design.md)
+describes them.
 
 ## Routines as files
 

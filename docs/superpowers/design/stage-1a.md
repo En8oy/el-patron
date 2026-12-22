@@ -1,13 +1,22 @@
 # Stage 1A visual design
 
-## Direction: dance poster
+## Direction: a dance poster, or another look
 
-El Patrón is a boss who shouts, so the app looks like a poster for a dance
+El Patrón is a boss who shouts, so the app first looks like a poster for a dance
 night: a loud yellow band with a fat title on a clean ground, big controls
-and hard 2px outlines on fields and outline buttons. Light mode is white and
-yellow with a crimson action color. Dark mode swaps the roles: a dark brown
-ground, a crimson band and a yellow action color. The code is
-`app/lib/theme.dart`.
+and hard outlines on fields and outline buttons. That is the **comic** style,
+the one of the app until a person chooses another in Settings. The other three
+are **pixel art**, **neon** and **elegant**. Each style has its own fonts,
+shapes, effects and original colors, and keeps the layout, the words and the
+sizes of the controls.
+
+Apart from the style, a person chooses a main color and a button color: each is
+the original of the style or one of nine. All of it is designed in
+[Styles and colors](../specs/2026-12-22-styles-and-colors-design.md).
+
+The code is `app/lib/theme.dart` and `app/lib/theme/`, and the shared pieces in
+`app/lib/components`. Screens write no color, font or corner, and never ask
+which style it is.
 
 This file describes the screens of plan 1A as they are. The alert screen and
 the drawing of the boss belong to plan 1B. What else comes later is under
@@ -16,43 +25,73 @@ the drawing of the boss belong to plan 1B. What else comes later is under
 ## Colors
 
 Screens never write a hex value. They read `ShadTheme.of(context).colorScheme`
-and, for the band, the `band` and `bandForeground` getters of the
-`PatronColors` extension.
+and, through the `PatronColors` extension, `band`, `bandForeground`, `bandLine`
+and `primaryText`.
 
-| Role | Light | Dark |
-|---|---|---|
-| Ground (`background`) | #FFFFFF | #1B1208 |
-| Ink (`foreground`) | #1B1208 | #FFF3D1 |
-| Muted text (`mutedForeground`) | #5E5140 | #D6C39A |
-| Header band (`band`, text `bandForeground`) | #FFC31F, ink | #D10050, white |
-| Block card (`card`, `secondary`, `muted`, `accent`) | #FFF0C2 | #3A2912 |
-| Popover (`popover`) | #FFFFFF | #3A2912 |
-| Primary action (`primary`, text `primaryForeground`) | #D10050, white | #FFC31F, #1B1208 |
-| Borders (`border`, `input`) | #1B1208 | #8A7443 |
-| Focus ring (`ring`) | #D10050 | #FFC31F |
-| Destructive (`destructive`, text `destructiveForeground`) | #8F2D00, white | #FF8A65, #1B1208 |
+These are the original colors, light and then dark. Comic, with them, is exactly
+this table.
 
-Primary marks the one thing to do next. Destructive is for deleting and
-stays distinct from primary: a rust brown in light mode, a salmon in dark
-mode, both readable as text on the ground.
+| Role | Comic | Pixel art | Neon | Elegant |
+|---|---|---|---|---|
+| Ground (`background`) | #FFFFFF / #1B1208 | #EDF3FB / #14173A | #F8F5FF / #0B0818 | #F8FAF8 / #0C1512 |
+| Ink (`foreground`) | #1B1208 / #FFF3D1 | #1C2150 / #EAF0FF | #1E1440 / #F1ECFF | #13251E / #EDEBE0 |
+| Muted text (`mutedForeground`) | #5E5140 / #D6C39A | #50568A / #A9B4E6 | #5F5486 / #ABA0D0 | #52655C / #A3B3AA |
+| Header band (`band`) | #FFC31F / #D10050 | #4353D0 / #1D7A55 | #5B21C9 / #150D30 | #12382B / #0F241C |
+| Text on band (`bandForeground`) | #1B1208 / #FFFFFF | #FFFFFF / #FFFFFF | #FFFFFF / #FF7CC0 | #F3E9CF / #E3C988 |
+| Block card (`card`, `secondary`, `muted`, `accent`) | #FFF0C2 / #3A2912 | #D3E0F7 / #232859 | #E9E0FF / #1A1238 | #E7EEE9 / #15261F |
+| Primary action (`primary`) | #D10050 / #FFC31F | #C42847 / #FFD23F | #C4147A / #3DE8EC | #12382B / #E3C988 |
+| Text on primary (`primaryForeground`) | #FFFFFF / #1B1208 | #FFFFFF / #14173A | #FFFFFF / #0B0818 | #F3E9CF / #0C1512 |
+| Borders (`border`, `input`) | #1B1208 / #8A7443 | #1C2150 / #7482D8 | #5B21C9 / #6D4BD8 | #8FA398 / #4E665A, adjusted to 3:1 |
+| Line under the band (`bandLine`) | | | | #C9A95C / #C9A95C |
+
+The popover is the ground in light and the card in dark. Destructive is #8F2D00
+in light and #FF8A65 in dark, with the ground as the color of its text.
+
+- **`primary` is only a fill**: primary buttons, tags and what is selected. A
+  button always looks like the chosen color, so yellow stays yellow.
+- **`primaryText` is that color where it is text, an icon or a ring on the
+  ground**: the icons of rows, the focus ring (`ring`), the text cursor and the
+  selection. It is a darker or lighter shade when the color itself would not
+  read on the ground and the card. In comic with its original colors it is
+  `primary`.
+- The **main color** paints the band and tints the ground, the cards, the text
+  and the borders. The **button color** paints `primary`, and in elegant also the
+  line under the band and, when a main color is chosen, softly the text on it.
+  Choosing one of the two keeps the rest as the style has it.
+- Each style keeps its character: elegant takes a dark, sober version of the
+  main color for the band and a less intense one for the buttons, and neon in
+  dark keeps its band almost black, with the color in its text and glow.
+- `app/lib/theme/palette.dart` builds the colors of a look in OKLCH, and moves
+  them until they reach their contrast.
+
+Primary marks the one thing to do next. Destructive is for deleting: a rust
+brown in light mode and a salmon in dark mode, never the same color as primary.
+With red or orange buttons the two are close, and the words and the warning icon
+tell them apart.
 
 ## Type
 
-Titles use Chango 400. Everything else uses Archivo, weights 400 to 700.
-Both are bundled, with their OFL licenses, in `app/assets/fonts`.
+| | Comic | Pixel art | Neon | Elegant |
+|---|---|---|---|---|
+| Title font | Chango 400 | Pixelify Sans 700 | Righteous 400 | Bodoni Moda 500 |
+| Body font | Archivo | Archivo | Figtree | Figtree |
+| `h1` / `h2` / `h3` | 32 / 22 / 21 | 36 / 26 / 25 | 34 / 23 / 22 | 35 / 24 / 23 |
+
+Text that is not a title always uses a plain font, weights 400 to 700. The fonts
+are bundled, with their OFL licenses, in `app/assets/fonts`.
 
 | Style | Font | Size | Use |
 |---|---|---|---|
-| `h1` | Chango | 32 | Screen title in the band |
-| `h2` | Chango | 22 | Section and dialog titles |
-| `h3` | Chango | 21 | Block title, smaller section titles |
-| `h4` | Archivo 700 | 17 | Subheading, the time of a row; at 96, the time of a supervision |
-| `large` | Archivo 600 | 17 | Row title |
-| `p` | Archivo 400 | 17 | Body, input text |
-| `lead` | Archivo 400 | 16 | Band subtitle |
-| `list` | Archivo 400 | 16 | The alert times in the schedule summary |
-| `small` | Archivo 600 | 15 | Labels, buttons |
-| `muted` | Archivo 400 | 14 | Row details, muted color |
+| `h1` | Title | see above | Screen title in the band |
+| `h2` | Title | see above | Section and dialog titles |
+| `h3` | Title | see above | Block title, smaller section titles |
+| `h4` | Body 700 | 17 | Subheading, the time of a row; at 96, the time of a supervision |
+| `large` | Body 600 | 17 | Row title |
+| `p` | Body 400 | 17 | Body, input text |
+| `lead` | Body 400 | 16 | Band subtitle |
+| `list` | Body 400 | 16 | The alert times in the schedule summary |
+| `small` | Body 600 | 15 | Labels, buttons |
+| `muted` | Body 400 | 14 | Row details, muted color |
 
 The text theme has no tabular figures. The places where times line up or run ask
 for them: the time column of a row, the alert times of the schedule summary, and
@@ -62,19 +101,36 @@ the times of a supervision.
 
 - Spacing mostly uses these steps: 5, 8, 12, 14, 16, 24, and 20 between the parts of the schedule
   editor. Screen side padding is 24.
-- Corner radius 14 on buttons, inputs, dialogs and cards.
-- Borders are 2px, in the border color, on inputs, selects, outline buttons,
-  choices that are not selected and dialogs. Filled and ghost buttons, block
-  cards and notes have none.
+- Shapes and effects belong to the style:
+
+  | | Comic | Pixel art | Neon | Elegant |
+  |---|---|---|---|---|
+  | Corner | round, 14 | stepped: two steps of 4 | round, 24 | round, 3 |
+  | Outline | 2 | 3 | 2 | 1 |
+  | Tag | pill | square | pill | round, 3 |
+  | Band | flat | a row of 8px squares hangs from its lower edge | in dark, a 2px glowing line, and a glow on the title | a 1px gold line, and 8 more of padding |
+  | Filled button | flat | a darker strip of 6 along the bottom | in dark, a glow of its color on primary | flat |
+  | Current section | spot of the band color | spot of the button color | spot of the button color | spot of the button color |
+
+- The shared pieces draw these: the band (`ScreenBand`), the filled card
+  (`Surface`), the filled button (`GrowingButton`), the tag and the selected
+  choice or day. Stepped corners are on filled surfaces only: cards, notes,
+  filled buttons and selected choices. Outlined controls of pixel art are square.
+- Glows are still, never animated.
+- Outlines are in the border color, on inputs, selects, outline buttons, choices
+  that are not selected and dialogs, and above the bottom bar or beside the side
+  bar. Filled and ghost buttons, block cards and notes have none.
+- On Android the icons of the status bar turn light or dark to suit what is
+  behind them.
 - Buttons are 44 high (`sm` and regular) or 54 for a primary call to action
   (`lg`), and icon buttons 44 by 44. Inputs are at least 44 high, and choices
   and days at least 46.
 - A row is at least 60 high. An item of the bar is at least 56 high.
-- The band has 28 top and 22 bottom padding, the title at 32 with a 1.08
-  line height.
+- The band has 28 top and 22 bottom padding, 8 more of each in elegant, and the
+  title has a 1.08 line height.
 - The block card sits inside the list, 10 wider on each side than the rows,
   and holds the block title, its hours and its rows.
-- A problem is a notice with a warning icon and a 2px border in the destructive
+- A problem is a notice with a warning icon and an outline in the destructive
   color. Something only good to know is a note: an info icon and text on the
   block card color.
 
@@ -106,10 +162,19 @@ Routines, Library and Settings.
   is a block card around its rows. When tasks will not alert, a notice above
   them says so. A supervised task has an outline Start button below its row, also
   when its time has passed. A block has none.
-- **Settings**: band with the title. The language is a choice between the one of the
-  system, English and Español, each language in its own words. The appearance is a
-  choice between the one of the system, light and dark. A choice is saved at once,
-  on this device only, and the whole app changes with it.
+- **Settings**: band with the title and, below, the account and then these
+  choices:
+  - Style: comic, pixel art, neon or elegant.
+  - Main color and Button color: the original of the style, or red, orange,
+    yellow, green, turquoise, blue, purple, pink or gray. Each color shows a
+    spot of it beside its name.
+  - Language: the one of the system, English or Español, each language in its own
+    words.
+  - Appearance: the one of the system, light or dark.
+
+  A choice is saved at once, on this device only, and the whole app changes with
+  it, the sign-in screens too. Signing out keeps them. When the app starts, it
+  draws nothing until it knows the style, so that no other one shows first.
 - **Routines**: band with the title and a button for a new routine. Each row
   opens its routine, with Play or Pause, Duplicate and Delete below it. The one
   that plays sits on a card and says until when.
@@ -178,16 +243,18 @@ The bottom bar becomes a 240 wide side bar on the left. The content is capped at
 
 ## Accessibility
 
-- Text and its ground reach a contrast of at least 4.5:1 in both modes. The
-  theme test checks every pair the theme defines. Borders reach 3:1.
+- Text and its ground reach a contrast of at least 4.5:1, `primaryText` on the
+  ground and the card too, and borders and the focus ring 3:1 on the ground.
+  `app/test/theme/palette_test.dart` checks it for all 800 looks: 4 styles, 10
+  main colors, 10 button colors, light and dark.
 - Touch targets are at least 44 by 44. Buttons side by side are 8 apart, days
   and the hour and minute of a time 5, and the days of the calendar touch.
-- Color never carries meaning alone: a selected choice or day also shows a
-  check, the next alert and those that passed also say so, and a problem also
+- Color never carries meaning alone: a color is named beside its spot, a
+  selected choice or day also shows a check, the next alert and those that passed also say so, and a problem also
   shows an icon and text.
-- The focus ring is the one of `shadcn_ui`: 2px in the ring color, 2px away from
-  the control. It shows on buttons, rows, inputs, choices, days and selects. The
-  days of the calendar have a fainter one.
+- The focus ring is the one of `shadcn_ui`: 2px in the ring color, which is
+  `primaryText`, 2px away from the control. It shows on buttons, rows, inputs,
+  choices, days and selects. The days of the calendar have a fainter one.
 - Layouts survive long names and 200% text: text wraps, never clips or
   truncates the only copy of a name; rows grow in height; in Today, the time and
   the mark of a row move above and below its name when the width runs out, and
@@ -197,11 +264,14 @@ The bottom bar becomes a 240 wide side bar on the left. The content is capped at
   bottom bar stop at 140%, the side bar at 180% and the calendar at 130%; headings
   have no limit of their own. Where the app's longest word, such as
   "Biblioteca", would not fit, a title, a heading or the bottom bar stops at the
-  size that fits: on a 320 wide phone, about 120% in the band, 165% in headings
-  and 104% in the bar. Only a long word in the name of a task or routine can
+  size that fits. Each style says how wide its words are. On a 320 wide phone,
+  comic stops at about 120% in the band, 165% in headings and 104% in the bar.
+  The other title fonts are narrower, so their band reaches 140% and their
+  headings stop later, if at all; the bar stops near 105% in all. Only a long word in the name of a task or routine can
   break. At 320 wide that includes names from the app's own bank, such as
   "Estiramiento". Cancel and Save go below each other before a label breaks.
-  Check every screen in both languages at 200% text and a 320 wide phone.
+  `app/test/screens/styles_test.dart` checks the screens in every style and both
+  languages, also at 200% text on a 320 wide phone.
 - The message of a failure closes by itself: after 5 seconds when it is short, and
   after a second for each word when it is longer. That time starts again when the
   person touches or scrolls it. Its close button is always visible and 44 by 44.
