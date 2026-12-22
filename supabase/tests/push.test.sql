@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(77);
+select plan(79);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values
@@ -59,7 +59,7 @@ select is((select count(*)::int from public.accounts), 1, 'A sees one account ro
 select is(
   public.push_changes(4, $$ {"tasks": [{"id": "t1", "updated_at": "2026-01-01T10:00:00.123456Z", "deleted_at": null,
     "name": "one", "type": "normal", "closing": "c", "goal": null, "messages": "[ 1,  2 ]", "steps": "[]",
-    "usual_schedule_id": null, "supervision": "{\"a\": 1}"}]} $$::jsonb),
+    "usual_schedule_id": null, "supervision": "{\"a\": 1}", "alert": "fullScreen"}]} $$::jsonb),
   '{}'::jsonb, 'a new row is stored and nothing comes back');
 select is((select revision from public.accounts), 1::bigint, 'the account took revision 1');
 select is((select revision from public.tasks where id = 't1'), 1::bigint, 'the row has revision 1');
@@ -71,7 +71,7 @@ select is((select updated_at from public.tasks where id = 't1'), '2026-01-01T10:
 select is(
   public.push_changes(4, $$ {"tasks": [{"id": "t1", "updated_at": "2026-01-01T10:00:00.123456Z", "deleted_at": null,
     "name": "one", "type": "normal", "closing": "c", "goal": null, "messages": "[ 1,  2 ]", "steps": "[]",
-    "usual_schedule_id": null, "supervision": "{\"a\": 1}"}]} $$::jsonb),
+    "usual_schedule_id": null, "supervision": "{\"a\": 1}", "alert": "fullScreen"}]} $$::jsonb),
   '{}'::jsonb, 'the same push twice returns no rows');
 select is((select revision from public.accounts), 1::bigint, 'the same push twice does not move the revision');
 
@@ -91,9 +91,11 @@ select is((select revision from public.accounts), 2::bigint, 'the winner took re
 
 -- Rule 5: a key that the request does not mention keeps its value.
 select is((select supervision from public.tasks where id = 't1'), '{"a": 1}', 'supervision was not mentioned and is kept');
+select is((select alert from public.tasks where id = 't1'), 'fullScreen', 'alert was not mentioned and is kept');
 select is((select closing from public.tasks where id = 't1'), 'c', 'closing was not mentioned and is kept');
-select public.push_changes(4, $$ {"tasks": [{"id": "t1", "updated_at": "2026-01-03T10:00:00Z", "supervision": null, "bogus": 7}]} $$::jsonb);
+select public.push_changes(4, $$ {"tasks": [{"id": "t1", "updated_at": "2026-01-03T10:00:00Z", "supervision": null, "alert": null, "bogus": 7}]} $$::jsonb);
 select is((select supervision from public.tasks where id = 't1'), null, 'a key sent as null clears the value');
+select is((select alert from public.tasks where id = 't1'), null, 'alert sent as null clears the choice');
 select is((select name from public.tasks where id = 't1'), 'newer', 'a key that is no column is ignored');
 
 -- A bad row stores nothing of the request.

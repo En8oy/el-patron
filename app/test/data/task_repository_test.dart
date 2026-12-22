@@ -64,6 +64,14 @@ void main() {
     expect(await tasks.watchAll().first, [english, gym]);
   });
 
+  test('saves and reads each choice of how it alerts', () async {
+    for (final alert in [...AlertStyle.values, null]) {
+      final next = gym.copyWith(alert: alert, clearAlert: alert == null);
+      await tasks.save(next);
+      expect(await tasks.watchAll().first, [next]);
+    }
+  });
+
   test('saving again updates the task', () async {
     await tasks.save(gym);
     final edited = gym.copyWith(

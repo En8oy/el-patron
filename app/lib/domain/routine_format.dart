@@ -60,6 +60,11 @@ const _closings = {
   'quantity': Closing.quantity,
 };
 
+const _alerts = {
+  'fullScreen': AlertStyle.fullScreen,
+  'notification': AlertStyle.notification,
+};
+
 const _timeEndings = {
   'advance': WhenTimeEnds.advance,
   'wait': WhenTimeEnds.wait,

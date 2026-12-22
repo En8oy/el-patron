@@ -41,6 +41,9 @@ class Tasks extends SyncedTable {
   /// Null for a simple task.
   TextColumn get supervision =>
       text().map(const SupervisionConverter()).nullable()();
+
+  /// Null to follow the type.
+  TextColumn get alert => textEnum<AlertStyle>().nullable()();
 }
 
 /// Each row belongs to one task, as its usual schedule, or to one entry.
@@ -141,7 +144,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -161,6 +164,9 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(syncState);
           await _listStoredRows();
         });
+      }
+      if (from < 5 && !await _hasColumn('tasks', 'alert')) {
+        await m.addColumn(tasks, tasks.alert);
       }
     },
   );
@@ -405,5 +411,6 @@ extension TaskRowToDomain on TaskRow {
     steps: steps,
     usualSchedule: usualSchedule?.toDomain(),
     supervision: supervision,
+    alert: alert,
   );
 }

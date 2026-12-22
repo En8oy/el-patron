@@ -270,6 +270,20 @@ void main() {
     expectTexts(['Copia de Semana']);
   });
 
+  testInApp(
+    'the alerts of a routine are chosen in Spanish',
+    saved: [
+      week([gymEntry]),
+    ],
+    (tester) async {
+      await goTo(tester, 'routines');
+      await tapText(tester, 'Semana');
+      await tapText(tester, 'Avisos');
+      expectTexts(['Avisos', 'Gimnasio', 'Cubre la pantalla', 'Notificación']);
+      await expectFits(tester, names: ['Gimnasio']);
+    },
+  );
+
   testInApp('a routine can be renamed', saved: [week()], (tester) async {
     await goTo(tester, 'routines');
     await tapText(tester, 'Semana');

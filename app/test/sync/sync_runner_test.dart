@@ -79,6 +79,7 @@ void main() {
         'steps': '[]',
         'usual_schedule_id': null,
         'supervision': null,
+        'alert': null,
       },
     ],
   });

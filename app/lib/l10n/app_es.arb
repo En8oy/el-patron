@@ -475,5 +475,9 @@
   "colorPink": "Rosa",
   "colorGray": "Gris",
   "styleNotSaved": "El estilo no se guardó",
-  "colorNotSaved": "El color no se guardó"
+  "colorNotSaved": "El color no se guardó",
+  "howItAlerts": "Cómo avisa",
+  "coverTheScreen": "Cubre la pantalla",
+  "alertAsNotification": "Notificación",
+  "alerts": "Avisos"
 }

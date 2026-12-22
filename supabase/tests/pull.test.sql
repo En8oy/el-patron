@@ -35,10 +35,10 @@ select is(jsonb_array_length(public.pull_changes(4, 0) #> '{rows,routines}'), 0,
 
 -- The shape of a row.
 select public.push_changes(4, $$ {"tasks": [{"id": "t1", "updated_at": "2026-01-01T10:00:00.5Z", "name": "one", "type": "normal", "closing": "c",
-  "messages": "[ 1 ]", "steps": "[]", "supervision": "{\"a\": 1}"}]} $$::jsonb);
+  "messages": "[ 1 ]", "steps": "[]", "supervision": "{\"a\": 1}", "alert": "fullScreen"}]} $$::jsonb);
 select is(public.pull_changes(4, 0) #> '{rows,tasks,0}',
   '{"id": "t1", "updated_at": "2026-01-01T10:00:00.5+00:00", "deleted_at": null, "name": "one", "type": "normal", "closing": "c",
-    "goal": null, "messages": "[ 1 ]", "steps": "[]", "usual_schedule_id": null, "supervision": "{\"a\": 1}"}'::jsonb,
+    "goal": null, "messages": "[ 1 ]", "steps": "[]", "usual_schedule_id": null, "supervision": "{\"a\": 1}", "alert": "fullScreen"}'::jsonb,
   'a row comes without user_id and revision, with an explicit zone');
 select is(public.pull_changes(4, 0) -> 'revision', '1'::jsonb, 'the revision is the last one included');
 select is((public.pull_changes(4, 0) ->> 'now')::timestamptz, now(), 'an answer with rows carries the time of the server');

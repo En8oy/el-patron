@@ -10,6 +10,7 @@ import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/screens/bank_screen.dart';
+import 'package:el_patron/screens/routine_alerts_screen.dart';
 import 'package:el_patron/screens/routine_screen.dart';
 import 'package:el_patron/screens/sign_in_screen.dart';
 import 'package:el_patron/screens/supervision_screen.dart';
@@ -142,6 +143,9 @@ void main() {
         await expectScreen(find.text(_week.name));
         await tapOn(tester, find.text(_week.name));
         await expectScreen(find.byType(RoutineScreen));
+        await tapOn(tester, find.text(t.alerts));
+        await expectScreen(find.byType(RoutineAlertsScreen));
+        await tapOn(tester, find.text(t.back));
         await tapOn(tester, find.text(t.back));
 
         await goTo('library');

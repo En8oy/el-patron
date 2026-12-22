@@ -2889,6 +2889,30 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'The color was not saved'**
   String get colorNotSaved;
+
+  /// The label of the choice of how a task alerts
+  ///
+  /// In en, this message translates to:
+  /// **'How it alerts'**
+  String get howItAlerts;
+
+  /// A way to alert: a screen over everything
+  ///
+  /// In en, this message translates to:
+  /// **'Cover the screen'**
+  String get coverTheScreen;
+
+  /// A way to alert: a normal notification
+  ///
+  /// In en, this message translates to:
+  /// **'Notification'**
+  String get alertAsNotification;
+
+  /// The button and title of the list of how each task of a routine alerts
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get alerts;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

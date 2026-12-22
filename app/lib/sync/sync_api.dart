@@ -2,7 +2,7 @@ import '../data/sync_store.dart';
 
 /// The version of the data that this app understands, which goes with each
 /// request. The same as the schema version of the database.
-const dataVersion = 4;
+const dataVersion = 5;
 
 /// A page of what is new on the server.
 class Pulled {

@@ -1267,5 +1267,21 @@
   "colorPink": "Pink",
   "colorGray": "Gray",
   "styleNotSaved": "The style was not saved",
-  "colorNotSaved": "The color was not saved"
+  "colorNotSaved": "The color was not saved",
+  "howItAlerts": "How it alerts",
+  "@howItAlerts": {
+    "description": "The label of the choice of how a task alerts"
+  },
+  "coverTheScreen": "Cover the screen",
+  "@coverTheScreen": {
+    "description": "A way to alert: a screen over everything"
+  },
+  "alertAsNotification": "Notification",
+  "@alertAsNotification": {
+    "description": "A way to alert: a normal notification"
+  },
+  "alerts": "Alerts",
+  "@alerts": {
+    "description": "The button and title of the list of how each task of a routine alerts"
+  }
 }

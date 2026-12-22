@@ -206,6 +206,56 @@ void main() {
     expect(saved, [gym]);
   });
 
+  group('how it alerts', () {
+    testWidgets('follows the type until the person chooses', (tester) async {
+      final saved = await pumpForm(tester);
+      await type(tester, 'Name', 'English');
+      expect(isChosen(tester, 'Notification'), isTrue);
+      await tapText(tester, 'Study');
+      expect(isChosen(tester, 'Cover the screen'), isTrue);
+      await save(tester);
+      expect(saved.single.alert, isNull);
+    });
+
+    testWidgets('keeps the choice of the person', (tester) async {
+      final saved = await pumpForm(tester, initial: gym);
+      await tapText(tester, 'Notification');
+      await tapText(tester, 'Study');
+      expect(isChosen(tester, 'Notification'), isTrue);
+      await save(tester);
+      expect(saved.single.alert, AlertStyle.notification);
+    });
+
+    testWidgets('keeps a choice confirmed by tapping it again', (tester) async {
+      final saved = await pumpForm(tester, initial: gym);
+      await tapText(tester, 'Cover the screen');
+      await tapText(tester, 'Other');
+      await save(tester);
+      expect(saved.single.alert, AlertStyle.fullScreen);
+    });
+
+    testWidgets('shows what a download changed in it', (tester) async {
+      final host = await pumpHost<Task>(
+        tester,
+        initial: gym,
+        builder: (task, _) => SizedBox(
+          height: 700,
+          child: TaskForm(initial: task, onSave: (_) {}),
+        ),
+      );
+      host.replace(gym.copyWith(alert: AlertStyle.notification));
+      await tester.pumpAndSettle();
+      expect(isChosen(tester, 'Notification'), isTrue);
+    });
+
+    test('a save keeps what a download changed in it', () {
+      final latest = gym.copyWith(alert: AlertStyle.notification);
+      expect(mergeTyped(gym, opened: gym, latest: latest), latest);
+      final typed = gym.copyWith(alert: AlertStyle.fullScreen);
+      expect(mergeTyped(typed, opened: gym, latest: latest), typed);
+    });
+  });
+
   group('a goal must be greater than zero', () {
     const problem = 'Set a number greater than zero';
 

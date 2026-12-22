@@ -96,7 +96,7 @@ void main() {
     );
     final page = await sync.pull(3);
     expect(requests.single.url.path, '/rest/v1/rpc/pull_changes');
-    expect(jsonDecode(requests.single.body), {'p_version': 4, 'p_since': 3});
+    expect(jsonDecode(requests.single.body), {'p_version': 5, 'p_since': 3});
     expect(page.revision, 7);
     expect(page.more, isTrue);
     expect(page.now, DateTime.utc(2026, 12, 21, 10, 0, 0, 123, 456));
@@ -121,7 +121,7 @@ void main() {
     });
     expect(requests.single.url.path, '/rest/v1/rpc/push_changes');
     expect(jsonDecode(requests.single.body), {
-      'p_version': 4,
+      'p_version': 5,
       'p_changes': {
         'tasks': [
           {'id': 't', 'name': 'Ours'},

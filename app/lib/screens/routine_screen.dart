@@ -24,6 +24,7 @@ import '../domain/task.dart';
 import '../l10n/texts.dart';
 import 'entry_screen.dart';
 import 'play_actions.dart';
+import 'routine_alerts_screen.dart';
 import 'task_picker_screen.dart';
 
 /// The week of one routine: its entries, grouped under their block.
@@ -73,6 +74,17 @@ class _RoutineScreenState extends State<RoutineScreen>
         routines: widget.routines,
         routineId: widget.routineId,
         entry: entry,
+      ),
+    ),
+  );
+
+  void _openAlerts() => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => RoutineAlertsScreen(
+        tasks: widget.tasks,
+        routines: widget.routines,
+        routineId: widget.routineId,
       ),
     ),
   );
@@ -164,6 +176,12 @@ class _RoutineScreenState extends State<RoutineScreen>
                   icon: LucideIcons.pencil,
                   onPressed: () => _rename(routine.name),
                 ),
+                if (routine.entries.isNotEmpty)
+                  (
+                    label: texts.alerts,
+                    icon: LucideIcons.bell,
+                    onPressed: _openAlerts,
+                  ),
               ],
               overhang: overhang,
             );

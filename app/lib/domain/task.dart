@@ -14,6 +14,14 @@ Closing defaultClosing(TaskType type) => switch (type) {
   TaskType.other => Closing.optionalNote,
 };
 
+/// How a task alerts when it is due.
+enum AlertStyle { fullScreen, notification }
+
+AlertStyle defaultAlertStyle(TaskType type) => switch (type) {
+  TaskType.study || TaskType.exercise => AlertStyle.fullScreen,
+  TaskType.other => AlertStyle.notification,
+};
+
 /// What a task aims for each time it is done.
 sealed class Goal {
   const Goal(this.value);
@@ -48,6 +56,7 @@ class Task {
     this.steps = const [],
     this.usualSchedule,
     this.supervision,
+    this.alert,
   });
 
   final String id;
@@ -64,9 +73,15 @@ class Task {
   /// The parts and times the task is supervised by; null for a simple task.
   final Supervision? supervision;
 
-  /// A copy with the given fields replaced. [goal], [usualSchedule] and
-  /// [supervision] cannot be cleared by passing null: use [clearGoal],
-  /// [clearUsualSchedule] and [clearSupervision].
+  /// How the person chose to be alerted; null to follow the [type].
+  final AlertStyle? alert;
+
+  /// How it alerts, chosen or not.
+  AlertStyle get alertStyle => alert ?? defaultAlertStyle(type);
+
+  /// A copy with the given fields replaced. [goal], [usualSchedule],
+  /// [supervision] and [alert] cannot be cleared by passing null: use
+  /// [clearGoal], [clearUsualSchedule], [clearSupervision] and [clearAlert].
   Task copyWith({
     String? id,
     String? name,
@@ -80,6 +95,8 @@ class Task {
     bool clearUsualSchedule = false,
     Supervision? supervision,
     bool clearSupervision = false,
+    AlertStyle? alert,
+    bool clearAlert = false,
   }) => Task(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -92,6 +109,7 @@ class Task {
         ? null
         : usualSchedule ?? this.usualSchedule,
     supervision: clearSupervision ? null : supervision ?? this.supervision,
+    alert: clearAlert ? null : alert ?? this.alert,
   );
 
   @override
@@ -105,7 +123,8 @@ class Task {
       const ListEquality<String>().equals(other.messages, messages) &&
       const ListEquality<String>().equals(other.steps, steps) &&
       other.usualSchedule == usualSchedule &&
-      other.supervision == supervision;
+      other.supervision == supervision &&
+      other.alert == alert;
 
   @override
   int get hashCode => Object.hash(
@@ -118,5 +137,6 @@ class Task {
     const ListEquality<String>().hash(steps),
     usualSchedule,
     supervision,
+    alert,
   );
 }

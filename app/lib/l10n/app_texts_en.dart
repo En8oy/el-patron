@@ -1814,4 +1814,16 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get colorNotSaved => 'The color was not saved';
+
+  @override
+  String get howItAlerts => 'How it alerts';
+
+  @override
+  String get coverTheScreen => 'Cover the screen';
+
+  @override
+  String get alertAsNotification => 'Notification';
+
+  @override
+  String get alerts => 'Alerts';
 }
