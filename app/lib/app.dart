@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'account/account.dart';
+import 'alerts/alert_device.dart';
 import 'config.dart';
 import 'components/screen_band.dart';
 import 'components/setting_builder.dart';
@@ -19,6 +20,7 @@ import 'l10n/texts.dart';
 import 'screens/home_screen.dart';
 import 'screens/opening_failed_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'screens/supervision_screen.dart' show Supervising;
 import 'theme.dart';
 import 'theme/palette.dart';
 import 'theme/style_details.dart';
@@ -32,6 +34,7 @@ class ElPatronApp extends StatefulWidget {
     required this.account,
     this.now = DateTime.now,
     this.emailCodes = emailCodesEnabled,
+    this.alerts,
   });
 
   final AppDatabase database;
@@ -44,6 +47,9 @@ class ElPatronApp extends StatefulWidget {
   /// Whether accounts can be created and passwords recovered with email codes.
   final bool emailCodes;
 
+  /// Where alerts are shown; null where there are none.
+  final AlertDevice? alerts;
+
   @override
   State<ElPatronApp> createState() => _ElPatronAppState();
 }
@@ -55,6 +61,9 @@ class _ElPatronAppState extends State<ElPatronApp> {
   late final _routines = RoutineRepository(widget.database, now: widget.now);
   late final _settings = SettingsRepository(widget.database);
   var _opening = _Opening.running;
+
+  /// Whether a supervision is open.
+  final _supervising = ValueNotifier(false);
 
   /// Whether the first frame still waits for the look.
   var _holdsFirstFrame = true;
@@ -71,6 +80,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
   @override
   void dispose() {
     _showFirstFrame();
+    _supervising.dispose();
     super.dispose();
   }
 
@@ -119,7 +129,10 @@ class _ElPatronAppState extends State<ElPatronApp> {
                 ? background
                 : StyleScope(
                     details: detailsOf(look.style),
-                    child: _app(look, language, appearance, account),
+                    child: Supervising(
+                      open: _supervising,
+                      child: _app(look, language, appearance, account),
+                    ),
                   ),
           ),
         ),
@@ -171,6 +184,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
         settings: _settings,
         now: widget.now,
         emailCodes: widget.emailCodes,
+        alerts: widget.alerts,
       ),
     },
   );

@@ -10,6 +10,7 @@ import '../components/growing_button.dart';
 import '../components/heading.dart';
 import '../components/note.dart';
 import '../components/screen_band.dart';
+import '../components/side_by_side.dart';
 import '../components/supervision_text.dart';
 import '../components/surface.dart';
 import '../device/supervision_device.dart';
@@ -24,6 +25,20 @@ void openSupervision(BuildContext context, Task task) => Navigator.push(
   context,
   MaterialPageRoute<void>(builder: (_) => SupervisionScreen(task: task)),
 );
+
+/// Tells the screens below it whether a supervision is [open], so that alerts
+/// only notify then.
+class Supervising extends InheritedWidget {
+  const Supervising({super.key, required this.open, required super.child});
+
+  final ValueNotifier<bool> open;
+
+  static ValueNotifier<bool>? of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<Supervising>()?.open;
+
+  @override
+  bool updateShouldNotify(Supervising oldWidget) => open != oldWidget.open;
+}
 
 /// Leads the person through the parts and rests of a supervised [task].
 class SupervisionScreen extends StatefulWidget {
@@ -41,11 +56,13 @@ class SupervisionScreen extends StatefulWidget {
 class _SupervisionScreenState extends State<SupervisionScreen>
     with WidgetsBindingObserver {
   SupervisionRun? _run;
+  ValueNotifier<bool>? _supervising;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _supervising = Supervising.of(context)?..value = true;
   }
 
   @override
@@ -82,6 +99,7 @@ class _SupervisionScreenState extends State<SupervisionScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _run?.dispose();
+    _supervising?.value = false;
     super.dispose();
   }
 
@@ -265,7 +283,7 @@ class _SupervisionScreenState extends State<SupervisionScreen>
             view.stage == Stage.part ? texts.partDone : texts.skipRest,
             run.next,
           ),
-          _SideBySide(
+          SideBySide(
             GrowingButton(
               label: texts.addOneMinute,
               fills: true,
@@ -309,7 +327,11 @@ class _SupervisionScreenState extends State<SupervisionScreen>
 BossTemper _temper(SupervisionView view) => switch (view.line.mood) {
   _ when view.result != null => BossTemper.proud,
   _ when view.paused => BossTemper.suspicious,
-  BossMood.start || BossMood.part || BossMood.rest => BossTemper.watching,
+  // A supervision never says the line of an alert.
+  BossMood.start ||
+  BossMood.part ||
+  BossMood.rest ||
+  BossMood.alert => BossTemper.watching,
   BossMood.hurry => BossTemper.suspicious,
   // It ended a while ago, and nobody has said so.
   BossMood.insist when view.seconds <= -60 => BossTemper.furious,
@@ -456,30 +478,4 @@ class _Fact extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Two buttons in a line, or below each other before a label breaks.
-class _SideBySide extends StatelessWidget {
-  const _SideBySide(this.start, this.end);
-
-  final Widget start;
-  final Widget end;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) =>
-        constraints.maxWidth < MediaQuery.textScalerOf(context).scale(260)
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [start, end],
-          )
-        : Row(
-            spacing: 8,
-            children: [
-              Expanded(child: start),
-              Expanded(child: end),
-            ],
-          ),
-  );
 }

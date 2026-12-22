@@ -479,5 +479,13 @@
   "howItAlerts": "Cómo avisa",
   "coverTheScreen": "Cubre la pantalla",
   "alertAsNotification": "Notificación",
-  "alerts": "Alertas"
+  "alerts": "Alertas",
+  "alertStart": "Sí, patrón",
+  "alertSnooze": "En 5 minutos",
+  "alertSkip": "Saltar",
+  "alertIn": "{minutes, plural, =0{Ya es hora} =1{En 1 minuto} other{En {minutes} minutos}}",
+  "alertBlockStarts": "Ya empieza",
+  "bossAlert1": "Ya es hora. Yo puedo esperar, pero me pongo muy intenso.",
+  "bossAlert2": "Ya vi el reloj dos veces. Está de mi lado.",
+  "bossAlert3": "Arriba. Ya me puse el sombrero: esto es oficial."
 }

@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../account/account.dart';
+import '../alerts/alert_device.dart';
+import '../alerts/alert_runner.dart';
 import '../components/screen_band.dart';
 import '../components/section_notices.dart';
 import '../components/text_growth.dart';
 import '../data/routine_repository.dart';
 import '../data/settings_repository.dart';
 import '../data/task_repository.dart';
+import '../domain/alert.dart';
 import '../l10n/texts.dart';
 import '../theme.dart';
 import '../theme/style_details.dart';
@@ -16,6 +21,7 @@ import 'library_screen.dart';
 import 'routines_screen.dart';
 import 'settings_screen.dart';
 import 'sign_in_screen.dart';
+import 'supervision_screen.dart';
 import 'today_screen.dart';
 
 enum _Section {
@@ -47,6 +53,7 @@ class HomeScreen extends StatefulWidget {
     required this.settings,
     required this.now,
     required this.emailCodes,
+    this.alerts,
   });
 
   final Account account;
@@ -58,6 +65,9 @@ class HomeScreen extends StatefulWidget {
   /// Whether signing in again offers to recover the password with a code.
   final bool emailCodes;
 
+  /// Where alerts are shown; null where there are none.
+  final AlertDevice? alerts;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -67,6 +77,77 @@ class _HomeScreenState extends State<HomeScreen> {
   final _routines = GlobalKey<RoutinesScreenState>();
   final _settings = GlobalKey<SettingsScreenState>();
   var _current = _Section.today;
+
+  /// Null where there are no alerts. It ends with this screen, so that none
+  /// sounds after signing out.
+  AlertRunner? _alerts;
+  ValueNotifier<bool>? _supervising;
+  StreamSubscription<String>? _touched;
+
+  @override
+  void initState() {
+    super.initState();
+    final device = widget.alerts;
+    if (device == null) return;
+    final runner = _alerts = AlertRunner(
+      routines: widget.routines,
+      settings: widget.settings,
+      device: device,
+      now: widget.now,
+    );
+    runner.started.listen(_start);
+    _supervising = Supervising.of(context)?..addListener(_tellSupervising);
+    try {
+      _touched = device.opened.listen(
+        (_) => unawaited(_openToday()),
+        onError: (Object _) {},
+      );
+    } catch (_) {
+      // Alerts go on without it.
+    }
+    runner.start();
+  }
+
+  @override
+  void dispose() {
+    _supervising?.removeListener(_tellSupervising);
+    unawaited(_touched?.cancel());
+    unawaited(_alerts?.stop());
+    super.dispose();
+  }
+
+  void _tellSupervising() => _alerts!.supervising = _supervising!.value;
+
+  void _start(Alert alert) {
+    final task = alert.entry.task;
+    if (task.supervision == null) {
+      unawaited(_openToday());
+      return;
+    }
+    // Before the next alert is shown: the screen is not there yet.
+    _alerts!.supervising = true;
+    openSupervision(context, task);
+  }
+
+  /// Closes what is over the sections, as far as each page lets it, and goes to
+  /// Today. A supervision is left alone.
+  Future<void> _openToday() async {
+    if (_alerts!.supervising) return;
+    final navigator = Navigator.of(context);
+    while (true) {
+      late Route<Object?> top;
+      // Only looks at the one on top.
+      navigator.popUntil((route) {
+        top = route;
+        return true;
+      });
+      if (top.isFirst) break;
+      await navigator.maybePop();
+      // It stays, maybe to ask first.
+      if (!mounted || top.isActive) return;
+    }
+    await _goTo(_Section.today);
+  }
 
   Future<void> _goTo(_Section section) async {
     if (section == _current) return;

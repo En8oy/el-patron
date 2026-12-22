@@ -1826,4 +1826,37 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get alerts => 'Alerts';
+
+  @override
+  String get alertStart => 'Yes, patrón';
+
+  @override
+  String get alertSnooze => 'In 5 minutes';
+
+  @override
+  String get alertSkip => 'Skip';
+
+  @override
+  String alertIn(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'In $minutes minutes',
+      one: 'In 1 minute',
+      zero: 'It is time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get alertBlockStarts => 'Starting now';
+
+  @override
+  String get bossAlert1 => 'It is time. I can wait. I just do it very loudly.';
+
+  @override
+  String get bossAlert2 => 'I checked the clock twice. It is on my side.';
+
+  @override
+  String get bossAlert3 => 'Up. I put my hat on, so this is official.';
 }

@@ -1,0 +1,57 @@
+import 'dart:async';
+
+import 'package:el_patron/alerts/alert_content.dart';
+import 'package:el_patron/alerts/alert_device.dart';
+
+/// Keeps what it is asked for. The test answers each alert.
+class FakeAlertDevice implements AlertDevice {
+  final covered = <AlertContent>[];
+  final notified = <AlertContent>[];
+  final touches = StreamController<String>.broadcast(sync: true);
+
+  /// The alert on the screen.
+  Completer<AlertAnswer>? _pending;
+
+  /// Whether [cover] and [notify] fail.
+  bool broken = false;
+
+  /// Whether [closeAll] leaves the pending [cover] as it is.
+  bool stuck = false;
+
+  int closed = 0;
+
+  bool get covering => _pending != null;
+
+  void answer(AlertAnswer answer) {
+    final pending = _pending!;
+    _pending = null;
+    pending.complete(answer);
+  }
+
+  @override
+  Future<AlertAnswer> cover(AlertContent content) {
+    // One at a time.
+    if (covering) throw StateError('two alerts on the screen');
+    covered.add(content);
+    if (broken) return Future.error(StateError('cover'));
+    return (_pending = Completer()).future;
+  }
+
+  @override
+  Future<void> notify(AlertContent content) async {
+    notified.add(content);
+    if (broken) throw StateError('notify');
+  }
+
+  @override
+  Future<void> clear(String id) async {}
+
+  @override
+  Stream<String> get opened => touches.stream;
+
+  @override
+  Future<void> closeAll() async {
+    closed++;
+    if (covering && !stuck) answer(AlertAnswer.failed);
+  }
+}

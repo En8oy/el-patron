@@ -1,0 +1,490 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:el_patron/alerts/alert_device.dart';
+import 'package:el_patron/alerts/alert_runner.dart';
+import 'package:el_patron/components/boss_lines.dart';
+import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/routine_repository.dart';
+import 'package:el_patron/data/settings_repository.dart';
+import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/alert.dart';
+import 'package:el_patron/domain/appearance.dart';
+import 'package:el_patron/domain/language.dart';
+import 'package:el_patron/domain/look.dart';
+import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/task.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../components/harness.dart';
+import 'fake_alert_device.dart';
+
+/// A task at [hour]:[minute] of every day.
+RoutineEntry _entry(
+  String id,
+  int hour,
+  int minute, {
+  AlertStyle alert = AlertStyle.fullScreen,
+  List<String> messages = const [],
+  List<ClockTime>? more,
+}) => RoutineEntry(
+  id: 'e-$id',
+  task: Task(
+    id: id,
+    name: id,
+    type: TaskType.other,
+    closing: Closing.optionalNote,
+    alert: alert,
+    messages: messages,
+    usualSchedule: Schedule(
+      weekdays: const {1, 2, 3, 4, 5, 6, 7},
+      frequency: ExactTimes([ClockTime(hour, minute), ...?more]),
+    ),
+  ),
+);
+
+class _FaultySettings extends SettingsRepository {
+  _FaultySettings(super.db);
+
+  bool failing = false;
+
+  @override
+  Future<AlertLog> alertLog() =>
+      failing ? Future.error(StateError('read')) : super.alertLog();
+
+  @override
+  Future<void> setAlertLog(AlertLog log) =>
+      failing ? Future.error(StateError('write')) : super.setAlertLog(log);
+}
+
+const _minute = Duration(minutes: 1);
+
+/// A Tuesday.
+final _eight = DateTime(2026, 12, 22, 8);
+
+void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+  // Each test has its own.
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  late FakeAsync async;
+  late AppDatabase db;
+  late RoutineRepository routines;
+  late _FaultySettings settings;
+  late FakeAlertDevice device;
+  late AlertRunner runner;
+  late List<Alert> started;
+
+  /// What the clock was changed by.
+  late Duration jump;
+  DateTime now() => _eight.add(async.elapsed + jump);
+
+  void settle() => async.elapse(Duration.zero);
+
+  void run(Future<void> Function() change) {
+    unawaited(change());
+    settle();
+  }
+
+  T read<T>(Future<T> future) {
+    late T value;
+    unawaited(future.then((v) => value = v));
+    settle();
+    return value;
+  }
+
+  /// Saves the routine of [entries] and plays it since the day before.
+  void play(List<RoutineEntry> entries) {
+    run(() async {
+      for (final entry in entries) {
+        await TaskRepository(db).save(entry.task);
+      }
+      await routines.save(Routine(id: 'r', name: 'R', entries: entries));
+      await RoutineRepository(db, now: () => DateTime(2026, 12, 21)).play('r');
+    });
+  }
+
+  AlertRunner newRunner() {
+    final made = AlertRunner(
+      routines: routines,
+      settings: settings,
+      device: device,
+      now: now,
+    );
+    made.started.listen(started.add);
+    return made;
+  }
+
+  void start() {
+    runner.start();
+    settle();
+  }
+
+  /// Lets the time pass until [hour]:[minute] of today.
+  void until(int hour, int minute) =>
+      async.elapse(DateTime(2026, 12, 22, hour, minute).difference(now()));
+
+  void answer(AlertAnswer answer) {
+    device.answer(answer);
+    settle();
+  }
+
+  List<String> covered() => [for (final c in device.covered) c.title];
+  List<String> notified() => [for (final c in device.notified) c.title];
+
+  void scenario(String name, void Function() body) {
+    test(name, () {
+      fakeAsync((fake) {
+        async = fake;
+        jump = Duration.zero;
+        db = AppDatabase(NativeDatabase.memory());
+        routines = RoutineRepository(db, now: now);
+        settings = _FaultySettings(db);
+        device = FakeAlertDevice();
+        started = [];
+        runner = newRunner();
+        body();
+        unawaited(runner.stop().then((_) => db.close()));
+        async.elapse(_minute);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+  }
+
+  scenario('covers the screen at the time of the task', () {
+    play([_entry('a', 8, 10)]);
+    start();
+    until(8, 9);
+    expect(covered(), isEmpty);
+    until(8, 10);
+    expect(covered(), ['a']);
+    final content = device.covered.single;
+    expect(content.at, DateTime(2026, 12, 22, 8, 10));
+    expect(content.canSnooze, isTrue);
+    expect(content.language, AppLanguage.english);
+    expect(content.look, const Look());
+    expect(content.brightness, Brightness.light);
+  });
+
+  scenario('notifies a task that only notifies, once', () {
+    play([_entry('a', 8, 10, alert: AlertStyle.notification)]);
+    start();
+    until(8, 20);
+    expect(notified(), ['a']);
+    expect(covered(), isEmpty);
+  });
+
+  scenario('shows one at a time, however long the wait', () {
+    play([
+      _entry('a', 8, 10),
+      _entry('b', 8, 10),
+      _entry('c', 8, 20),
+      _entry('n', 8, 30, alert: AlertStyle.notification),
+    ]);
+    start();
+    until(9, 30);
+    expect(covered(), ['a']);
+    // Notifications do not wait.
+    expect(notified(), ['n']);
+    answer(AlertAnswer.skip);
+    expect(covered(), ['a', 'b']);
+    answer(AlertAnswer.skip);
+    expect(covered(), ['a', 'b', 'c']);
+    answer(AlertAnswer.skip);
+    until(10, 0);
+    expect(covered(), ['a', 'b', 'c']);
+  });
+
+  scenario('a snoozed one comes back twice, 5 minutes later', () {
+    play([_entry('a', 8, 10)]);
+    start();
+    until(8, 10);
+    answer(AlertAnswer.snooze);
+    until(8, 14);
+    expect(covered(), hasLength(1));
+    until(8, 15);
+    expect(covered(), hasLength(2));
+    expect(device.covered.last.canSnooze, isTrue);
+    answer(AlertAnswer.snooze);
+    until(8, 20);
+    expect(covered(), hasLength(3));
+    expect(device.covered.last.canSnooze, isFalse);
+    // A device that snoozes anyway does not get it again.
+    answer(AlertAnswer.snooze);
+    until(9, 0);
+    expect(covered(), hasLength(3));
+  });
+
+  for (final given in [AlertAnswer.skip, AlertAnswer.start]) {
+    scenario('one answered with ${given.name} stays answered, also for a new '
+        'runner', () {
+      play([_entry('a', 8, 10)]);
+      start();
+      until(8, 10);
+      answer(given);
+      until(8, 20);
+      run(runner.stop);
+      runner = newRunner();
+      start();
+      async.elapse(_minute);
+      expect(covered(), ['a']);
+      expect(notified(), isEmpty);
+    });
+  }
+
+  scenario('a new runner keeps a snooze', () {
+    play([_entry('a', 8, 10)]);
+    start();
+    until(8, 10);
+    answer(AlertAnswer.snooze);
+    run(runner.stop);
+    runner = newRunner();
+    start();
+    until(8, 15);
+    expect(covered(), ['a', 'a']);
+  });
+
+  scenario('tells which one was started', () {
+    play([_entry('a', 8, 10), _entry('b', 8, 20)]);
+    start();
+    until(8, 10);
+    answer(AlertAnswer.skip);
+    expect(started, isEmpty);
+    until(8, 20);
+    answer(AlertAnswer.start);
+    expect(started.single.entry.task.name, 'b');
+  });
+
+  for (final given in [AlertAnswer.timeout, AlertAnswer.failed]) {
+    scenario('${given.name} leaves a notification', () {
+      play([_entry('a', 8, 10)]);
+      start();
+      until(8, 10);
+      answer(given);
+      expect(notified(), ['a']);
+      expect(device.notified.single.message, device.covered.single.message);
+      until(9, 0);
+      expect(covered(), ['a']);
+      expect(notified(), ['a']);
+    });
+  }
+
+  scenario('an error of the device counts as failed', () {
+    device.broken = true;
+    play([_entry('a', 8, 10), _entry('b', 8, 20)]);
+    start();
+    until(9, 0);
+    expect(covered(), ['a', 'b']);
+    expect(notified(), ['a', 'b']);
+  });
+
+  scenario('during a supervision everything notifies', () {
+    play([_entry('a', 8, 10), _entry('b', 8, 20)]);
+    runner.supervising = true;
+    start();
+    until(8, 10);
+    expect(notified(), ['a']);
+    expect(covered(), isEmpty);
+    runner.supervising = false;
+    until(8, 20);
+    expect(covered(), ['b']);
+  });
+
+  scenario('one that waited notifies when a supervision began meanwhile', () {
+    play([_entry('a', 8, 10), _entry('b', 8, 10)]);
+    start();
+    until(8, 10);
+    // Set by whoever opens the supervision, as soon as it hears of it.
+    runner.started.listen((_) => runner.supervising = true);
+    answer(AlertAnswer.start);
+    expect(covered(), ['a']);
+    expect(notified(), ['b']);
+  });
+
+  scenario('off, nothing is shown', () {
+    run(() => settings.setAlertsOn(false));
+    play([
+      _entry('a', 8, 10),
+      _entry('n', 8, 10, alert: AlertStyle.notification),
+    ]);
+    start();
+    until(9, 0);
+    expect(covered(), isEmpty);
+    expect(notified(), isEmpty);
+  });
+
+  scenario('turned off, those that wait are not shown', () {
+    play([_entry('a', 8, 10), _entry('b', 8, 10)]);
+    start();
+    until(8, 10);
+    run(() => settings.setAlertsOn(false));
+    answer(AlertAnswer.skip);
+    expect(covered(), ['a']);
+  });
+
+  scenario('after sleeping, only the last 30 minutes appear', () {
+    play([
+      _entry('old', 8, 10),
+      _entry('a', 9, 45),
+      _entry('b', 9, 50),
+      _entry('n', 9, 55, alert: AlertStyle.notification),
+    ]);
+    start();
+    jump = const Duration(hours: 2);
+    async.elapse(_minute);
+    expect(covered(), ['a']);
+    expect(notified(), ['n']);
+    answer(AlertAnswer.skip);
+    expect(covered(), ['a', 'b']);
+    answer(AlertAnswer.skip);
+    async.elapse(const Duration(minutes: 10));
+    expect(covered(), ['a', 'b']);
+  });
+
+  final changes = <String, Future<void> Function()>{
+    'edited': () => routines.save(
+      Routine(id: 'r', name: 'R', entries: [_entry('b', 12, 0)]),
+    ),
+    'paused': () => routines.pause(),
+    'deleted': () => routines.delete('r'),
+  };
+  for (final MapEntry(key: what, value: change) in changes.entries) {
+    scenario('the routine is $what while its alert is on the screen', () {
+      run(() => TaskRepository(db).save(_entry('b', 12, 0).task));
+      play([_entry('a', 8, 10)]);
+      start();
+      until(8, 10);
+      run(change);
+      answer(AlertAnswer.snooze);
+      until(9, 0);
+      expect(covered(), ['a']);
+      expect(read(settings.alertLog()).canSnooze('nothing'), isTrue);
+    });
+
+    scenario('the routine is $what while its alert is snoozed', () {
+      run(() => TaskRepository(db).save(_entry('b', 12, 0).task));
+      play([_entry('a', 8, 10)]);
+      start();
+      until(8, 10);
+      answer(AlertAnswer.snooze);
+      run(change);
+      until(9, 0);
+      expect(covered(), ['a']);
+      expect(notified(), isEmpty);
+    });
+
+    scenario('the routine is $what while an alert waits', () {
+      run(() => TaskRepository(db).save(_entry('b', 12, 0).task));
+      play([_entry('a', 8, 10), _entry('w', 8, 10)]);
+      start();
+      until(8, 10);
+      run(change);
+      answer(AlertAnswer.start);
+      expect(covered(), ['a']);
+      expect(started.single.entry.task.name, 'a');
+      expect(started.single.entry.task.supervision, isNull);
+    });
+  }
+
+  scenario('plans again when the day changes', () {
+    play([_entry('a', 8, 10)]);
+    start();
+    jump = const Duration(days: 30);
+    async.elapse(_minute);
+    async.elapse(const Duration(minutes: 10));
+    expect(covered(), ['a']);
+  });
+
+  scenario('speaks the language and follows the look of the app', () {
+    run(() => settings.setLanguage(AppLanguage.spanish));
+    run(() => settings.setAppearance(Appearance.dark));
+    run(() => settings.setStyle(PatronStyle.pixel));
+    play([_entry('a', 8, 10)]);
+    start();
+    until(8, 10);
+    final content = device.covered.single;
+    expect(content.language, AppLanguage.spanish);
+    expect(content.brightness, Brightness.dark);
+    expect(content.look.style, PatronStyle.pixel);
+    expect(content.message, isIn(bossLines(BossMood.alert, textsIn('es'))));
+  });
+
+  scenario('without a choice it follows the system', () {
+    binding.platformDispatcher.localesTestValue = [const Locale('es', 'MX')];
+    binding.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(binding.platformDispatcher.clearAllTestValues);
+    play([_entry('a', 8, 10)]);
+    start();
+    until(8, 10);
+    expect(device.covered.single.language, AppLanguage.spanish);
+    expect(device.covered.single.brightness, Brightness.dark);
+  });
+
+  scenario('does not repeat the last message of a task', () {
+    // Schedules 5 minutes apart at least.
+    final times = [for (var m = 10; m < 60; m += 5) ClockTime(8, m)];
+    play([
+      _entry('a', 8, 10, messages: ['x', 'y'], more: times),
+    ]);
+    start();
+    for (final time in times) {
+      until(time.hour, time.minute);
+      answer(AlertAnswer.skip);
+    }
+    final messages = [for (final c in device.covered) c.message];
+    expect(messages, hasLength(times.length));
+    for (var i = 1; i < messages.length; i++) {
+      expect(messages[i], isNot(messages[i - 1]));
+    }
+  });
+
+  scenario('a failing database does not end it', () {
+    play([_entry('a', 8, 10), _entry('b', 8, 20), _entry('c', 8, 30)]);
+    settings.failing = true;
+    start();
+    until(8, 15);
+    // Without what was answered, nothing is shown yet.
+    expect(covered(), isEmpty);
+    settings.failing = false;
+    async.elapse(_minute);
+    expect(covered(), ['a']);
+    settings.failing = true;
+    answer(AlertAnswer.skip);
+    until(8, 20);
+    expect(covered(), ['a', 'b']);
+    answer(AlertAnswer.skip);
+    settings.failing = false;
+    until(8, 30);
+    expect(covered(), ['a', 'b', 'c']);
+    answer(AlertAnswer.skip);
+    // All of it is written, also what could not be.
+    run(runner.stop);
+    runner = newRunner();
+    start();
+    async.elapse(_minute);
+    expect(covered(), ['a', 'b', 'c']);
+  });
+
+  scenario('once stopped, nothing is shown, written or emitted', () {
+    device.stuck = true;
+    play([_entry('a', 8, 10), _entry('b', 8, 10), _entry('c', 8, 20)]);
+    start();
+    until(8, 10);
+    run(runner.stop);
+    expect(device.closed, 1);
+    answer(AlertAnswer.start);
+    until(9, 0);
+    expect(covered(), ['a']);
+    expect(notified(), isEmpty);
+    expect(started, isEmpty);
+    expect(
+      read((db.select(db.deviceSettings)).get())
+          .where((row) => row.key == 'alert_log'),
+      isEmpty,
+    );
+  });
+}

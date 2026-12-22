@@ -1283,5 +1283,34 @@
   "alerts": "Alerts",
   "@alerts": {
     "description": "The button and title of the list of how each task of a routine alerts"
-  }
+  },
+  "alertStart": "Yes, patrón",
+  "@alertStart": {
+    "description": "The button of a full-screen alert that says the task is being started"
+  },
+  "alertSnooze": "In 5 minutes",
+  "@alertSnooze": {
+    "description": "A button that brings the alert back later"
+  },
+  "alertSkip": "Skip",
+  "@alertSkip": {
+    "description": "A button that closes the alert, only this time"
+  },
+  "alertIn": "{minutes, plural, =0{It is time} =1{In 1 minute} other{In {minutes} minutes}}",
+  "@alertIn": {
+    "description": "The warning before a task: how long is left",
+    "placeholders": {
+      "minutes": {"type": "int"}
+    }
+  },
+  "alertBlockStarts": "Starting now",
+  "@alertBlockStarts": {
+    "description": "The alert at the start of a block of the day"
+  },
+  "bossAlert1": "It is time. I can wait. I just do it very loudly.",
+  "@bossAlert1": {
+    "description": "El Patrón, funny: a task is due. Written for each language, not translated"
+  },
+  "bossAlert2": "I checked the clock twice. It is on my side.",
+  "bossAlert3": "Up. I put my hat on, so this is official."
 }

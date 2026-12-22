@@ -2913,6 +2913,54 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Alerts'**
   String get alerts;
+
+  /// The button of a full-screen alert that says the task is being started
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, patrón'**
+  String get alertStart;
+
+  /// A button that brings the alert back later
+  ///
+  /// In en, this message translates to:
+  /// **'In 5 minutes'**
+  String get alertSnooze;
+
+  /// A button that closes the alert, only this time
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get alertSkip;
+
+  /// The warning before a task: how long is left
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =0{It is time} =1{In 1 minute} other{In {minutes} minutes}}'**
+  String alertIn(int minutes);
+
+  /// The alert at the start of a block of the day
+  ///
+  /// In en, this message translates to:
+  /// **'Starting now'**
+  String get alertBlockStarts;
+
+  /// El Patrón, funny: a task is due. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'It is time. I can wait. I just do it very loudly.'**
+  String get bossAlert1;
+
+  /// No description provided for @bossAlert2.
+  ///
+  /// In en, this message translates to:
+  /// **'I checked the clock twice. It is on my side.'**
+  String get bossAlert2;
+
+  /// No description provided for @bossAlert3.
+  ///
+  /// In en, this message translates to:
+  /// **'Up. I put my hat on, so this is official.'**
+  String get bossAlert3;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {
