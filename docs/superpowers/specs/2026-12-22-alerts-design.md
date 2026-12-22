@@ -82,6 +82,7 @@ An alert that could not appear on time still does up to 30 minutes late. Older o
 
 - The app that is open decides when. For each monitor it launches its own executable with `--alert`, which covers it with `gtk-layer-shell`, and learns the answer from its exit code. If that process dies, it comes back after 2 seconds, up to 5 times; then a notification takes its place.
 - Closing the window hides it, and the app goes on. Opening the app again shows that same window. The first time, a notification says so.
+- During a supervision that has not finished, closing asks whether to leave it, and the window hides only then. Hidden and unfinished, it would turn every later alert into a notification without saying why.
 - **Start with the session** writes a file in `~/.config/autostart`, which opens the app without its window. Turning it off deletes it.
 - With the app closed for good there are no alerts, and Settings says so.
 - An alert cannot cover the lock screen. It is there on return, and a notification goes with it.
