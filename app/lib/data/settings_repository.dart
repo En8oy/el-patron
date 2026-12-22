@@ -14,6 +14,7 @@ const _mainColor = 'main_color';
 const _accentColor = 'accent_color';
 const _alertsOn = 'alerts_on';
 const _alertLog = 'alert_log';
+const _closingTold = 'closing_told';
 
 /// The choices kept on this device, which are never synced.
 ///
@@ -82,6 +83,12 @@ class SettingsRepository {
   );
 
   Future<void> setAlertLog(AlertLog log) => _set(_alertLog, log.toJson());
+
+  /// Whether the person was told that the app goes on with its window closed.
+  Future<bool> closingTold() async =>
+      await _select(_closingTold).getSingleOrNull() != null;
+
+  Future<void> setClosingTold() => _set(_closingTold, 'true');
 
   Stream<String?> _watch(String key) =>
       _select(key).watchSingleOrNull().map((r) => r?.value);

@@ -20,6 +20,9 @@ class FakeAlertDevice implements AlertDevice {
 
   int closed = 0;
 
+  /// How many times the app was brought to the front.
+  int fronts = 0;
+
   bool get covering => _pending != null;
 
   void answer(AlertAnswer answer) {
@@ -48,6 +51,9 @@ class FakeAlertDevice implements AlertDevice {
 
   @override
   Stream<String> get opened => touches.stream;
+
+  @override
+  Future<void> openApp() async => fronts++;
 
   @override
   Future<void> closeAll() async {

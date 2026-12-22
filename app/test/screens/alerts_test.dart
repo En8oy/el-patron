@@ -104,8 +104,11 @@ void main() {
     await open(tester);
     await at(tester, 10);
     expect(device.covered.single.title, 'Ladder');
+    expect(device.fronts, 0);
     await answer(tester, AlertAnswer.start);
     expect(find.byType(SupervisionScreen), findsOneWidget);
+    // The window may be hidden.
+    expect(device.fronts, 1);
 
     await at(tester, 20);
     expect(notified(), ['Water']);
@@ -145,6 +148,8 @@ void main() {
     await answer(tester, AlertAnswer.start);
     expect(find.byType(TaskScreen), findsNothing);
     expectToday();
+    // Nothing to do there: the person goes on with the task.
+    expect(device.fronts, 0);
     await closeApp(tester);
   });
 

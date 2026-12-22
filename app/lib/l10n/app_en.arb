@@ -1312,5 +1312,14 @@
     "description": "El Patrón, funny: a task is due. Written for each language, not translated"
   },
   "bossAlert2": "I checked the clock twice. It is on my side.",
-  "bossAlert3": "Up. I put my hat on, so this is official."
+  "bossAlert3": "Up. I put my hat on, so this is official.",
+  "openTheApp": "Open",
+  "@openTheApp": {
+    "description": "What touching a notification does: it opens the app"
+  },
+  "stillHere": "El Patrón is still here",
+  "@stillHere": {
+    "description": "The title of the notification of the first time that the window is closed and the app goes on"
+  },
+  "stillHereDetail": "Your alerts arrive with the window closed. To quit, open the app and go to Settings."
 }

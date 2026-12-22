@@ -127,6 +127,16 @@ class _HomeScreenState extends State<HomeScreen> {
     // Before the next alert is shown: the screen is not there yet.
     _alerts!.supervising = true;
     openSupervision(context, task);
+    // After it, so that the window does not show what was there before.
+    unawaited(_openApp());
+  }
+
+  Future<void> _openApp() async {
+    try {
+      await widget.alerts!.openApp();
+    } catch (_) {
+      // The supervision waits for the person to open it.
+    }
   }
 
   /// Closes what is over the sections, as far as each page lets it, and goes to

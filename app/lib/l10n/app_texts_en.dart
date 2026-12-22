@@ -1859,4 +1859,14 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get bossAlert3 => 'Up. I put my hat on, so this is official.';
+
+  @override
+  String get openTheApp => 'Open';
+
+  @override
+  String get stillHere => 'El Patrón is still here';
+
+  @override
+  String get stillHereDetail =>
+      'Your alerts arrive with the window closed. To quit, open the app and go to Settings.';
 }

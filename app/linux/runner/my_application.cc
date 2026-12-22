@@ -2,35 +2,114 @@
 
 #include <flutter_linux/flutter_linux.h>
 
+#include "alert_window.h"
 #include "flutter/generated_plugin_registrant.h"
+#include "notifications.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+
+  // Null in an alert, like the channel.
+  GtkWindow* window;
+  // Talks with lib/device/linux_desktop.dart.
+  FlMethodChannel* channel;
+
+  // Whether Flutter has something to show.
+  gboolean is_drawn;
+  // Whether the window stays hidden until someone opens the app.
+  gboolean in_background;
+  // Whether closing the window hides it, instead of ending the app.
+  gboolean hides_on_close;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
-  gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+  self->is_drawn = TRUE;
+  if (!self->in_background) {
+    gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+  }
 }
 
-// Gives the window the icon that is installed beside the program. Without the
-// file, the desktop shows its own.
-static void set_icon(GtkWindow* window) {
+// The file of the icon that is installed beside the program, or null. The
+// caller frees it.
+static gchar* icon_file() {
   g_autofree gchar* program = g_file_read_link("/proc/self/exe", nullptr);
-  if (program == nullptr) return;
+  if (program == nullptr) return nullptr;
   g_autofree gchar* folder = g_path_get_dirname(program);
-  g_autofree gchar* icon =
-      g_build_filename(folder, "data", "app_icon.png", nullptr);
+  return g_build_filename(folder, "data", "app_icon.png", nullptr);
+}
+
+// Without the file, the desktop shows its own icon.
+static void set_icon(GtkWindow* window) {
+  g_autofree gchar* icon = icon_file();
+  if (icon == nullptr) return;
   gtk_window_set_icon_from_file(window, icon, nullptr);
+}
+
+// Shows the window of the app, in front, also if it was hidden.
+static void show_window(MyApplication* self) {
+  self->in_background = FALSE;
+  // Otherwise its first frame shows it.
+  if (self->is_drawn) {
+    gtk_window_present(self->window);
+  }
+}
+
+// Handles the closing of the window before Flutter, which ends the app.
+static gboolean delete_event_cb(GtkWidget* window, GdkEvent* event,
+                                gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (!self->hides_on_close) {
+    return FALSE;
+  }
+  gtk_widget_hide(window);
+  fl_method_channel_invoke_method(self->channel, "hidden", nullptr, nullptr,
+                                  nullptr, nullptr);
+  return TRUE;
+}
+
+// Does what linux_desktop.dart asks.
+static void method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
+                           gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  GDBusConnection* bus =
+      g_application_get_dbus_connection(G_APPLICATION(self));
+  const gchar* method = fl_method_call_get_name(call);
+  if (strcmp(method, "notify") == 0) {
+    g_autofree gchar* icon = icon_file();
+    notifications_show(bus, call, icon == nullptr ? "" : icon);
+  } else if (strcmp(method, "closeNotification") == 0) {
+    notifications_close(bus, call);
+  } else if (strcmp(method, "monitorCount") == 0) {
+    g_autoptr(FlValue) count = fl_value_new_int(gdk_display_get_n_monitors(
+        gtk_widget_get_display(GTK_WIDGET(self->window))));
+    fl_method_call_respond_success(call, count, nullptr);
+  } else if (strcmp(method, "hideOnClose") == 0) {
+    self->hides_on_close = fl_value_get_bool(fl_method_call_get_args(call));
+    fl_method_call_respond_success(call, nullptr, nullptr);
+  } else if (strcmp(method, "showWindow") == 0) {
+    show_window(self);
+    fl_method_call_respond_success(call, nullptr, nullptr);
+  } else {
+    fl_method_call_respond_not_implemented(call, nullptr);
+  }
 }
 
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
+  // The app was opened again.
+  if (self->window != nullptr) {
+    show_window(self);
+    return;
+  }
+
+  const gboolean is_alert =
+      alert_window_is_asked(self->dart_entrypoint_arguments);
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_default_size(window, 1280, 720);
@@ -46,6 +125,13 @@ static void my_application_activate(GApplication* application) {
 
   gtk_window_set_title(window, "El Patrón");
   set_icon(window);
+  if (is_alert) {
+    alert_window_cover(window, self->dart_entrypoint_arguments);
+  } else {
+    self->window = window;
+    // Before the view is realized, which is when Flutter connects its own.
+    g_signal_connect(window, "delete-event", G_CALLBACK(delete_event_cb), self);
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -66,7 +152,19 @@ static void my_application_activate(GApplication* application) {
                            self);
   gtk_widget_realize(GTK_WIDGET(view));
 
-  fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+  // An alert only shows its screen.
+  if (!is_alert) {
+    fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+    g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+    self->channel = fl_method_channel_new(
+        fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+        "dev.elpatron.app/linux", FL_METHOD_CODEC(codec));
+    fl_method_channel_set_method_call_handler(self->channel, method_call_cb,
+                                              self, nullptr);
+    notifications_listen(g_application_get_dbus_connection(application),
+                         self->channel);
+  }
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -79,6 +177,15 @@ static gboolean my_application_local_command_line(GApplication* application,
   // Strip out the first argument as it is the binary name.
   self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
 
+  if (alert_window_is_asked(self->dart_entrypoint_arguments)) {
+    alert_window_end_with_app();
+    // There is one for each monitor, besides the app.
+    g_application_set_flags(application, G_APPLICATION_NON_UNIQUE);
+  } else {
+    self->in_background =
+        g_strv_contains(self->dart_entrypoint_arguments, "--background");
+  }
+
   g_autoptr(GError) error = nullptr;
   if (!g_application_register(application, nullptr, &error)) {
     g_warning("Failed to register: %s", error->message);
@@ -86,7 +193,11 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  g_application_activate(application);
+  // In the app that is already open this shows its window, which nobody asked
+  // for in the background.
+  if (!self->in_background || !g_application_get_is_remote(application)) {
+    g_application_activate(application);
+  }
   *exit_status = 0;
 
   return TRUE;
@@ -114,6 +225,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
@@ -135,7 +247,8 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
+  // Without flags there is a single one: opening it again shows its window.
   return MY_APPLICATION(g_object_new(my_application_get_type(),
-                                     "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     "application-id", APPLICATION_ID,
+                                     nullptr));
 }

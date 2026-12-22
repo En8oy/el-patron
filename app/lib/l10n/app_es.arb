@@ -487,5 +487,8 @@
   "alertBlockStarts": "Ya empieza",
   "bossAlert1": "Ya es hora. Yo puedo esperar, pero me pongo muy intenso.",
   "bossAlert2": "Ya vi el reloj dos veces. Está de mi lado.",
-  "bossAlert3": "Arriba. Ya me puse el sombrero: esto es oficial."
+  "bossAlert3": "Arriba. Ya me puse el sombrero: esto es oficial.",
+  "openTheApp": "Abrir",
+  "stillHere": "El Patrón sigue aquí",
+  "stillHereDetail": "Tus alertas llegan con la ventana cerrada. Para salir, abre la app y ve a Ajustes."
 }

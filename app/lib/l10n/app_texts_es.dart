@@ -1868,4 +1868,14 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get bossAlert3 => 'Arriba. Ya me puse el sombrero: esto es oficial.';
+
+  @override
+  String get openTheApp => 'Abrir';
+
+  @override
+  String get stillHere => 'El Patrón sigue aquí';
+
+  @override
+  String get stillHereDetail =>
+      'Tus alertas llegan con la ventana cerrada. Para salir, abre la app y ve a Ajustes.';
 }

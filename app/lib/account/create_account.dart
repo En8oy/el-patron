@@ -11,7 +11,7 @@ import '../data/database.dart';
 import '../data/repair.dart';
 import '../data/settings_repository.dart';
 import '../data/sync_store.dart';
-import '../l10n/app_texts.dart';
+import '../l10n/chosen_texts.dart';
 import '../sync/supabase_sync_api.dart';
 import '../sync/sync_runner.dart';
 import 'account.dart';
@@ -59,7 +59,7 @@ Future<Account> createAccount(
   final google = GoogleSignIn(
     () => defaultTargetPlatform == TargetPlatform.android
         ? LinkDoor(AppLinks().uriLinkStream)
-        : LoopbackDoor(() => _textsOf(database)),
+        : LoopbackDoor(() => chosenTexts(SettingsRepository(database))),
     (page) => launchUrl(page, mode: LaunchMode.externalApplication),
   );
   return Account(
@@ -121,17 +121,4 @@ Future<bool> _tryToStart(
     }
     return false;
   }
-}
-
-/// The texts in the language of the app, for what is shown outside of it.
-Future<AppTexts> _textsOf(AppDatabase database) async {
-  final chosen = await SettingsRepository(database).watchLanguage().first;
-  return lookupAppTexts(
-    chosen == null
-        ? basicLocaleListResolution(
-            PlatformDispatcher.instance.locales,
-            AppTexts.supportedLocales,
-          )
-        : Locale(chosen.code),
-  );
 }

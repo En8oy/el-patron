@@ -2961,6 +2961,24 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Up. I put my hat on, so this is official.'**
   String get bossAlert3;
+
+  /// What touching a notification does: it opens the app
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get openTheApp;
+
+  /// The title of the notification of the first time that the window is closed and the app goes on
+  ///
+  /// In en, this message translates to:
+  /// **'El Patrón is still here'**
+  String get stillHere;
+
+  /// No description provided for @stillHereDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Your alerts arrive with the window closed. To quit, open the app and go to Settings.'**
+  String get stillHereDetail;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

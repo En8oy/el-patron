@@ -17,6 +17,9 @@ abstract class AlertDevice {
   /// The id of a notification that was touched. Each sign-in listens anew.
   Stream<String> get opened;
 
+  /// Brings the app to the front: it may be hidden.
+  Future<void> openApp();
+
   /// Takes away what is on the screen, and the pending [cover] ends.
   Future<void> closeAll();
 }

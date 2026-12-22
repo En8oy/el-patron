@@ -3,8 +3,9 @@
 An invasive routine reminder for Android, Windows and Linux. Find your pattern.
 
 **Status:** early prototype. You can build routines from tasks, play one and
-see its plan for today. It does not alert you yet, and there is nothing to
-install yet: the only way to try it is to run it from source.
+see its plan for today. On Linux it also alerts you when each task is due. On
+Android and Windows it does not yet, and there is nothing to install yet: the
+only way to try it is to run it from source.
 
 ## Your account
 
@@ -29,14 +30,31 @@ emails: [steps 5 and 6 of the setup](docs/supabase-setup.md#5-set-up-your-own-em
 The app talks to the project's hosted Supabase.
 [Setting up the hosted project](docs/supabase-setup.md) says how it was set up.
 
+## Alerts on Linux
+
+At the time of a task, El Patrón covers every monitor until you answer, or shows
+a normal notification, as the task says. An alert that nobody answers closes
+after 10 minutes and leaves a notification.
+
+- The app has to be open. While alerts are on, closing its window only hides it.
+  Opening the app again shows that same window.
+- With `--background` it starts without its window.
+- The alert goes over everything in desktops with the `wlr-layer-shell` protocol,
+  such as Hyprland, Sway and KDE Plasma on Wayland. In the others, such as GNOME,
+  it is an ordinary window in full screen.
+- It cannot cover the lock screen: a notification goes with it.
+
 ## Run it from source
 
 Install [Flutter](https://docs.flutter.dev/install) 3.50.3 and what your
 platform needs:
 
 - **Linux:** `clang`, `cmake`, `ninja`, `pkg-config`, the GTK 3 development
-  files and the GStreamer ones, which play the sounds. On Ubuntu:
-  `sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`
+  files, those of `gtk-layer-shell`, which covers the screen, and the GStreamer
+  ones, which play the sounds. On Ubuntu:
+  `sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libgtk-layer-shell-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev`
+  A build also needs `libgtk-layer-shell0`, or `gtk-layer-shell` on Arch and
+  CachyOS, where it runs.
   To hear the sounds you also need `gstreamer1.0-plugins-good`, or
   `gst-plugins-good` on Arch and CachyOS.
 - **Windows:** Visual Studio with the "Desktop development with C++" workload.
@@ -49,7 +67,9 @@ flutter pub get
 flutter run -d linux
 ```
 
-Use `-d windows`, or the id that `flutter devices` shows.
+Use `-d windows`, or the id that `flutter devices` shows. On Linux there is a
+single El Patrón at a time: with one already open, maybe hidden, this only shows
+its window and ends.
 
 ### Against a local server
 
