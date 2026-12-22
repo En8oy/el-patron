@@ -19,7 +19,8 @@ part 'routine_format_writer.dart';
 const _format = 'el-patron-routine';
 const _version = 1;
 
-const _maxBytes = 1024 * 1024;
+/// The most a file may weigh.
+const maxRoutineBytes = 1024 * 1024;
 const _maxProblems = 100;
 const _maxTasks = 200;
 const _maxTexts = 50;

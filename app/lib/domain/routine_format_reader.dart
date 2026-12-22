@@ -27,11 +27,12 @@ class _Reader {
 
   /// The file, if it is a routine that this version can read.
   _Fields? _open(String text) {
-    if (text.length > _maxBytes || utf8.encode(text).length > _maxBytes) {
+    if (text.length > maxRoutineBytes ||
+        utf8.encode(text).length > maxRoutineBytes) {
       _problems.add(
         '',
         FormatIssue.tooLarge,
-        'must have at most $_maxBytes bytes',
+        'must have at most $maxRoutineBytes bytes',
       );
       return null;
     }
