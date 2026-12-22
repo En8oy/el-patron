@@ -1,6 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart'
+    show
+        ApplyInterceptor,
+        QueryExecutor,
+        QueryInterceptor,
+        Value,
+        driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:el_patron/alerts/alert_device.dart';
 import 'package:el_patron/alerts/alert_runner.dart';
@@ -15,6 +22,7 @@ import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/look.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/supervision.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
@@ -52,13 +60,56 @@ class _FaultySettings extends SettingsRepository {
 
   bool failing = false;
 
+  /// While it is not null, a write of the log waits for it.
+  Completer<void>? holding;
+
   @override
   Future<AlertLog> alertLog() =>
       failing ? Future.error(StateError('read')) : super.alertLog();
 
   @override
-  Future<void> setAlertLog(AlertLog log) =>
-      failing ? Future.error(StateError('write')) : super.setAlertLog(log);
+  Future<void> setAlertLog(AlertLog log) async {
+    await holding?.future;
+    if (failing) throw StateError('write');
+    await super.setAlertLog(log);
+  }
+}
+
+/// What the runner watches, told apart by the query that reads it.
+enum _Watched { routines, activations, alertsOn, language, appearance, look }
+
+/// Makes the reads of what is [failing] fail, and counts all of them.
+class _Faults extends QueryInterceptor {
+  final failing = <_Watched>{};
+  final reads = <_Watched, int>{};
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    final watched = statement.contains('FROM "routines"')
+        ? _Watched.routines
+        : statement.contains('FROM "activations"')
+        ? _Watched.activations
+        : args.contains('alerts_on')
+        ? _Watched.alertsOn
+        : args.contains('language')
+        ? _Watched.language
+        : args.contains('appearance')
+        ? _Watched.appearance
+        : args.contains('style')
+        ? _Watched.look
+        : null;
+    if (watched != null) {
+      reads[watched] = (reads[watched] ?? 0) + 1;
+      if (failing.contains(watched)) {
+        return Future.error(StateError('read ${watched.name}'));
+      }
+    }
+    return super.runSelect(executor, statement, args);
+  }
 }
 
 const _minute = Duration(minutes: 1);
@@ -75,6 +126,7 @@ void main() {
   late AppDatabase db;
   late RoutineRepository routines;
   late _FaultySettings settings;
+  late _Faults faults;
   late FakeAlertDevice device;
   late AlertRunner runner;
   late List<Alert> started;
@@ -141,7 +193,8 @@ void main() {
       fakeAsync((fake) {
         async = fake;
         jump = Duration.zero;
-        db = AppDatabase(NativeDatabase.memory());
+        faults = _Faults();
+        db = AppDatabase(NativeDatabase.memory().interceptWith(faults));
         routines = RoutineRepository(db, now: now);
         settings = _FaultySettings(db);
         device = FakeAlertDevice();
@@ -362,7 +415,9 @@ void main() {
       answer(AlertAnswer.snooze);
       until(9, 0);
       expect(covered(), ['a']);
-      expect(read(settings.alertLog()).canSnooze('nothing'), isTrue);
+      final row = read(db.select(db.deviceSettings).get())
+          .singleWhere((row) => row.key == 'alert_log');
+      expect(jsonDecode(row.value), contains(device.covered.single.id));
     });
 
     scenario('the routine is $what while its alert is snoozed', () {
@@ -487,4 +542,189 @@ void main() {
       isEmpty,
     );
   });
+
+  /// Listens to the streams as the app also does, so that Drift shares them
+  /// with the runner and keeps them open. Give what it returns to [cancel].
+  List<StreamSubscription<Object?>> listenElsewhere() {
+    final others = [
+      for (final stream in <Stream<Object?>>[
+        routines.watchAll(),
+        routines.watchActivations(),
+        settings.watchAlertsOn(),
+      ])
+        stream.listen((_) {}, onError: (Object _) {}),
+    ];
+    settle();
+    return others;
+  }
+
+  void cancel(List<StreamSubscription<Object?>> subscriptions) {
+    for (final subscription in subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    settle();
+  }
+
+  for (final watched in [
+    _Watched.routines,
+    _Watched.activations,
+    _Watched.alertsOn,
+  ]) {
+    for (final shared in [false, true]) {
+      scenario('a first read of ${watched.name} that fails is made again'
+          '${shared ? ', also of a shared stream' : ''}', () {
+        play([_entry('a', 8, 0)]);
+        faults.failing.add(watched);
+        final others = shared
+            ? listenElsewhere()
+            : <StreamSubscription<Object?>>[];
+        start();
+        // Nothing is shown without it, whatever else is read.
+        expect(covered(), isEmpty);
+        final before = faults.reads[watched]!;
+        faults.failing.clear();
+        async.elapse(_minute);
+        expect(faults.reads[watched], greaterThan(before));
+        expect(covered(), ['a']);
+        cancel(others);
+      });
+    }
+  }
+
+  scenario('a read that keeps failing is made again once a minute', () {
+    play([_entry('a', 8, 10)]);
+    faults
+      ..failing.addAll([_Watched.routines, _Watched.language])
+      // Saving the routine read too.
+      ..reads.clear();
+    start();
+    async.elapse(const Duration(minutes: 5));
+    expect(faults.reads[_Watched.routines], 6);
+    expect(faults.reads[_Watched.language], 6);
+  });
+
+  scenario('nothing is read again once stopped', () {
+    faults.failing.add(_Watched.routines);
+    start();
+    run(runner.stop);
+    async.elapse(const Duration(minutes: 5));
+    expect(faults.reads[_Watched.routines], 1);
+  });
+
+  for (final watched in [
+    _Watched.language,
+    _Watched.appearance,
+    _Watched.look,
+  ]) {
+    scenario('a failed ${watched.name} holds no alert back, and is read '
+        'again', () {
+      run(() => settings.setLanguage(AppLanguage.spanish));
+      run(() => settings.setAppearance(Appearance.dark));
+      run(() => settings.setStyle(PatronStyle.pixel));
+      play([_entry('a', 8, 0), _entry('b', 8, 10)]);
+      faults.failing.add(watched);
+      start();
+      expect(covered(), ['a']);
+      answer(AlertAnswer.skip);
+      faults.failing.clear();
+      until(8, 10);
+      final content = device.covered.last;
+      expect(content.language, AppLanguage.spanish);
+      expect(content.brightness, Brightness.dark);
+      expect(content.look.style, PatronStyle.pixel);
+    });
+  }
+
+  scenario('routines that fail to be read again are kept, then read', () {
+    play([_entry('a', 8, 10), _entry('b', 8, 20)]);
+    start();
+    faults.failing.add(_Watched.routines);
+    // Written without reading, and no other change follows.
+    run(
+      () => db
+          .update(db.tasks)
+          .write(const TasksCompanion(name: Value('renamed'))),
+    );
+    until(8, 10);
+    expect(covered(), ['a']);
+    answer(AlertAnswer.skip);
+    faults.failing.clear();
+    until(8, 20);
+    expect(covered(), ['a', 'renamed']);
+  });
+
+  scenario('a history that fails to be read again is kept, then read', () {
+    play([_entry('a', 8, 10), _entry('b', 8, 20)]);
+    start();
+    faults.failing.add(_Watched.activations);
+    run(() => db.delete(db.activations).go());
+    until(8, 10);
+    expect(covered(), ['a']);
+    answer(AlertAnswer.skip);
+    faults.failing.clear();
+    until(8, 20);
+    expect(covered(), ['a']);
+  });
+
+  scenario('a choice that fails to be read again is kept, then read', () {
+    play([_entry('a', 8, 10), _entry('b', 8, 20)]);
+    start();
+    faults.failing.add(_Watched.alertsOn);
+    run(() => settings.setAlertsOn(false));
+    until(8, 10);
+    expect(covered(), ['a']);
+    answer(AlertAnswer.skip);
+    faults.failing.clear();
+    until(8, 20);
+    expect(covered(), ['a']);
+  });
+
+  scenario('a supervised task whose time was edited is still supervised', () {
+    final entry = _entry('a', 8, 10);
+    const supervision = Supervision(
+      restSeconds: 15,
+      parts: [Part(reps: 10, seconds: 40)],
+    );
+    play([
+      RoutineEntry(
+        id: entry.id,
+        task: entry.task.copyWith(supervision: supervision),
+      ),
+    ]);
+    start();
+    until(8, 10);
+    run(
+      () => routines.save(
+        Routine(
+          id: 'r',
+          name: 'R',
+          entries: [
+            RoutineEntry(
+              id: entry.id,
+              task: entry.task.copyWith(supervision: supervision),
+              ownSchedule: _entry('a', 12, 0).task.usualSchedule,
+            ),
+          ],
+        ),
+      ),
+    );
+    answer(AlertAnswer.start);
+    expect(started.single.entry.task.supervision, supervision);
+  });
+
+  for (final given in [AlertAnswer.start, AlertAnswer.timeout]) {
+    scenario('stopped while ${given.name} is written, nothing follows', () {
+      play([_entry('a', 8, 10), _entry('b', 8, 10)]);
+      start();
+      until(8, 10);
+      settings.holding = Completer<void>();
+      answer(given);
+      run(runner.stop);
+      settings.holding!.complete();
+      settle();
+      expect(started, isEmpty);
+      expect(covered(), ['a']);
+      expect(notified(), isEmpty);
+    });
+  }
 }

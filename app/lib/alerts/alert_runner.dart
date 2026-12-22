@@ -11,6 +11,7 @@ import '../domain/alert.dart';
 import '../domain/appearance.dart';
 import '../domain/language.dart';
 import '../domain/look.dart';
+import '../domain/playing.dart';
 import '../domain/routine.dart';
 import '../domain/task.dart';
 import '../l10n/texts.dart';
@@ -50,11 +51,17 @@ class AlertRunner {
 
   final _started = StreamController<Alert>.broadcast(sync: true);
 
-  /// The alerts that the person answered by starting them. One that is no
-  /// longer planned comes without its supervision.
+  /// The alerts that the person answered by starting them, with their task as
+  /// it is now. One that is not in the routine that plays any more comes without
+  /// its supervision.
   Stream<Alert> get started => _started.stream;
 
-  final _changes = <StreamSubscription<Object?>>[];
+  final _changes = <StreamSubscription<Object?>>{};
+
+  /// Listens again to what failed to be read. A stream of the database does not
+  /// read again by itself until its tables change.
+  final _failed = <void Function()>[];
+  Timer? _retry;
 
   /// How many of the things watched have not been heard from yet.
   var _unheard = 0;
@@ -62,8 +69,11 @@ class AlertRunner {
   List<Routine>? _allRoutines;
   List<Activation>? _history;
 
+  /// Null until it is read: nothing is shown before, to nobody who turned
+  /// alerts off.
+  bool? _on;
+
   // What could not be read is as if nothing was chosen.
-  var _on = true;
   AppLanguage? _language;
   Appearance? _appearance;
   var _look = const Look();
@@ -90,18 +100,18 @@ class AlertRunner {
   var _stopped = false;
 
   void start() {
-    _listen(_routines.watchAll(), (routines) {
+    _listen(_routines.watchAll, (routines) {
       _allRoutines = routines;
       _plannedFor = null;
     });
-    _listen(_routines.watchActivations(), (history) {
+    _listen(_routines.watchActivations, (history) {
       _history = history;
       _plannedFor = null;
     });
-    _listen(_settings.watchAlertsOn(), (on) => _on = on);
-    _listen(_settings.watchLanguage(), (language) => _language = language);
-    _listen(_settings.watchAppearance(), (chosen) => _appearance = chosen);
-    _listen(_settings.watchLook(), (look) => _look = look);
+    _listen(_settings.watchAlertsOn, (on) => _on = on);
+    _listen(_settings.watchLanguage, (language) => _language = language);
+    _listen(_settings.watchAppearance, (chosen) => _appearance = chosen);
+    _listen(_settings.watchLook, (look) => _look = look);
     _check();
   }
 
@@ -111,6 +121,7 @@ class AlertRunner {
     if (_stopped) return;
     _stopped = true;
     _timer?.cancel();
+    _retry?.cancel();
     for (final change in _changes) {
       unawaited(change.cancel());
     }
@@ -118,7 +129,7 @@ class AlertRunner {
     await _safely(_device.closeAll);
   }
 
-  void _listen<T>(Stream<T> stream, void Function(T data) keep) {
+  void _listen<T>(Stream<T> Function() watch, void Function(T data) keep) {
     var heard = false;
     _unheard++;
     void check() {
@@ -127,12 +138,35 @@ class AlertRunner {
       _check();
     }
 
-    _changes.add(
-      stream.listen((data) {
-        keep(data);
-        check();
-      }, onError: (Object _) => check()),
-    );
+    void subscribe() {
+      late final StreamSubscription<T> change;
+      change = watch().listen(
+        (data) {
+          keep(data);
+          check();
+        },
+        onError: (Object _) {
+          _changes.remove(change);
+          unawaited(change.cancel());
+          // Not at once: it would fail again and again.
+          _failed.add(subscribe);
+          _retry ??= Timer(_longestSleep, _listenAgain);
+          check();
+        },
+      );
+      _changes.add(change);
+    }
+
+    subscribe();
+  }
+
+  void _listenAgain() {
+    _retry = null;
+    final failed = [..._failed];
+    _failed.clear();
+    for (final subscribe in failed) {
+      subscribe();
+    }
   }
 
   /// Shows what is due now, and sleeps until something else can be.
@@ -147,11 +181,14 @@ class AlertRunner {
     }
     final routines = _allRoutines;
     final history = _history;
-    if (_unheard > 0 || routines == null || history == null) return;
+    final on = _on;
+    if (_unheard > 0 || routines == null || history == null || on == null) {
+      return;
+    }
 
     final now = _now();
     _plan(routines, history, now);
-    if (_on) {
+    if (on) {
       for (final alert in dueAt(_planned, log, now)) {
         // It stays due until it is answered.
         if (alert.id == _covering) continue;
@@ -256,22 +293,31 @@ class AlertRunner {
       case AlertAnswer.timeout || AlertAnswer.failed:
         unawaited(_safely(() => _device.notify(content)));
       case AlertAnswer.start:
-        _started.add(_plannedAs(alert.id) ?? _unsupervised(alert));
+        _started.add(_asNow(alert));
       case AlertAnswer.snooze || AlertAnswer.skip:
     }
     _check();
   }
 
-  /// [alert] with nothing to supervise.
-  Alert _unsupervised(Alert alert) => Alert(
-    id: alert.id,
-    at: alert.at,
-    reason: alert.reason,
-    entry: RoutineEntry(
-      id: alert.entry.id,
-      task: alert.entry.task.copyWith(clearSupervision: true),
-    ),
-  );
+  /// [alert] with its task as it is now in the routine that plays, or with
+  /// nothing to supervise when it is not there any more.
+  Alert _asNow(Alert alert) {
+    final playing = playingAt(_history!, _allRoutines!, _now());
+    final entry = playing?.routine.entries.firstWhereOrNull(
+      (e) => e.id == alert.entry.id,
+    );
+    return Alert(
+      id: alert.id,
+      at: alert.at,
+      reason: alert.reason,
+      entry:
+          entry ??
+          RoutineEntry(
+            id: alert.entry.id,
+            task: alert.entry.task.copyWith(clearSupervision: true),
+          ),
+    );
+  }
 
   void _notify(Alert alert, DateTime now) {
     _waiting.remove(alert.id);

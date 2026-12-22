@@ -49,8 +49,9 @@ class AlertContent {
         'accent': final String? accent,
         'brightness': final String brightness,
       }:
-        // The farthest a moment can be from the epoch.
-        if (at.abs() > 8640000000000000) {
+        // The farthest a moment can be from the epoch. Not with [int.abs],
+        // which stays negative for the smallest integer.
+        if (at < -8640000000000000 || at > 8640000000000000) {
           throw const FormatException('Not a moment');
         }
         return AlertContent(

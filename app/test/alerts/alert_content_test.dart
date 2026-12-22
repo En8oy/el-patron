@@ -187,6 +187,9 @@ void main() {
       good.replaceFirst('"light"', '"xx"'),
       good.replaceFirst('"Gym"', '3'),
       good.replaceFirst(RegExp(r'"at":\d+'), '"at":9000000000000000'),
+      good.replaceFirst(RegExp(r'"at":\d+'), '"at":-9000000000000000'),
+      // The smallest integer, which has no absolute value.
+      good.replaceFirst(RegExp(r'"at":\d+'), '"at":-9223372036854775808'),
     ]) {
       expect(
         () => AlertContent.fromJson(bad),
