@@ -3028,6 +3028,12 @@ abstract class AppTexts {
   /// **'This is only a trial. Answer it with any button.'**
   String get trialMessage;
 
+  /// Why a trial alert did not come
+  ///
+  /// In en, this message translates to:
+  /// **'The alert could not be shown.'**
+  String get trialNotShown;
+
   /// Why a trial could not be shown
   ///
   /// In en, this message translates to:

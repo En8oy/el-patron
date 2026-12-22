@@ -1351,6 +1351,10 @@
   "@trialMessage": {
     "description": "The message of a trial alert"
   },
+  "trialNotShown": "The alert could not be shown.",
+  "@trialNotShown": {
+    "description": "Why a trial alert did not come"
+  },
   "alertAlreadyShowing": "An alert is already showing.",
   "@alertAlreadyShowing": {
     "description": "Why a trial could not be shown"

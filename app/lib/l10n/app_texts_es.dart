@@ -1905,6 +1905,9 @@ class AppTextsEs extends AppTexts {
       'Es solo una prueba. Contéstala con cualquier botón.';
 
   @override
+  String get trialNotShown => 'No se pudo mostrar la alerta.';
+
+  @override
   String get alertAlreadyShowing => 'Ya hay una alerta en pantalla.';
 
   @override

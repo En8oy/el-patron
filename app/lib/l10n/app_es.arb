@@ -499,6 +499,7 @@
   "tryAlertComing": "Ya viene…",
   "trialTitle": "Alerta de prueba",
   "trialMessage": "Es solo una prueba. Contéstala con cualquier botón.",
+  "trialNotShown": "No se pudo mostrar la alerta.",
   "alertAlreadyShowing": "Ya hay una alerta en pantalla.",
   "trialSilent": "No se pudo reproducir el sonido. Instala gstreamer1.0-plugins-good (gst-plugins-good en Arch y CachyOS), sal por completo de El Patrón y vuelve a abrirlo.",
   "startWithSession": "Iniciar con la sesión",

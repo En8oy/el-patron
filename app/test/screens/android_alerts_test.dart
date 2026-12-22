@@ -72,7 +72,11 @@ void main() {
         now: () => DateTime(2026, 12, 22, 8),
         account: account,
         androidAlerts: alerts,
-        alertOptions: AlertOptions(trial: alerts.trial, permissions: alerts),
+        alertOptions: AlertOptions(
+          trial: alerts.trial,
+          systemWaits: true,
+          permissions: alerts,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -128,6 +132,18 @@ void main() {
       await closeApp(tester);
     });
   }
+
+  testWidgets('signing out takes a trial that waits too', (tester) async {
+    await open(tester);
+    await goTo(tester, 'settings');
+    await tapOn(tester, find.text(textsIn('en').tryAlert));
+    expect(android.calls.last.method, 'tryIn');
+    account.state.value = const SignedOut();
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 10));
+    expect(android.calls.last.method, 'clearAll');
+    await closeApp(tester);
+  });
 
   testWidgets('signing out takes the alerts away', (tester) async {
     await open(tester);

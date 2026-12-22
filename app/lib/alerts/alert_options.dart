@@ -12,16 +12,31 @@ abstract class AlertPermissions {
   Future<void> open(AlertPermission p);
 }
 
+/// How long after the person asks for a trial it comes.
+const trialWait = Duration(seconds: 10);
+
 /// Covers the screen with a trial of an alert, and says whether its sound could
-/// play. Throws a [StateError] while another alert is on the screen.
+/// play: only Linux may return false, and Settings names what to install there.
+/// Where the system waits by itself, it returns as soon as the trial is asked
+/// for. Throws a [StateError] while another alert is on the screen.
 typedef TryAlert = Future<bool> Function(AlertContent content);
 
 /// What Settings offers about the alerts of this system, besides turning them
 /// on and off. What the system does not have is null.
 class AlertOptions {
-  const AlertOptions({this.trial, this.autostart, this.quit, this.permissions});
+  const AlertOptions({
+    this.trial,
+    this.systemWaits = false,
+    this.autostart,
+    this.quit,
+    this.permissions,
+  });
 
   final TryAlert? trial;
+
+  /// Whether the system waits [trialWait] by itself, so that the trial comes
+  /// also with the app closed. Otherwise Settings waits.
+  final bool systemWaits;
 
   /// Opening the app when the session starts.
   final Autostart? autostart;

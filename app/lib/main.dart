@@ -44,7 +44,11 @@ Future<void> main(List<String> arguments) async {
         androidAlerts: android,
         // What a system does not have is null.
         alertOptions: linux == null
-            ? AlertOptions(trial: android?.trial, permissions: android)
+            ? AlertOptions(
+                trial: android?.trial,
+                systemWaits: android != null,
+                permissions: android,
+              )
             : _options(linux),
       ),
     ),

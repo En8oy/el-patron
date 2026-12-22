@@ -1895,6 +1895,9 @@ class AppTextsEn extends AppTexts {
   String get trialMessage => 'This is only a trial. Answer it with any button.';
 
   @override
+  String get trialNotShown => 'The alert could not be shown.';
+
+  @override
   String get alertAlreadyShowing => 'An alert is already showing.';
 
   @override

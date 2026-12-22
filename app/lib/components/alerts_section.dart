@@ -8,6 +8,7 @@ import '../alerts/alert_options.dart';
 import '../data/settings_repository.dart';
 import '../domain/look.dart';
 import '../l10n/texts.dart';
+import '../screens/supervision_screen.dart' show Supervising;
 import 'choice_picker.dart';
 import 'growing_button.dart';
 import 'heading.dart';
@@ -81,8 +82,6 @@ class AlertsSection extends StatefulWidget {
 /// [isBusy] while it saves a choice.
 class AlertsSectionState extends State<AlertsSection>
     with WidgetsBindingObserver, SingleWrite, _ReadsWhenShown {
-  static const _trialWait = Duration(seconds: 10);
-
   /// Null until it is read.
   bool? _startsWithSession;
 
@@ -96,11 +95,14 @@ class AlertsSectionState extends State<AlertsSection>
   /// Runs while a trial is coming.
   Timer? _trialWaits;
 
+  ValueNotifier<bool>? _supervising;
+
   /// From pressing until the trial ends.
   var _trying = false;
 
   /// How the last trial went wrong.
   var _alreadyShowing = false;
+  var _notShown = false;
   var _silent = false;
 
   @override
@@ -110,10 +112,12 @@ class AlertsSectionState extends State<AlertsSection>
       (look) => _look = look,
       onError: (Object _) {},
     );
+    _supervising = Supervising.of(context)?..addListener(_onSupervising);
   }
 
   @override
   void dispose() {
+    _supervising?.removeListener(_onSupervising);
     unawaited(_looks.cancel());
     _trialWaits?.cancel();
     super.dispose();
@@ -159,34 +163,68 @@ class AlertsSectionState extends State<AlertsSection>
   );
 
   void _try() {
+    // The button is off only once it is drawn again.
+    if (_trying) return;
     setState(() {
       _trying = true;
       _alreadyShowing = false;
+      _notShown = false;
       _silent = false;
     });
-    _trialWaits = Timer(_trialWait, () => unawaited(_showTrial()));
+    if (widget.options.systemWaits) {
+      unawaited(_showTrial());
+    } else {
+      _trialWaits = Timer(trialWait, () => unawaited(_showTrial()));
+    }
+  }
+
+  /// Takes back a trial that waits here: it would cover the supervision. A
+  /// system that waits by itself only notifies during one.
+  void _onSupervising() {
+    if (!_supervising!.value || widget.options.systemWaits) return;
+    if (!(_trialWaits?.isActive ?? false)) return;
+    _trialWaits!.cancel();
+    _trying = false;
+    // The supervision says it while it is being built.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   Future<void> _showTrial() async {
-    final content = trialContent(
-      texts: context.texts,
-      now: widget.now(),
-      look: _look,
-      brightness: ShadTheme.of(context).brightness,
-    );
+    final systemWaits = widget.options.systemWaits;
     var sounded = true;
     var alreadyShowing = false;
+    var notShown = false;
+    var coming = false;
     try {
+      final now = widget.now();
+      final content = trialContent(
+        texts: context.texts,
+        // When it appears.
+        now: systemWaits ? now.add(trialWait) : now,
+        look: _look,
+        brightness: ShadTheme.of(context).brightness,
+      );
       sounded = await widget.options.trial!(content);
+      coming = systemWaits;
     } on StateError {
       alreadyShowing = true;
+    } catch (_) {
+      notShown = true;
+    } finally {
+      if (mounted) {
+        if (coming) {
+          _trialWaits = Timer(trialWait, () => setState(() => _trying = false));
+        }
+        setState(() {
+          _trying = coming;
+          _alreadyShowing = alreadyShowing;
+          _notShown = notShown;
+          _silent = !sounded;
+        });
+      }
     }
-    if (!mounted) return;
-    setState(() {
-      _trying = false;
-      _alreadyShowing = alreadyShowing;
-      _silent = !sounded;
-    });
   }
 
   @override
@@ -235,6 +273,7 @@ class AlertsSectionState extends State<AlertsSection>
             onPressed: _trying ? null : _try,
           ),
         if (_alreadyShowing) Note(texts.alertAlreadyShowing),
+        if (_notShown) ProblemNotice(texts.trialNotShown),
         if (_silent) ProblemNotice(texts.trialSilent),
         if (options.permissions != null) ...[
           for (final permission in _missing) _lacking(texts, permission),
@@ -303,7 +342,10 @@ class _AlertsNoticesState extends State<AlertsNotices>
     with WidgetsBindingObserver, _ReadsWhenShown {
   late final StreamSubscription<bool> _changes;
 
-  /// Null until it is read.
+  /// Whether the choice was read, or failed to be: nothing is said before.
+  var _read = false;
+
+  /// Null while it cannot be read.
   bool? _on;
 
   var _missing = <AlertPermission>[];
@@ -312,9 +354,12 @@ class _AlertsNoticesState extends State<AlertsNotices>
   void initState() {
     super.initState();
     _changes = widget.settings.watchAlertsOn().listen(
-      (on) => setState(() => _on = on),
+      (on) => setState(() {
+        _read = true;
+        _on = on;
+      }),
       // Settings shows that it cannot be read.
-      onError: (Object _) {},
+      onError: (Object _) => setState(() => _read = true),
     );
   }
 
@@ -336,6 +381,7 @@ class _AlertsNoticesState extends State<AlertsNotices>
   Widget build(BuildContext context) {
     final texts = context.texts;
     final problem = switch (_on) {
+      _ when !_read => null,
       false => texts.alertsAreOff,
       _ when _missing.isNotEmpty => texts.alertsCanFail,
       _ => null,

@@ -365,7 +365,7 @@ void main() {
       final call = android.calls.single;
       expect(call.method, 'tryIn');
       final sent = call.arguments as Map;
-      expect(sent['delayMs'], 1000);
+      expect(sent['delayMs'], 10000);
       expect(AlertContent.fromJson(sent['content'] as String).id, 'trial');
       expect(android.alarmChannel, textsIn('es').alertsChannel);
     });

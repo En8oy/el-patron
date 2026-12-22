@@ -8,13 +8,19 @@ import 'package:el_patron/alerts/alert_device.dart';
 import 'package:el_patron/alerts/alert_options.dart';
 import 'package:el_patron/components/alerts_section.dart';
 import 'package:el_patron/components/growing_button.dart';
+import 'package:el_patron/components/section_notices.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/settings_repository.dart';
 import 'package:el_patron/device/autostart.dart';
 import 'package:el_patron/domain/appearance.dart';
 import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/look.dart';
+import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/supervision.dart';
+import 'package:el_patron/domain/task.dart';
 import 'package:el_patron/l10n/texts.dart';
+import 'package:el_patron/screens/supervision_screen.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
@@ -55,6 +61,32 @@ class _FakePermissions implements AlertPermissions {
   @override
   Future<void> open(AlertPermission p) async => opened.add(p);
 }
+
+/// Settings whose alerts are read when the test says.
+class _UnreadSettings implements SettingsRepository {
+  final on = StreamController<bool>();
+
+  @override
+  Stream<bool> watchAlertsOn() => on.stream;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+const _ladder = Task(
+  id: 'ladder',
+  name: 'Ladder',
+  type: TaskType.exercise,
+  closing: Closing.optionalNote,
+  supervision: Supervision(
+    restSeconds: 15,
+    parts: [Part(reps: 10, seconds: 40)],
+  ),
+  usualSchedule: Schedule(
+    weekdays: {2},
+    frequency: ExactTimes([ClockTime(8, 10)]),
+  ),
+);
 
 void main() {
   setUpAll(loadStyleFonts);
@@ -106,10 +138,12 @@ void main() {
     AlertOptions? options,
     bool alerts = true,
     bool settingsOpen = true,
+    DateTime Function() now = DateTime.now,
   }) async {
     await tester.pumpWidget(
       signedInApp(
         db,
+        now: now,
         account: account,
         alerts: alerts ? device : null,
         alertOptions: options ?? linux(),
@@ -309,6 +343,113 @@ void main() {
       expect(find.text(en().trialSilent), findsNothing);
     });
 
+    /// Presses twice before the button is drawn again.
+    Future<void> pressTwice(WidgetTester tester) async {
+      final button = find.text(en().tryAlert);
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    testAlerts('comes once when pressed twice before it is drawn again', (
+      tester,
+    ) async {
+      await open(tester);
+      await pressTwice(tester);
+      await wait(tester, 10);
+      expect(device.covered, hasLength(1));
+      expect(find.text(en().alertAlreadyShowing), findsNothing);
+      await answer(tester, AlertAnswer.skip);
+    });
+
+    testAlerts('pressed twice, is cancelled by signing out too', (
+      tester,
+    ) async {
+      await open(tester);
+      await pressTwice(tester);
+      account.state.value = const SignedOut();
+      await tester.pumpAndSettle();
+      await wait(tester, 10);
+      expect(tester.takeException(), isNull);
+      expect(device.covered, isEmpty);
+    });
+
+    testAlerts('says that it could not be shown, and can be pressed again', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        options: AlertOptions(
+          trial: (_) async => throw PlatformException(code: 'store'),
+        ),
+      );
+      await press(tester);
+      await wait(tester, 10);
+      expect(tester.takeException(), isNull);
+      expect(find.text(en().trialNotShown), findsOneWidget);
+      expect(button(tester, en().tryAlert).onPressed, isNotNull);
+      await press(tester);
+      expect(find.text(en().trialNotShown), findsNothing);
+      await wait(tester, 10);
+    });
+
+    testAlerts('is cancelled when a supervision starts', (tester) async {
+      await open(tester);
+      await press(tester);
+      openSupervision(tester.element(section), _ladder);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await wait(tester, 10);
+      expect(device.covered, isEmpty);
+      await tapOn(tester, find.text(en().leave));
+      await tapOn(tester, find.text(en().leave).last);
+      expect(button(tester, en().tryAlert).onPressed, isNotNull);
+      await wait(tester, 10);
+      expect(device.covered, isEmpty);
+    });
+
+    group('where the system waits by itself', () {
+      late List<AlertContent> asked;
+      setUp(() => asked = []);
+
+      AlertOptions waits({Object? failure}) => AlertOptions(
+        trial: (content) async {
+          asked.add(content);
+          if (failure != null) throw failure;
+          return true;
+        },
+        systemWaits: true,
+      );
+
+      testAlerts('is asked at once, and the button stays busy for the wait', (
+        tester,
+      ) async {
+        final now = DateTime(2026, 12, 22, 8);
+        await open(tester, options: waits(), now: () => now);
+        await press(tester);
+        expect(asked.single.at, now.add(const Duration(seconds: 10)));
+        expect(button(tester, en().tryAlertComing).onPressed, isNull);
+        await goTo(tester, 'today');
+        await wait(tester, 9);
+        await goTo(tester, 'settings');
+        expect(button(tester, en().tryAlertComing).onPressed, isNull);
+        await wait(tester, 1);
+        expect(button(tester, en().tryAlert).onPressed, isNotNull);
+        expect(asked, hasLength(1));
+      });
+
+      testAlerts('says at once that an alert is already showing', (
+        tester,
+      ) async {
+        await open(tester, options: waits(failure: StateError('showing')));
+        await press(tester);
+        expect(find.text(en().alertAlreadyShowing), findsOneWidget);
+        expect(button(tester, en().tryAlert).onPressed, isNotNull);
+      });
+    });
+
     test('the sound it cannot play is named as README does', () {
       for (final language in ['en', 'es']) {
         expect(
@@ -438,6 +579,51 @@ void main() {
       await goTo(tester, 'settings');
       await goTo(tester, 'today');
       expect(find.text(en().alertsCanFail), findsNothing);
+    });
+  });
+
+  group('the notice, before the choice is read', () {
+    late _UnreadSettings unread;
+
+    Future<void> openNotices(WidgetTester tester) async {
+      unread = _UnreadSettings();
+      permissions.lacking = [AlertPermission.overlay];
+      await tester.pumpWidget(
+        testApp(
+          home: AlertsNotices(
+            settings: unread,
+            permissions: permissions,
+            onOpenSettings: () {},
+            child: Builder(
+              builder: (context) =>
+                  Column(children: SectionNotices.of(context)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('says nothing, and then only that alerts are off', (
+      tester,
+    ) async {
+      await openNotices(tester);
+      expect(find.text(en().alertsCanFail), findsNothing);
+      unread.on.add(false);
+      await tester.pumpAndSettle();
+      expect(find.text(en().alertsCanFail), findsNothing);
+      expect(find.text(en().alertsAreOff), findsOneWidget);
+      await closeApp(tester);
+    });
+
+    testWidgets('keeps that of the permissions when it cannot be read', (
+      tester,
+    ) async {
+      await openNotices(tester);
+      unread.on.addError(Exception('no table'));
+      await tester.pumpAndSettle();
+      expect(find.text(en().alertsCanFail), findsOneWidget);
+      await closeApp(tester);
     });
   });
 

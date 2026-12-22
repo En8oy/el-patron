@@ -54,8 +54,8 @@ class AndroidAlerts implements AlertPermissions {
 
   static const _channel = MethodChannel('dev.elpatron.app/alerts');
 
-  /// Settings waits before a trial. This is only what an alarm needs to come.
-  static const _trialDelay = Duration(seconds: 1);
+  /// Android waits it, so that a trial comes also with the app swiped away.
+  static const _trialDelay = trialWait;
 
   final _opened = StreamController<void>.broadcast();
 
