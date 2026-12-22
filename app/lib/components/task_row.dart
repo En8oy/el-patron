@@ -3,6 +3,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../domain/task.dart';
 import '../l10n/texts.dart';
+import '../theme.dart';
 import 'supervision_text.dart';
 
 extension GoalText on Goal {
@@ -92,7 +93,7 @@ class TaskRow extends StatelessWidget {
               selected ? LucideIcons.check : icon,
               size: 20,
               applyTextScaling: true,
-              color: colors.primary,
+              color: colors.primaryText,
             ),
             child: Expanded(
               child: Column(

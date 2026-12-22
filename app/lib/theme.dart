@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import 'domain/look.dart';
+import 'theme/palette.dart';
+
 /// The dance poster theme: loud colors, a chunky title face, big controls.
 /// See docs/superpowers/design/stage-1a.md.
 
@@ -18,6 +21,13 @@ const _borderWidth = 2.0;
 extension PatronColors on ShadColorScheme {
   Color get band => custom['band']!;
   Color get bandForeground => custom['bandForeground']!;
+
+  /// The gold line under the band. In the other styles it is the band.
+  Color get bandLine => custom['bandLine']!;
+
+  /// [primary] where it is text, an icon or a ring on the ground: a shade of
+  /// it that reads there. [primary] itself is only a fill.
+  Color get primaryText => custom['primaryText']!;
 }
 
 /// Lists the licenses of the bundled fonts on Flutter's license page.
@@ -50,59 +60,8 @@ TextStyle _body(double size, FontWeight weight, double height) => TextStyle(
   height: height,
 );
 
-ShadColorScheme _colors(Brightness brightness) {
-  return switch (brightness) {
-    Brightness.light => const ShadColorScheme(
-      background: Color(0xFFFFFFFF),
-      foreground: Color(0xFF1B1208),
-      card: Color(0xFFFFF0C2),
-      cardForeground: Color(0xFF1B1208),
-      popover: Color(0xFFFFFFFF),
-      popoverForeground: Color(0xFF1B1208),
-      primary: Color(0xFFD10050),
-      primaryForeground: Color(0xFFFFFFFF),
-      secondary: Color(0xFFFFF0C2),
-      secondaryForeground: Color(0xFF1B1208),
-      muted: Color(0xFFFFF0C2),
-      mutedForeground: Color(0xFF5E5140),
-      accent: Color(0xFFFFF0C2),
-      accentForeground: Color(0xFF1B1208),
-      destructive: Color(0xFF8F2D00),
-      destructiveForeground: Color(0xFFFFFFFF),
-      border: Color(0xFF1B1208),
-      input: Color(0xFF1B1208),
-      ring: Color(0xFFD10050),
-      selection: Color(0x40D10050),
-      custom: {'band': Color(0xFFFFC31F), 'bandForeground': Color(0xFF1B1208)},
-    ),
-    Brightness.dark => const ShadColorScheme(
-      background: Color(0xFF1B1208),
-      foreground: Color(0xFFFFF3D1),
-      card: Color(0xFF3A2912),
-      cardForeground: Color(0xFFFFF3D1),
-      popover: Color(0xFF3A2912),
-      popoverForeground: Color(0xFFFFF3D1),
-      primary: Color(0xFFFFC31F),
-      primaryForeground: Color(0xFF1B1208),
-      secondary: Color(0xFF3A2912),
-      secondaryForeground: Color(0xFFFFF3D1),
-      muted: Color(0xFF3A2912),
-      mutedForeground: Color(0xFFD6C39A),
-      accent: Color(0xFF3A2912),
-      accentForeground: Color(0xFFFFF3D1),
-      destructive: Color(0xFFFF8A65),
-      destructiveForeground: Color(0xFF1B1208),
-      border: Color(0xFF8A7443),
-      input: Color(0xFF8A7443),
-      ring: Color(0xFFFFC31F),
-      selection: Color(0x40FFC31F),
-      custom: {'band': Color(0xFFD10050), 'bandForeground': Color(0xFFFFFFFF)},
-    ),
-  };
-}
-
-ShadThemeData patronTheme(Brightness brightness) {
-  final colors = _colors(brightness);
+ShadThemeData patronTheme(Brightness brightness, [Look look = const Look()]) {
+  final colors = colorsOf(look, brightness);
   const radius = BorderRadius.all(Radius.circular(_radius));
   final border = ShadBorder.all(
     width: _borderWidth,
