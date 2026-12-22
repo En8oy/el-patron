@@ -953,7 +953,8 @@ class AppTextsEn extends AppTexts {
   String get issueWrongType => 'It has the wrong kind of value';
 
   @override
-  String get issueUnknownValue => 'It is not one of the possible values';
+  String get issueUnknownValue =>
+      'The value, or how it is written, is not valid. Times go as 08:00';
 
   @override
   String get issueOutOfRange => 'The number is too low or too high';
@@ -968,7 +969,8 @@ class AppTextsEn extends AppTexts {
   String get issueNotAllowedHere => 'It cannot go here';
 
   @override
-  String get issueBadSchedule => 'The schedule is not valid';
+  String get issueBadSchedule =>
+      'The schedule is not valid. Check its days, its hours and how it repeats';
 
   @override
   String get issueBadSupervision =>

@@ -27,7 +27,8 @@ Future<XFile?> chooseRoutineFile() => openFile(
         ],
       )
     else
-      const XTypeGroup(label: 'JSON', extensions: ['json']),
+      // Linux matches the case of the extension.
+      const XTypeGroup(label: 'JSON', extensions: ['json', 'JSON']),
   ],
 );
 

@@ -1519,7 +1519,7 @@ abstract class AppTexts {
   /// No description provided for @issueUnknownValue.
   ///
   /// In en, this message translates to:
-  /// **'It is not one of the possible values'**
+  /// **'The value, or how it is written, is not valid. Times go as 08:00'**
   String get issueUnknownValue;
 
   /// No description provided for @issueOutOfRange.
@@ -1549,7 +1549,7 @@ abstract class AppTexts {
   /// No description provided for @issueBadSchedule.
   ///
   /// In en, this message translates to:
-  /// **'The schedule is not valid'**
+  /// **'The schedule is not valid. Check its days, its hours and how it repeats'**
   String get issueBadSchedule;
 
   /// No description provided for @issueBadSupervision.

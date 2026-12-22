@@ -64,7 +64,7 @@ void main() {
   test('offers .json files on Linux', () async {
     final filter = await filterOn(TargetPlatform.linux);
 
-    expect(filter.extensions, ['json']);
+    expect(filter.extensions, ['json', 'JSON']);
     expect(filter.mimeTypes, isNull);
   });
 

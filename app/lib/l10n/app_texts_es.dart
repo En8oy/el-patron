@@ -960,7 +960,8 @@ class AppTextsEs extends AppTexts {
   String get issueWrongType => 'El tipo de valor no es correcto';
 
   @override
-  String get issueUnknownValue => 'No es uno de los valores posibles';
+  String get issueUnknownValue =>
+      'El valor, o cómo está escrito, no es válido. Las horas van como 08:00';
 
   @override
   String get issueOutOfRange => 'El número es muy bajo o muy alto';
@@ -975,7 +976,8 @@ class AppTextsEs extends AppTexts {
   String get issueNotAllowedHere => 'No puede ir aquí';
 
   @override
-  String get issueBadSchedule => 'El horario no es válido';
+  String get issueBadSchedule =>
+      'El horario no es válido. Revisa los días, las horas y cómo se repite';
 
   @override
   String get issueBadSupervision =>

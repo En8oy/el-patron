@@ -220,6 +220,7 @@ void main() {
       '{"format": "el-patron-routine", "version": 2}',
       'It needs a newer version of the app. Update it and try again',
     ),
+    ('tooLarge', ' ' * (maxRoutineBytes + 1), 'It is larger than 1 MB'),
   ]) {
     testImport(
       'says only why, without places, for the whole file: $issue',
@@ -230,6 +231,31 @@ void main() {
       },
     );
   }
+
+  testImport(
+    'says how a time is written',
+    choose: () async => fileOf(
+      routineText('Early', [
+        {
+          'name': 'Run',
+          'schedule': {
+            'days': ['mon'],
+            'times': ['8:00'],
+          },
+        },
+      ]),
+    ),
+    (tester) async {
+      await tapOn(tester, find.text('Import'));
+      expect(
+        says(
+          'tasks[0].schedule.times[0]: The value, or how it is written, is not '
+          'valid. Times go as 08:00',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
   testImport(
     'counts every problem beyond the 100 that are kept',
