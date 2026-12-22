@@ -27,6 +27,11 @@ email service only for trying things out:
 
 So set up your own email service, step 5. Until then only signing in with
 Google works, once you do steps 1 to 4 and 7.
+
+That is why the app, as built by default, does not offer **Create an account**
+nor **Forgot your password?**: it offers Google, and signing in with the email
+and password of an account that already exists. After steps 5 and 6, turn them
+on by building the app with `--dart-define=EMAIL_CODES=true`, as in step 8.
 ([Custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp),
 [email templates](https://supabase.com/docs/guides/auth/auth-email-templates))
 
@@ -189,6 +194,11 @@ Two templates change. The app asks for the code, so the email must show
    [`supabase/templates/recovery.html`](../supabase/templates/recovery.html).
 10. Click **Save**.
 
+Now the app can create accounts and recover passwords with email. Those buttons
+appear only in a build with `--dart-define=EMAIL_CODES=true`: add it to every
+`flutter run` and `flutter build` from now on. A local server, which shows its
+emails at <http://127.0.0.1:54324>, needs it too to create accounts with email.
+
 ## 7. Create the tables
 
 This applies the migrations of `supabase/migrations` to the hosted project. It
@@ -235,8 +245,27 @@ public by design. Never use the secret key in the app.
 From the `app` folder:
 
 ```sh
-flutter run -d linux --dart-define=SUPABASE_URL=https://<project ref>.supabase.co --dart-define=SUPABASE_KEY=<publishable key>
+flutter run -d linux --dart-define=SUPABASE_URL=https://<project ref>.supabase.co --dart-define=SUPABASE_KEY=<publishable key> --dart-define=EMAIL_CODES=true
 ```
 
-Then check that you can create an account with an email and its code, sign in
-with Google, and recover a password.
+Leave out `EMAIL_CODES=true` until steps 5 and 6 are done. Then check that you
+can create an account with an email and its code, sign in with Google, and
+recover a password. Without it, check Google and signing in with an account
+that exists.
+
+## What the security advisor says
+
+The advisor of the dashboard
+(`https://supabase.com/dashboard/project/<project ref>/advisors/security`) warns
+that signed-in users can execute `public.push_changes` and
+`public.delete_account`, functions that run with the rights of their owner
+(`security definer`). That is intended: they are the only way to write, each
+takes the person from `auth.uid()` and never from the request, and `anon` cannot
+execute them (`supabase/tests/push.test.sql` checks it). Do not "fix" the warning
+by revoking them from `authenticated`: the app could no longer sync nor delete
+accounts.
+
+Deleting the account needs only a valid session, as the app asks for nothing
+else: whoever has the access token of a person can delete their account until
+the token expires, within 1 hour. The app keeps the session in its private
+folder, like the data.
