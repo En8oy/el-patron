@@ -19,8 +19,8 @@ void main() {
     await autostart().turnOn();
     expect(await autostart().isOn, isTrue);
     expect(
-      folder().listSync().single.path,
-      '${folder().path}/dev.elpatron.app.desktop',
+      folder().listSync().single.uri.pathSegments.last,
+      'dev.elpatron.app.desktop',
     );
     expect(written(), '''
 [Desktop Entry]

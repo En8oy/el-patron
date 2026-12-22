@@ -12,7 +12,9 @@ typedef ShownNotice = ({
 
 /// Keeps what it is asked for. Its notifications are 1, 2, 3...
 class FakeLinuxDesktop implements LinuxDesktop {
-  int? monitors = 1;
+  List<int>? monitors = [1];
+  final monitorChanges = StreamController<void>.broadcast(sync: true);
+  final forgettings = StreamController<int>.broadcast(sync: true);
   final shown = <ShownNotice>[];
   final closed = <int>[];
   final hides = <bool>[];
@@ -30,7 +32,13 @@ class FakeLinuxDesktop implements LinuxDesktop {
   Duration closing = Duration.zero;
 
   @override
-  Future<int?> monitorCount() async => monitors;
+  Future<List<int>?> monitorIds() async => monitors;
+
+  @override
+  Stream<void> get monitorsChanged => monitorChanges.stream;
+
+  @override
+  Stream<int> get forgotten => forgettings.stream;
 
   @override
   Future<int?> notify({

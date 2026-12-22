@@ -71,6 +71,30 @@ static gboolean delete_event_cb(GtkWidget* window, GdkEvent* event,
   return TRUE;
 }
 
+// Tells Dart that a monitor came or went.
+static void monitors_changed_cb(MyApplication* self) {
+  fl_method_channel_invoke_method(self->channel, "monitorsChanged", nullptr,
+                                  nullptr, nullptr, nullptr);
+}
+
+// The ids of the monitors, in the order of their numbers. Each one keeps its id
+// while it is there, and no other gets it later. The caller frees the list.
+static FlValue* monitor_ids(GdkDisplay* display) {
+  static const char kId[] = "el-patron-id";
+  static int last_id = 0;
+  FlValue* ids = fl_value_new_list();
+  for (int i = 0; i < gdk_display_get_n_monitors(display); i++) {
+    GObject* monitor = G_OBJECT(gdk_display_get_monitor(display, i));
+    int id = GPOINTER_TO_INT(g_object_get_data(monitor, kId));
+    if (id == 0) {
+      id = ++last_id;
+      g_object_set_data(monitor, kId, GINT_TO_POINTER(id));
+    }
+    fl_value_append_take(ids, fl_value_new_int(id));
+  }
+  return ids;
+}
+
 // Does what linux_desktop.dart asks.
 static void method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
                            gpointer user_data) {
@@ -83,10 +107,10 @@ static void method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
     notifications_show(bus, call, icon == nullptr ? "" : icon);
   } else if (strcmp(method, "closeNotification") == 0) {
     notifications_close(bus, call);
-  } else if (strcmp(method, "monitorCount") == 0) {
-    g_autoptr(FlValue) count = fl_value_new_int(gdk_display_get_n_monitors(
-        gtk_widget_get_display(GTK_WIDGET(self->window))));
-    fl_method_call_respond_success(call, count, nullptr);
+  } else if (strcmp(method, "monitorIds") == 0) {
+    g_autoptr(FlValue) ids =
+        monitor_ids(gtk_widget_get_display(GTK_WIDGET(self->window)));
+    fl_method_call_respond_success(call, ids, nullptr);
   } else if (strcmp(method, "hideOnClose") == 0) {
     self->hides_on_close = fl_value_get_bool(fl_method_call_get_args(call));
     fl_method_call_respond_success(call, nullptr, nullptr);
@@ -164,6 +188,12 @@ static void my_application_activate(GApplication* application) {
                                               self, nullptr);
     notifications_listen(g_application_get_dbus_connection(application),
                          self->channel);
+
+    GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+    g_signal_connect_swapped(display, "monitor-added",
+                             G_CALLBACK(monitors_changed_cb), self);
+    g_signal_connect_swapped(display, "monitor-removed",
+                             G_CALLBACK(monitors_changed_cb), self);
   }
 
   gtk_widget_grab_focus(GTK_WIDGET(view));

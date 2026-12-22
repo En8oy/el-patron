@@ -116,6 +116,26 @@ static void action_cb(GDBusConnection* bus, const char* sender,
                                   value, nullptr, nullptr, nullptr);
 }
 
+static void notice_closed_cb(GDBusConnection* bus, const char* sender,
+                             const char* path, const char* interface,
+                             const char* signal, GVariant* parameters,
+                             gpointer user_data) {
+  if (!g_variant_is_of_type(parameters, G_VARIANT_TYPE("(uu)"))) {
+    return;
+  }
+  guint32 number = 0;
+  g_variant_get(parameters, "(uu)", &number, nullptr);
+  g_autoptr(FlValue) value = fl_value_new_int(number);
+  fl_method_channel_invoke_method(FL_METHOD_CHANNEL(user_data), "closed", value,
+                                  nullptr, nullptr, nullptr);
+}
+
+static void service_gone_cb(GDBusConnection* bus, const char* name,
+                            gpointer user_data) {
+  fl_method_channel_invoke_method(FL_METHOD_CHANNEL(user_data), "serviceGone",
+                                  nullptr, nullptr, nullptr, nullptr);
+}
+
 void notifications_listen(GDBusConnection* bus, FlMethodChannel* channel) {
   if (bus == nullptr) {
     return;
@@ -124,4 +144,11 @@ void notifications_listen(GDBusConnection* bus, FlMethodChannel* channel) {
       bus, kService, kService, "ActionInvoked", kPath, nullptr,
       G_DBUS_SIGNAL_FLAGS_NONE, action_cb, g_object_ref(channel),
       g_object_unref);
+  g_dbus_connection_signal_subscribe(
+      bus, kService, kService, "NotificationClosed", kPath, nullptr,
+      G_DBUS_SIGNAL_FLAGS_NONE, notice_closed_cb, g_object_ref(channel),
+      g_object_unref);
+  g_bus_watch_name_on_connection(bus, kService, G_BUS_NAME_WATCHER_FLAGS_NONE,
+                                 nullptr, service_gone_cb,
+                                 g_object_ref(channel), g_object_unref);
 }

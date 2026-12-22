@@ -15,6 +15,12 @@ class LinuxDesktop {
 
   final _touched = StreamController<int>.broadcast();
   final _hidden = StreamController<void>.broadcast();
+  final _monitorsChanged = StreamController<void>.broadcast();
+  final _forgotten = StreamController<int>.broadcast();
+
+  /// How long after a notification closes it can still say that it was touched:
+  /// each desktop tells them in its own order.
+  static const _lastTouch = Duration(milliseconds: 500);
 
   /// The numbers of the notifications shown here: the desktop also tells of
   /// those of other programs.
@@ -26,8 +32,16 @@ class LinuxDesktop {
   /// When closing the window hid it.
   Stream<void> get hidden => _hidden.stream;
 
-  /// Null when it is not known.
-  Future<int?> monitorCount() => _ask('monitorCount');
+  /// The number of a notification that is gone. It may be of another one later.
+  Stream<int> get forgotten => _forgotten.stream;
+
+  /// When a monitor comes or goes.
+  Stream<void> get monitorsChanged => _monitorsChanged.stream;
+
+  /// What tells each monitor apart while it is there, in the order of their
+  /// numbers. Null when they are not known.
+  Future<List<int>?> monitorIds() async =>
+      (await _ask<List<Object?>>('monitorIds'))?.cast<int>();
 
   /// Shows a notification and returns its number, or null when the desktop has
   /// no service for them. One that [stays] waits for the person.
@@ -80,8 +94,19 @@ class LinuxDesktop {
       case ('touched', final int number) when _own.contains(number):
         unawaited(showWindow());
         _touched.add(number);
+      case ('closed', final int number) when _own.contains(number):
+        Timer(_lastTouch, () => _forget(number));
+      case ('serviceGone', _):
+        // The next one counts from the start.
+        _own.toList().forEach(_forget);
+      case ('monitorsChanged', _):
+        _monitorsChanged.add(null);
       case ('hidden', _):
         _hidden.add(null);
     }
+  }
+
+  void _forget(int number) {
+    if (_own.remove(number)) _forgotten.add(number);
   }
 }

@@ -6,13 +6,19 @@
 
 #include <gtk-layer-shell.h>
 #include <sys/prctl.h>
+#include <unistd.h>
+
+// The code of a process whose monitor went away. lib/alerts/linux_alerts.dart
+// has it too.
+static const int kMonitorGone = 14;
 
 gboolean alert_window_is_asked(char** arguments) {
   return g_strv_contains(arguments, "--alert");
 }
 
 void alert_window_end_with_app() {
-  // Dart sees it too, when its input ends, but not if it hangs.
+  // Dart also ends with its standard input, which covers an app that dies
+  // before this line, but not an alert that hangs.
   prctl(PR_SET_PDEATHSIG, SIGKILL);
 }
 
@@ -27,12 +33,13 @@ static int asked_monitor(char** arguments) {
   return -1;
 }
 
-// Nobody would see a layer without its monitor. The app starts this process
-// again, and then it finds another place.
+// Nobody would see a layer without its monitor. The app starts another process
+// if the monitor comes back.
 static void monitor_removed_cb(GdkDisplay* display, GdkMonitor* removed,
                                gpointer covered) {
   if (removed == covered) {
-    g_application_quit(g_application_get_default());
+    // At once: there is nothing to save, and quitting has no code of its own.
+    _exit(kMonitorGone);
   }
 }
 

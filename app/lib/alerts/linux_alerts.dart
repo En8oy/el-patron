@@ -23,6 +23,10 @@ int exitCodeOf(AlertAnswer answer) => switch (answer) {
   AlertAnswer.failed => 1,
 };
 
+/// The code of an alert process whose monitor went away. linux/runner has it
+/// too.
+const monitorGoneCode = 14;
+
 AlertAnswer? _answerOf(int code) => switch (code) {
   10 => AlertAnswer.start,
   11 => AlertAnswer.snooze,
@@ -110,21 +114,48 @@ class _Covering {
   _Covering(this.content);
 
   final AlertContent content;
-  final processes = <AlertProcess>{};
+
+  /// By the id of their monitor, or null while the monitors are not known.
+  final keepers = <int?, _Keeper>{};
   final answer = Completer<AlertAnswer>();
   late final Timer limit;
   late final Timer sound;
+  late final StreamSubscription<void> changes;
+
+  /// Runs while the monitors are changing.
+  Timer? settling;
+}
+
+/// What keeps one monitor covered.
+class _Keeper {
+  _Keeper(this.monitor);
+
+  /// The number of the monitor, which changes when others come and go.
+  int? monitor;
+  AlertProcess? process;
+
+  /// Whether its process died too many times.
+  bool gaveUp = false;
+  bool isStopped = false;
+
+  void stop() {
+    isStopped = true;
+    process?.kill();
+  }
 }
 
 /// Shows alerts on Linux: a process of this same program covers each monitor,
 /// and this one sounds and notifies.
 class LinuxAlerts implements AlertDevice {
-  LinuxAlerts(this._desktop, {required this._launch, required this._ring});
+  LinuxAlerts(this._desktop, {required this._launch, required this._ring}) {
+    _desktop.forgotten.listen((number) => unawaited(_forget(number)));
+  }
 
   /// A little over what the screen waits, for processes that hang.
   static const _limit = Duration(minutes: 10, seconds: 30);
   static const _relaunchDelay = Duration(seconds: 2);
   static const _relaunches = 5;
+  static const _settle = Duration(milliseconds: 500);
   static const _ringEvery = Duration(seconds: 3);
 
   /// A minute of them.
@@ -138,6 +169,9 @@ class LinuxAlerts implements AlertDevice {
 
   _Covering? _covering;
 
+  /// Whether the app is about to end: nothing else is shown.
+  var _quitting = false;
+
   /// The last alert that ended without an answer of the person.
   String? _unanswered;
 
@@ -147,13 +181,18 @@ class LinuxAlerts implements AlertDevice {
   /// One at a time: throws a [StateError] while there is another.
   @override
   Future<AlertAnswer> cover(AlertContent content) async {
+    // Without an answer, so that it is due again the next time.
+    if (_quitting) return Completer<AlertAnswer>().future;
     if (_covering != null) throw StateError('an alert is on the screen');
     final covering = _covering = _Covering(content);
     covering.limit = Timer(_limit, () => _end(covering, AlertAnswer.timeout));
     covering.sound = _startSound();
+    covering.changes = _desktop.monitorsChanged.listen(
+      (_) => _followSoon(covering),
+    );
     // It tells of the alert where that cannot appear, as over the lock screen.
     unawaited(_notify(content, stays: true, silent: true));
-    unawaited(_coverMonitors(covering));
+    unawaited(_follow(covering));
     final answer = await covering.answer.future;
     unawaited(clear(content.id));
     return answer;
@@ -169,54 +208,104 @@ class LinuxAlerts implements AlertDevice {
     });
   }
 
-  Future<void> _coverMonitors(_Covering covering) async {
-    final count = await _desktop.monitorCount() ?? 0;
-    await Future.wait([
-      if (count < 1) _keepCovered(covering, null),
-      for (var i = 0; i < count; i++) _keepCovered(covering, i),
-    ]);
-    _end(covering, AlertAnswer.failed);
+  /// Reads the monitors again once they stop changing: they come and go
+  /// several at a time, as when the computer wakes up.
+  void _followSoon(_Covering covering) {
+    if (_covering != covering) return;
+    covering.settling?.cancel();
+    covering.settling = Timer(_settle, () => unawaited(_follow(covering)));
   }
 
-  /// Ends with the alert, or when its process dies too many times.
-  Future<void> _keepCovered(_Covering covering, int? monitor) async {
+  /// Leaves one process for each monitor there is. Without any, it waits for
+  /// one to come.
+  Future<void> _follow(_Covering covering) async {
+    final ids = await _desktop.monitorIds();
+    // With another change, the next reading is the good one.
+    if (_covering != covering || (covering.settling?.isActive ?? false)) return;
+    final numbers = ids == null
+        ? const <int?, int?>{null: null}
+        : {for (final (number, id) in ids.indexed) id: number};
+
+    covering.keepers.removeWhere((id, keeper) {
+      final stays =
+          numbers.containsKey(id) &&
+          // Only the first one has the keyboard, and it is given at the start.
+          (numbers[id] == 0) == (keeper.monitor == 0);
+      if (!stays) keeper.stop();
+      return !stays;
+    });
+    for (final MapEntry(key: id, value: number) in numbers.entries) {
+      if (covering.keepers[id] case final keeper?) {
+        keeper.monitor = number;
+      } else {
+        final keeper = covering.keepers[id] = _Keeper(number);
+        unawaited(_keepCovered(covering, id, keeper));
+      }
+    }
+    _failIfNoneIsLeft(covering);
+  }
+
+  /// Ends when [keeper] is stopped, or its process dies too many times.
+  Future<void> _keepCovered(_Covering covering, int? id, _Keeper keeper) async {
     for (var launches = 0; launches <= _relaunches; launches++) {
       if (launches > 0) await Future<void>.delayed(_relaunchDelay);
-      if (_covering != covering) return;
-      final AlertAnswer? answer;
+      if (keeper.isStopped) return;
+      final int code;
       try {
-        final process = await _launch(monitor, covering.content);
-        if (_covering != covering) return process.kill();
-        covering.processes.add(process);
-        answer = _answerOf(await process.exitCode);
-        covering.processes.remove(process);
+        final process = await _launch(keeper.monitor, covering.content);
+        if (keeper.isStopped) return process.kill();
+        keeper.process = process;
+        code = await process.exitCode;
       } catch (_) {
         // The next one may start.
         continue;
       }
-      if (answer != null) return _end(covering, answer);
+      // Also of one that was stopped right after the person answered.
+      if (_answerOf(code) case final answer?) return _end(covering, answer);
+      if (keeper.isStopped) return;
+      if (code == monitorGoneCode) {
+        covering.keepers.remove(id);
+        return _followSoon(covering);
+      }
+    }
+    keeper.gaveUp = true;
+    _failIfNoneIsLeft(covering);
+  }
+
+  void _failIfNoneIsLeft(_Covering covering) {
+    final keepers = covering.keepers.values;
+    if (keepers.isNotEmpty && keepers.every((keeper) => keeper.gaveUp)) {
+      _end(covering, AlertAnswer.failed);
     }
   }
 
-  /// Takes everything away at once. Does nothing the second time.
   void _end(_Covering covering, AlertAnswer answer) {
     if (_covering != covering) return;
-    _covering = null;
-    covering.limit.cancel();
-    covering.sound.cancel();
-    for (final process in covering.processes) {
-      process.kill();
-    }
+    _takeAway(covering);
     if (answer case AlertAnswer.timeout || AlertAnswer.failed) {
       _unanswered = covering.content.id;
     }
     covering.answer.complete(answer);
   }
 
+  /// Ends at once all that [covering] has, but its answer and notification.
+  void _takeAway(_Covering covering) {
+    _covering = null;
+    covering.limit.cancel();
+    covering.sound.cancel();
+    covering.settling?.cancel();
+    unawaited(covering.changes.cancel());
+    for (final keeper in covering.keepers.values) {
+      keeper.stop();
+    }
+  }
+
   /// The one of an alert that nobody answered stays until it is seen.
   @override
-  Future<void> notify(AlertContent content) =>
-      _notify(content, stays: content.id == _unanswered);
+  Future<void> notify(AlertContent content) async {
+    if (_quitting) return;
+    await _notify(content, stays: content.id == _unanswered);
+  }
 
   Future<void> _notify(
     AlertContent content, {
@@ -244,6 +333,10 @@ class LinuxAlerts implements AlertDevice {
       .cast<String>()
       .asBroadcastStream();
 
+  Future<void> _forget(int number) async {
+    if (await _idOf(number) case final id?) unawaited(_notices.remove(id));
+  }
+
   Future<String?> _idOf(int number) async {
     for (final MapEntry(key: id, value: notice) in [..._notices.entries]) {
       if (await notice == number) return id;
@@ -262,12 +355,17 @@ class LinuxAlerts implements AlertDevice {
     await clear(covering.content.id);
   }
 
-  /// Ends the app for good, also with alerts on.
+  /// Ends the app for good, also with alerts on. The pending [cover] does not
+  /// end: nobody answered it.
   Future<void> quit() async {
-    try {
-      await closeAll().timeout(const Duration(seconds: 2));
-    } catch (_) {
-      // The notification stays: the desktop does not answer.
+    _quitting = true;
+    if (_covering case final covering?) {
+      _takeAway(covering);
+      try {
+        await clear(covering.content.id).timeout(const Duration(seconds: 2));
+      } catch (_) {
+        // The notification stays: the desktop does not answer.
+      }
     }
     await _desktop.quit();
   }

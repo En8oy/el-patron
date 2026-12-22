@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:el_patron/device/linux_desktop.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,7 +57,7 @@ void main() {
   test('ends quietly when the system cannot, or has no such thing', () async {
     answer = (_) => throw PlatformException(code: 'notifications');
     expect(await notify('Legs'), isNull);
-    expect(await desktop.monitorCount(), isNull);
+    expect(await desktop.monitorIds(), isNull);
     await desktop.closeNotification(1);
     messenger.setMockMethodCallHandler(_channel, null);
     expect(await notify('Legs'), isNull);
@@ -96,9 +99,66 @@ void main() {
     expect(hidden, 1);
   });
 
-  test('asks for the number of monitors and whether closing hides', () async {
-    answer = (_) => 2;
-    expect(await desktop.monitorCount(), 2);
+  /// Runs [body] with a notification, 4, and what was touched and forgotten.
+  void withNotice(
+    void Function(FakeAsync time, List<int> touched, List<int> forgotten) body,
+  ) => fakeAsync((time) {
+    desktop = LinuxDesktop();
+    final touched = <int>[], forgotten = <int>[];
+    desktop.touched.listen(touched.add);
+    desktop.forgotten.listen(forgotten.add);
+    answer = (call) => call.method == 'notify' ? 4 : null;
+    unawaited(notify('Legs'));
+    time.flushMicrotasks();
+    body(time, touched, forgotten);
+  });
+
+  void tell(FakeAsync time, String method, [Object? arguments]) {
+    unawaited(call(method, arguments));
+    time.elapse(const Duration(milliseconds: 1));
+  }
+
+  for (final order in [
+    ['touched', 'closed'],
+    ['closed', 'touched'],
+  ]) {
+    test('forgets a notification after ${order.join(' and ')}', () {
+      withNotice((time, touched, forgotten) {
+        for (final method in order) {
+          tell(time, method, 4);
+        }
+        expect(touched, [4]);
+        time.elapse(const Duration(seconds: 1));
+        expect(forgotten, [4]);
+        // Another program has the number now.
+        tell(time, 'touched', 4);
+        tell(time, 'closed', 4);
+        time.elapse(const Duration(seconds: 1));
+        expect(touched, [4]);
+        expect(forgotten, [4]);
+      });
+    });
+  }
+
+  test('forgets all when the service of notifications ends', () {
+    withNotice((time, touched, forgotten) {
+      tell(time, 'serviceGone');
+      expect(forgotten, [4]);
+      tell(time, 'touched', 4);
+      expect(touched, isEmpty);
+    });
+  });
+
+  test('tells when the monitors change', () async {
+    var changes = 0;
+    desktop.monitorsChanged.listen((_) => changes++);
+    await call('monitorsChanged');
+    expect(changes, 1);
+  });
+
+  test('asks for the monitors and whether closing hides', () async {
+    answer = (_) => [3, 5];
+    expect(await desktop.monitorIds(), [3, 5]);
     answer = (_) => null;
     await desktop.hideOnClose(true);
     expect(calls.last.method, 'hideOnClose');

@@ -2,11 +2,21 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:el_patron/alerts/alert_content.dart';
 import 'package:el_patron/alerts/alert_device.dart';
+import 'package:el_patron/alerts/alert_runner.dart';
 import 'package:el_patron/alerts/linux_alerts.dart';
+import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/routine_repository.dart';
+import 'package:el_patron/data/settings_repository.dart';
+import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/alert.dart';
 import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/look.dart';
+import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/domain/schedule.dart';
+import 'package:el_patron/domain/task.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +51,11 @@ class _FakeProcess implements AlertProcess {
   final _exit = Completer<int>();
   bool killed = false;
 
+  /// Whether it takes a while to end after [kill].
+  bool holdsKill = false;
+
+  bool get ended => _exit.isCompleted;
+
   void end(int code) => _exit.complete(code);
 
   @override
@@ -49,11 +64,12 @@ class _FakeProcess implements AlertProcess {
   @override
   void kill() {
     killed = true;
-    if (!_exit.isCompleted) end(-9);
+    if (!ended && !holdsKill) end(-9);
   }
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late FakeLinuxDesktop desktop;
   late List<_FakeProcess> processes;
   late int rings;
@@ -66,7 +82,7 @@ void main() {
   late bool broken;
 
   setUp(() {
-    desktop = FakeLinuxDesktop()..monitors = 2;
+    desktop = FakeLinuxDesktop()..monitors = [7, 8];
     processes = [];
     rings = 0;
     starting = Duration.zero;
@@ -94,6 +110,185 @@ void main() {
     body(time, () => answer);
   });
 
+  /// The monitors of the processes that go on, in the order they started.
+  List<int?> running() => [
+    for (final process in processes)
+      if (!process.ended) process.monitor,
+  ];
+
+  /// Changes the monitors, and lets the alert follow them.
+  void change(FakeAsync time, List<int> monitors) {
+    desktop.monitors = monitors;
+    desktop.monitorChanges.add(null);
+    time.elapse(const Duration(seconds: 1));
+  }
+
+  group('when the monitors change', () {
+    test('one that goes away and comes back is covered again', () {
+      covering((time, answer) {
+        // Its process sees it too.
+        processes[1].end(monitorGoneCode);
+        change(time, [7]);
+        time.elapse(const Duration(seconds: 10));
+        expect(running(), [0]);
+        expect(processes, hasLength(2));
+        change(time, [7, 9]);
+        expect(running(), [0, 1]);
+        expect(processes, hasLength(3));
+        expect(answer(), isNull);
+      });
+    });
+
+    test('one that is added is covered, and the others stay as they are', () {
+      covering((time, answer) {
+        change(time, [7, 8, 9]);
+        expect(running(), [0, 1, 2]);
+        expect(processes, hasLength(3));
+      });
+    });
+
+    test('without any it waits for one, within the limit', () {
+      covering((time, answer) {
+        change(time, []);
+        expect(running(), isEmpty);
+        time.elapse(const Duration(minutes: 5));
+        expect(processes, hasLength(2));
+        expect(answer(), isNull);
+        change(time, [10, 11]);
+        expect(running(), [0, 1]);
+        change(time, []);
+        time.elapse(const Duration(minutes: 6));
+        expect(answer(), AlertAnswer.timeout);
+      });
+    });
+
+    test('an alert that begins without any waits too', () {
+      desktop.monitors = [];
+      covering((time, answer) {
+        time.elapse(const Duration(minutes: 1));
+        expect(processes, isEmpty);
+        expect(answer(), isNull);
+        change(time, [7]);
+        expect(running(), [0]);
+      });
+    });
+
+    test('the one that becomes the first takes the keyboard', () {
+      desktop.monitors = [7, 8, 9];
+      covering((time, answer) {
+        change(time, [8, 9]);
+        // Only the first one has it, so the last one goes on.
+        expect(processes[0].killed, isTrue);
+        expect(processes[1].killed, isTrue);
+        expect(processes[2].killed, isFalse);
+        expect(processes, hasLength(4));
+        expect(processes.last.monitor, 0);
+
+        // And it comes back with the number it has now.
+        processes[2].end(1);
+        time.elapse(const Duration(seconds: 2));
+        expect(running(), [0, 1]);
+      });
+    });
+
+    test('the one that stops being the first leaves the keyboard', () {
+      covering((time, answer) {
+        change(time, [8, 7]);
+        expect(processes, hasLength(4));
+        expect(processes[0].killed && processes[1].killed, isTrue);
+        expect(running(), [0, 1]);
+      });
+    });
+
+    test('several changes close together are one', () {
+      covering((time, answer) {
+        for (final monitors in <List<int>>[
+          [7],
+          [],
+          [10],
+          [10, 11],
+        ]) {
+          desktop.monitors = monitors;
+          desktop.monitorChanges.add(null);
+          time.elapse(const Duration(milliseconds: 100));
+        }
+        expect(processes, hasLength(2));
+        time.elapse(const Duration(seconds: 1));
+        expect(processes, hasLength(4));
+        expect(running(), [0, 1]);
+      });
+    });
+
+    test('a process that loses its monitor does not use up its launches', () {
+      desktop.monitors = [7];
+      covering((time, answer) {
+        for (var i = 0; i < 10; i++) {
+          // The app has not heard of any change.
+          processes.last.end(monitorGoneCode);
+          time.elapse(const Duration(seconds: 1));
+          expect(processes, hasLength(2 + i));
+        }
+        expect(answer(), isNull);
+      });
+    });
+
+    test('an answer that comes with the change counts', () {
+      covering((time, answer) {
+        processes[0].holdsKill = true;
+        change(time, [8]);
+        // It was ended, but had already been answered.
+        processes[0].end(10);
+        time.flushMicrotasks();
+        expect(answer(), AlertAnswer.start);
+        time.elapse(const Duration(minutes: 1));
+        expect(running(), isEmpty);
+      });
+    });
+
+    test('a change right before the answer starts nothing', () {
+      covering((time, answer) {
+        desktop.monitors = [7, 8, 9];
+        desktop.monitorChanges.add(null);
+        processes[0].end(12);
+        time.elapse(const Duration(minutes: 1));
+        expect(answer(), AlertAnswer.skip);
+        expect(processes, hasLength(2));
+      });
+    });
+
+    test('a change after closing all starts nothing', () {
+      covering((time, answer) {
+        unawaited(alerts.closeAll());
+        change(time, [7, 8, 9]);
+        expect(processes, hasLength(2));
+        expect(desktop.monitorChanges.hasListener, isFalse);
+      });
+    });
+
+    test('fails when the only one left could not be covered', () {
+      covering((time, answer) {
+        for (var i = 0; i < 6; i++) {
+          processes.last.end(1);
+          time.elapse(const Duration(seconds: 2));
+        }
+        expect(answer(), isNull);
+        change(time, [8, 7]);
+        // It became the first, which is another chance.
+        expect(running(), [0, 1]);
+        for (var i = 0; i < 6; i++) {
+          processes.lastWhere((p) => p.monitor == 1).end(1);
+          time.elapse(const Duration(seconds: 2));
+        }
+        expect(answer(), isNull);
+        for (var i = 0; i < 6; i++) {
+          processes.lastWhere((p) => p.monitor == 0).end(1);
+          time.elapse(const Duration(seconds: 2));
+        }
+        expect(answer(), AlertAnswer.failed);
+      });
+    });
+  });
+
   group('covering the screen', () {
     test('starts one process for each monitor, with the alert', () {
       covering((time, answer) {
@@ -103,14 +298,16 @@ void main() {
       });
     });
 
-    for (final monitors in [null, 0]) {
-      test('starts one without a monitor when it knows of $monitors', () {
-        desktop.monitors = monitors;
-        covering((time, answer) {
-          expect([for (final p in processes) p.monitor], [null]);
-        });
+    test('starts one without a monitor when they are not known', () {
+      desktop.monitors = null;
+      covering((time, answer) {
+        expect([for (final p in processes) p.monitor], [null]);
+        // Once they are, each one has its own.
+        change(time, [7, 8]);
+        expect(processes.first.killed, isTrue);
+        expect(running(), [0, 1]);
       });
-    }
+    });
 
     for (final (code, expected) in [
       (10, AlertAnswer.start),
@@ -363,7 +560,95 @@ void main() {
     expect(desktop.asked, ['showWindow']);
   });
 
+  test('forgets a notification that is gone', () async {
+    final heard = <String>[];
+    alerts.opened.listen(heard.add);
+    await alerts.notify(_content());
+    desktop.forgettings.add(1);
+    await pumpEventQueue();
+    // The number is of another one now.
+    desktop.touches.add(1);
+    await alerts.clear('gym');
+    await pumpEventQueue();
+    expect(heard, isEmpty);
+    expect(desktop.closed, isEmpty);
+  });
+
   group('quitting', () {
+    test('shows nothing else, and nobody answered what was there', () {
+      covering((time, answer) {
+        unawaited(alerts.quit());
+        time.flushMicrotasks();
+        AlertAnswer? next;
+        unawaited(alerts.cover(_content(id: 'b')).then((a) => next = a));
+        unawaited(alerts.notify(_content(id: 'c')));
+        time.elapse(const Duration(minutes: 20));
+        expect(processes, hasLength(2));
+        expect(desktop.shown, hasLength(1));
+        expect(answer(), isNull);
+        expect(next, isNull);
+      });
+    });
+
+    test('leaves the alert due for the next time, with the runner', () {
+      fakeAsync((time) {
+        final db = AppDatabase(NativeDatabase.memory());
+        final settings = SettingsRepository(db);
+        final start = DateTime(2026, 12, 22, 8);
+        DateTime now() => start.add(time.elapsed);
+        final routines = RoutineRepository(
+          db,
+          now: () => DateTime(2026, 12, 21),
+        );
+        RoutineEntry entry(String id) => RoutineEntry(
+          id: 'e-$id',
+          task: Task(
+            id: id,
+            name: id,
+            type: TaskType.other,
+            closing: Closing.optionalNote,
+            alert: AlertStyle.fullScreen,
+            usualSchedule: const Schedule(
+              weekdays: {2},
+              frequency: ExactTimes([ClockTime(8, 1)]),
+            ),
+          ),
+        );
+        unawaited(() async {
+          final entries = [entry('a'), entry('b')];
+          for (final entry in entries) {
+            await TaskRepository(db).save(entry.task);
+          }
+          await routines.save(Routine(id: 'r', name: 'R', entries: entries));
+          await routines.play('r');
+        }());
+        time.elapse(Duration.zero);
+        AlertRunner(
+          routines: routines,
+          settings: settings,
+          device: alerts,
+          now: now,
+        ).start();
+        time.elapse(const Duration(minutes: 2));
+        // The other one waits.
+        expect(processes, hasLength(2));
+        final on = processes.first.content.id;
+
+        unawaited(alerts.quit());
+        time.elapse(const Duration(minutes: 5));
+        expect(processes, hasLength(2));
+        expect(desktop.shown, hasLength(1));
+        expect(desktop.closed, [1]);
+
+        late AlertLog log;
+        unawaited(settings.alertLog().then((l) => log = l));
+        time.elapse(Duration.zero);
+        expect(log.toJson(), isNot(contains(on)));
+        unawaited(db.close());
+        time.elapse(Duration.zero);
+      });
+    });
+
     test('ends the alert first', () {
       covering((time, answer) {
         unawaited(alerts.quit());
