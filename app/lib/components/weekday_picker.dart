@@ -4,9 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../l10n/texts.dart';
-import '../theme/style_details.dart';
+import 'fill_toggle.dart';
 import 'schedule_text.dart';
-import 'surface.dart';
 
 /// Two letters for a day, 1 (Monday) to 7 (Sunday), where there is no room for
 /// more.
@@ -61,7 +60,6 @@ class WeekdayPicker extends StatelessWidget {
 
   Widget _toggle(BuildContext context, int day) {
     final theme = ShadTheme.of(context);
-    final colors = theme.colorScheme;
     final texts = context.texts;
     final selected = value.contains(day);
     // Every day leaves room for the check, so a tap never changes its height.
@@ -70,43 +68,25 @@ class WeekdayPicker extends StatelessWidget {
         .scale(label.fontSize! * label.height! + _checkSize);
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: math.max(_minHeight, content + 6)),
-      child: ControlFill(
-        color: selected ? colors.primary : null,
-        builder: (context, clear) => ShadToggle(
-          value: selected,
-          onChanged: (on) =>
-              onChanged(on ? {...value, day} : value.difference({day})),
-          // Zero lets the toggle grow with its text.
-          height: 0,
-          padding: EdgeInsets.zero,
-          selectedBackgroundColor: clear ?? colors.primary,
-          selectedHoverBackgroundColor: clear,
-          selectedForegroundColor: colors.primaryForeground,
-          selectedHoverForegroundColor: clear == null
-              ? null
-              : colors.primaryForeground,
-          decoration: ShadDecoration(
-            border: ShadBorder.all(
-              width: StyleScope.of(context).outline,
-              color: selected ? clear ?? colors.primary : colors.border,
-              radius: theme.radius,
+      child: FillToggle(
+        selected: selected,
+        onChanged: (on) =>
+            onChanged(on ? {...value, day} : value.difference({day})),
+        padding: EdgeInsets.zero,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              weekdayLetters(day, texts),
+              semanticsLabel: weekdayName(day, texts).capitalized,
             ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                weekdayLetters(day, texts),
-                semanticsLabel: weekdayName(day, texts).capitalized,
+            if (selected)
+              const Icon(
+                LucideIcons.check,
+                size: _checkSize,
+                applyTextScaling: true,
               ),
-              if (selected)
-                const Icon(
-                  LucideIcons.check,
-                  size: _checkSize,
-                  applyTextScaling: true,
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );

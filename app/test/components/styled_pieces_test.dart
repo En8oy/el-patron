@@ -320,6 +320,68 @@ void main() {
       );
     });
 
+    inEveryLook('what is selected keeps its colors under the pointer', (
+      tester,
+      look,
+      mode,
+    ) async {
+      await show(
+        tester,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 20,
+          children: [
+            ChoicePicker(
+              label: 'How',
+              choices: const [Choice(1, 'Simple', hint: 'Alone')],
+              value: 1,
+              onChanged: (_) {},
+            ),
+            WeekdayPicker(value: const {1}, onChanged: (_) {}),
+          ],
+        ),
+        look: look,
+        mode: mode,
+        // Leaves each day a whole number of pixels.
+        padding: const EdgeInsets.all(5),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      for (final (texts, i) in [
+        (['Simple', 'Alone'], 0),
+        (['Mo'], 1),
+      ]) {
+        final toggle = find.byType(ShadToggle).at(i);
+        await mouse.moveTo(tester.getCenter(toggle));
+        await tester.pumpAndSettle();
+        final box = tester.getRect(toggle);
+        final picture = await pictureOf(tester);
+        // Inside the outline, which has the same color.
+        expect(
+          picture.at(box.topCenter + const Offset(0, 4)),
+          looksLike(colors.primary),
+          reason: texts.first,
+        );
+        expect(
+          cornerOf(picture, box, colors.primary),
+          cornerOfStyle[look.style],
+        );
+        for (final text in texts) {
+          final drawn = tester.widget<RichText>(
+            find.descendant(
+              of: find.text(text),
+              matching: find.byType(RichText),
+            ),
+          );
+          expect(
+            drawn.text.style!.color,
+            colors.primaryForeground,
+            reason: text,
+          );
+        }
+      }
+    });
+
     testWidgets('choosing keeps the size and the focus', (tester) async {
       var value = 1;
       await show(
