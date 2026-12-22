@@ -667,6 +667,44 @@
   "routineNotDuplicated": "The routine was not duplicated",
   "routineNotDeleted": "The routine was not deleted",
   "deletingRoutine": "The plan will be gone. Its tasks stay in your library.",
+  "importRoutine": "Import",
+  "importQuestion": "Import \"{name}\"?",
+  "@importQuestion": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
+  "importSummary": "{tasks}, {days}.",
+  "@importSummary": {
+    "placeholders": {
+      "tasks": {"type": "String"},
+      "days": {"type": "String"}
+    }
+  },
+  "importAdds": "It is added as a new routine. Nothing you have changes.",
+  "importNameTaken": "You already have a routine with this name.",
+  "routineNotImported": "The routine was not imported",
+  "fileNotOpened": "The file could not be opened",
+  "fileNotUsable": "This file cannot be imported",
+  "moreProblems": "{count, plural, =1{And 1 more problem.} other{And {count} more problems.}}",
+  "@moreProblems": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "issueNotJson": "It is not a valid JSON file",
+  "issueTooLarge": "It is larger than 1 MB",
+  "issueNotARoutine": "It is not a routine of El Patrón",
+  "issueNewerVersion": "It needs a newer version of the app. Update it and try again",
+  "issueMissing": "It is missing",
+  "issueWrongType": "It has the wrong kind of value",
+  "issueUnknownValue": "The value, or how it is written, is not valid. Times go as 08:00",
+  "issueOutOfRange": "The number is too low or too high",
+  "issueTooLong": "The text is too long",
+  "issueTooMany": "There are too many",
+  "issueNotAllowedHere": "It cannot go here",
+  "issueBadSchedule": "The schedule is not valid. Check its days, its hours and how it repeats",
+  "issueBadSupervision": "The times of the supervision are not valid",
   "taskCount": "{count, plural, =0{No tasks yet} =1{1 task} other{{count} tasks}}",
   "@taskCount": {
     "description": "How many tasks a routine has",

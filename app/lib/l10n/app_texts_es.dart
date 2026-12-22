@@ -901,6 +901,89 @@ class AppTextsEs extends AppTexts {
       'El plan desaparecerá. Sus tareas se quedan en tu biblioteca.';
 
   @override
+  String get importRoutine => 'Importar';
+
+  @override
+  String importQuestion(String name) {
+    return '¿Importar \"$name\"?';
+  }
+
+  @override
+  String importSummary(String tasks, String days) {
+    return '$tasks, $days.';
+  }
+
+  @override
+  String get importAdds =>
+      'Se agrega como rutina nueva. No cambia nada de lo que ya tienes.';
+
+  @override
+  String get importNameTaken => 'Ya tienes una rutina con este nombre.';
+
+  @override
+  String get routineNotImported => 'La rutina no se importó';
+
+  @override
+  String get fileNotOpened => 'No se pudo abrir el archivo';
+
+  @override
+  String get fileNotUsable => 'Este archivo no se puede importar';
+
+  @override
+  String moreProblems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Y $count problemas más.',
+      one: 'Y 1 problema más.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get issueNotJson => 'No es un archivo JSON válido';
+
+  @override
+  String get issueTooLarge => 'Pesa más de 1 MB';
+
+  @override
+  String get issueNotARoutine => 'No es una rutina de El Patrón';
+
+  @override
+  String get issueNewerVersion =>
+      'Necesita una versión más nueva de la app. Actualízala e inténtalo de nuevo';
+
+  @override
+  String get issueMissing => 'Falta';
+
+  @override
+  String get issueWrongType => 'El tipo de valor no es correcto';
+
+  @override
+  String get issueUnknownValue =>
+      'El valor, o cómo está escrito, no es válido. Las horas van como 08:00';
+
+  @override
+  String get issueOutOfRange => 'El número es muy bajo o muy alto';
+
+  @override
+  String get issueTooLong => 'El texto es muy largo';
+
+  @override
+  String get issueTooMany => 'Hay demasiados';
+
+  @override
+  String get issueNotAllowedHere => 'No puede ir aquí';
+
+  @override
+  String get issueBadSchedule =>
+      'El horario no es válido. Revisa los días, las horas y cómo se repite';
+
+  @override
+  String get issueBadSupervision =>
+      'Los tiempos de la supervisión no son válidos';
+
+  @override
   String taskCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

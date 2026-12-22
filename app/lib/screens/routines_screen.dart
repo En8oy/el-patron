@@ -6,6 +6,7 @@ import '../components/boss.dart';
 import '../components/column_wrap.dart';
 import '../components/confirm_dialog.dart';
 import '../components/empty_state.dart';
+import '../components/import_dialog.dart';
 import '../components/name_dialog.dart';
 import '../components/playing_builder.dart';
 import '../components/playing_text.dart';
@@ -18,26 +19,31 @@ import '../components/tag.dart';
 import '../components/task_row.dart';
 import '../data/routine_repository.dart';
 import '../data/task_repository.dart';
+import '../device/routine_file.dart';
 import '../domain/activation.dart';
 import '../domain/id.dart';
 import '../domain/playing.dart';
 import '../domain/routine.dart';
+import '../domain/routine_format.dart';
 import '../l10n/texts.dart';
 import 'play_actions.dart';
 import 'routine_screen.dart';
 
-/// Every weekly plan of the person, to create, open, copy and delete them.
+/// Every weekly plan of the person, to create, import, open, copy and delete
+/// them.
 class RoutinesScreen extends StatefulWidget {
   const RoutinesScreen({
     super.key,
     required this.tasks,
     required this.routines,
     required this.now,
+    this.chooseFile = chooseRoutineFile,
   });
 
   final TaskRepository tasks;
   final RoutineRepository routines;
   final DateTime Function() now;
+  final ChooseFile chooseFile;
 
   @override
   State<RoutinesScreen> createState() => RoutinesScreenState();
@@ -50,6 +56,9 @@ class RoutinesScreenState extends State<RoutinesScreen>
 
   @override
   DateTime Function() get now => widget.now;
+
+  /// The routines of the person, as last listed.
+  List<Routine> _latest = const [];
 
   void _open(String id) {
     if (isBusy || !mounted) return;
@@ -76,6 +85,38 @@ class RoutinesScreenState extends State<RoutinesScreen>
       if (name == null) return null;
       final routine = Routine(id: newId(), name: name, entries: const []);
       await widget.routines.save(routine);
+      return routine.id;
+    });
+    if (id != null) _open(id);
+  }
+
+  /// Reads a routine from a file.
+  Future<void> _import() async {
+    final result = await write(context.texts.fileNotOpened, () async {
+      final file = await widget.chooseFile();
+      return file == null ? null : await readRoutineFile(file);
+    });
+    if (!mounted) return;
+    switch (result) {
+      case ReadRoutine(:final routine):
+        await _add(routine);
+      case final NotRead refused:
+        await showNotRead(context, refused);
+      case null:
+    }
+  }
+
+  /// Saves [routine], read from a file, if the person wants it.
+  Future<void> _add(Routine routine) async {
+    final id = await write(context.texts.routineNotImported, () async {
+      String plain(Routine routine) => routine.name.trim().toLowerCase();
+      final wanted = await askImport(
+        context,
+        routine,
+        nameTaken: _latest.any((other) => plain(other) == plain(routine)),
+      );
+      if (!wanted) return null;
+      await widget.routines.add(routine);
       return routine.id;
     });
     if (id != null) _open(id);
@@ -137,6 +178,7 @@ class RoutinesScreenState extends State<RoutinesScreen>
           );
         }
         final (:now, :routines, history: _, :playing) = data;
+        _latest = routines;
         if (routines.isEmpty) {
           return _page(
             EmptyState(
@@ -145,6 +187,12 @@ class RoutinesScreenState extends State<RoutinesScreen>
               message: context.texts.bossWantsAPlanHint,
               action: context.texts.createRoutine,
               onAction: _create,
+              more: GrowingButton(
+                label: context.texts.importRoutine,
+                icon: LucideIcons.upload,
+                large: true,
+                onPressed: _import,
+              ),
             ),
           );
         }
@@ -168,6 +216,11 @@ class RoutinesScreenState extends State<RoutinesScreen>
             ],
           ),
           actions: [
+            (
+              label: context.texts.importRoutine,
+              icon: LucideIcons.upload,
+              onPressed: _import,
+            ),
             (
               label: context.texts.newRoutine,
               icon: LucideIcons.plus,

@@ -1426,6 +1426,138 @@ abstract class AppTexts {
   /// **'The plan will be gone. Its tasks stay in your library.'**
   String get deletingRoutine;
 
+  /// No description provided for @importRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get importRoutine;
+
+  /// No description provided for @importQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Import \"{name}\"?'**
+  String importQuestion(String name);
+
+  /// No description provided for @importSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{tasks}, {days}.'**
+  String importSummary(String tasks, String days);
+
+  /// No description provided for @importAdds.
+  ///
+  /// In en, this message translates to:
+  /// **'It is added as a new routine. Nothing you have changes.'**
+  String get importAdds;
+
+  /// No description provided for @importNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have a routine with this name.'**
+  String get importNameTaken;
+
+  /// No description provided for @routineNotImported.
+  ///
+  /// In en, this message translates to:
+  /// **'The routine was not imported'**
+  String get routineNotImported;
+
+  /// No description provided for @fileNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'The file could not be opened'**
+  String get fileNotOpened;
+
+  /// No description provided for @fileNotUsable.
+  ///
+  /// In en, this message translates to:
+  /// **'This file cannot be imported'**
+  String get fileNotUsable;
+
+  /// No description provided for @moreProblems.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{And 1 more problem.} other{And {count} more problems.}}'**
+  String moreProblems(int count);
+
+  /// No description provided for @issueNotJson.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not a valid JSON file'**
+  String get issueNotJson;
+
+  /// No description provided for @issueTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'It is larger than 1 MB'**
+  String get issueTooLarge;
+
+  /// No description provided for @issueNotARoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'It is not a routine of El Patrón'**
+  String get issueNotARoutine;
+
+  /// No description provided for @issueNewerVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'It needs a newer version of the app. Update it and try again'**
+  String get issueNewerVersion;
+
+  /// No description provided for @issueMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'It is missing'**
+  String get issueMissing;
+
+  /// No description provided for @issueWrongType.
+  ///
+  /// In en, this message translates to:
+  /// **'It has the wrong kind of value'**
+  String get issueWrongType;
+
+  /// No description provided for @issueUnknownValue.
+  ///
+  /// In en, this message translates to:
+  /// **'The value, or how it is written, is not valid. Times go as 08:00'**
+  String get issueUnknownValue;
+
+  /// No description provided for @issueOutOfRange.
+  ///
+  /// In en, this message translates to:
+  /// **'The number is too low or too high'**
+  String get issueOutOfRange;
+
+  /// No description provided for @issueTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'The text is too long'**
+  String get issueTooLong;
+
+  /// No description provided for @issueTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'There are too many'**
+  String get issueTooMany;
+
+  /// No description provided for @issueNotAllowedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot go here'**
+  String get issueNotAllowedHere;
+
+  /// No description provided for @issueBadSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'The schedule is not valid. Check its days, its hours and how it repeats'**
+  String get issueBadSchedule;
+
+  /// No description provided for @issueBadSupervision.
+  ///
+  /// In en, this message translates to:
+  /// **'The times of the supervision are not valid'**
+  String get issueBadSupervision;
+
   /// How many tasks a routine has
   ///
   /// In en, this message translates to:

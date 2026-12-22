@@ -19,7 +19,8 @@ part 'routine_format_writer.dart';
 const _format = 'el-patron-routine';
 const _version = 1;
 
-const _maxBytes = 1024 * 1024;
+/// The most a file may weigh.
+const maxRoutineBytes = 1024 * 1024;
 const _maxProblems = 100;
 const _maxTasks = 200;
 const _maxTexts = 50;
@@ -105,10 +106,15 @@ class ReadRoutine extends ReadResult {
 }
 
 class NotRead extends ReadResult {
-  const NotRead(this.problems);
+  const NotRead(this.problems, {this._total});
 
   /// The first 100 at most.
   final List<FormatProblem> problems;
+
+  final int? _total;
+
+  /// How many there are in all, also those that [problems] leaves out.
+  int get total => _total ?? problems.length;
 }
 
 sealed class WriteResult {

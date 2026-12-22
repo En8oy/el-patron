@@ -11,6 +11,7 @@ import '../domain/schedule.dart';
 import '../domain/task.dart';
 import 'database.dart';
 import 'refusals.dart';
+import 'task_repository.dart';
 
 /// The weekly plans, and which one is active.
 class RoutineRepository {
@@ -95,6 +96,16 @@ class RoutineRepository {
         entry.copyWith(position: positions[entry.id]!),
       );
     }
+  });
+
+  /// Saves [routine], which is new with all its tasks, together with them: all
+  /// of it is kept, or nothing.
+  Future<void> add(Routine routine) => _db.saving(() async {
+    final tasks = {for (final e in routine.entries) e.task.id: e.task};
+    for (final task in tasks.values) {
+      await TaskRepository(_db).save(task);
+    }
+    await save(routine);
   });
 
   /// Saves what [change] makes of the routine as it is stored now, so that it

@@ -894,6 +894,89 @@ class AppTextsEn extends AppTexts {
       'The plan will be gone. Its tasks stay in your library.';
 
   @override
+  String get importRoutine => 'Import';
+
+  @override
+  String importQuestion(String name) {
+    return 'Import \"$name\"?';
+  }
+
+  @override
+  String importSummary(String tasks, String days) {
+    return '$tasks, $days.';
+  }
+
+  @override
+  String get importAdds =>
+      'It is added as a new routine. Nothing you have changes.';
+
+  @override
+  String get importNameTaken => 'You already have a routine with this name.';
+
+  @override
+  String get routineNotImported => 'The routine was not imported';
+
+  @override
+  String get fileNotOpened => 'The file could not be opened';
+
+  @override
+  String get fileNotUsable => 'This file cannot be imported';
+
+  @override
+  String moreProblems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'And $count more problems.',
+      one: 'And 1 more problem.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get issueNotJson => 'It is not a valid JSON file';
+
+  @override
+  String get issueTooLarge => 'It is larger than 1 MB';
+
+  @override
+  String get issueNotARoutine => 'It is not a routine of El Patrón';
+
+  @override
+  String get issueNewerVersion =>
+      'It needs a newer version of the app. Update it and try again';
+
+  @override
+  String get issueMissing => 'It is missing';
+
+  @override
+  String get issueWrongType => 'It has the wrong kind of value';
+
+  @override
+  String get issueUnknownValue =>
+      'The value, or how it is written, is not valid. Times go as 08:00';
+
+  @override
+  String get issueOutOfRange => 'The number is too low or too high';
+
+  @override
+  String get issueTooLong => 'The text is too long';
+
+  @override
+  String get issueTooMany => 'There are too many';
+
+  @override
+  String get issueNotAllowedHere => 'It cannot go here';
+
+  @override
+  String get issueBadSchedule =>
+      'The schedule is not valid. Check its days, its hours and how it repeats';
+
+  @override
+  String get issueBadSupervision =>
+      'The times of the supervision are not valid';
+
+  @override
   String taskCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
