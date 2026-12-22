@@ -105,6 +105,9 @@ main color and a color for the buttons, and light or dark.
 [Styles and colors](docs/superpowers/specs/2026-12-22-styles-and-colors-design.md)
 describes them.
 
+El Patrón himself reacts to what you do. [The brand](docs/brand/README.md) has the
+logo, the mascot and the icons, and how to use them.
+
 ## Routines as files
 
 [The routine format](docs/routine-format.md) explains the JSON that describes a
