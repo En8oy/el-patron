@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../components/boss.dart';
 import '../components/column_wrap.dart';
 import '../components/confirm_dialog.dart';
 import '../components/empty_state.dart';
@@ -139,6 +140,7 @@ class RoutinesScreenState extends State<RoutinesScreen>
         if (routines.isEmpty) {
           return _page(
             EmptyState(
+              temper: BossTemper.suspicious,
               title: context.texts.bossWantsAPlan,
               message: context.texts.bossWantsAPlanHint,
               action: context.texts.createRoutine,

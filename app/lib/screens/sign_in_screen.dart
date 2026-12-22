@@ -376,6 +376,7 @@ class _SignInScreenState extends State<SignInScreen> {
           // Each step begins at its top.
           scrollKey: ValueKey((_step, _inBrowser)),
           title: title,
+          isName: _step == _Step.signIn,
           subtitle: _inBrowser ? null : subtitle,
           onBack: onBack,
           children: _inBrowser ? _waiting(texts) : _form(texts),

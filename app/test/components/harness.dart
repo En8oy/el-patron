@@ -145,10 +145,15 @@ void expectWholeWords(
     for (final word in RegExp(r'\S+').allMatches(plain)) {
       if (free.contains(word[0])) continue;
       final lines = {
-        for (final box in text.getBoxesForSelection(
-          TextSelection(baseOffset: word.start, extentOffset: word.end),
-        ))
-          box.top.round(),
+        // Without the drawings inside a word, which have a height of their own.
+        for (final run in RegExp(r'[^\uFFFC]+').allMatches(word[0]!))
+          for (final box in text.getBoxesForSelection(
+            TextSelection(
+              baseOffset: word.start + run.start,
+              extentOffset: word.start + run.end,
+            ),
+          ))
+            box.top.round(),
       };
       expect(lines, hasLength(1), reason: '"${word[0]}" is split in "$plain"');
     }

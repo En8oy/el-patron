@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import 'boss.dart';
 import 'growing_button.dart';
 import 'heading.dart';
 
@@ -8,6 +9,7 @@ import 'heading.dart';
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
+    this.temper,
     required this.title,
     required this.message,
     required this.action,
@@ -15,6 +17,9 @@ class EmptyState extends StatelessWidget {
     required this.onAction,
     this.more,
   });
+
+  /// How El Patrón takes it. Without it he is not there.
+  final BossTemper? temper;
 
   final String title;
   final String message;
@@ -31,6 +36,10 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
+      if (temper case final temper?) ...[
+        Boss(temper, pose: BossPose.hips, size: 168),
+        const SizedBox(height: 16),
+      ],
       Heading(title),
       const SizedBox(height: 12),
       Text(message, style: ShadTheme.of(context).textTheme.p),

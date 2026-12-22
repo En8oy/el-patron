@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../components/boss.dart';
 import '../components/empty_state.dart';
 import '../components/entry_problem.dart';
 import '../components/growing_button.dart';
@@ -89,6 +90,7 @@ class TodayScreen extends StatelessWidget {
     status: context.texts.noRoutinePlays,
     subtitle: dayText(now, now: now, t: context.texts).capitalized,
     child: EmptyState(
+      temper: BossTemper.asleep,
       title: context.texts.bossIsQuiet,
       message: context.texts.bossIsQuietHint,
       action: context.texts.chooseRoutine,

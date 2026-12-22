@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../components/boss.dart';
 import '../components/empty_state.dart';
 import '../components/growing_button.dart';
 import '../components/heading.dart';
@@ -151,6 +152,7 @@ class LibraryScreenState extends State<LibraryScreen> {
     if (tasks.isEmpty && open == null) {
       return _page(
         EmptyState(
+          temper: BossTemper.watching,
           title: context.texts.bossHasNothing,
           message: context.texts.bossHasNothingHint,
           action: context.texts.createTask,

@@ -135,6 +135,27 @@ the times of a supervision.
   color. Something only good to know is a note: an info icon and text on the
   block card color.
 
+## El Patrón
+
+El Patrón is the Ó of the name: a ring that is an eye, and an accent that is a
+brow. [The brand](../../brand/README.md) has his files and rules.
+
+- `Boss` draws him, in the way and the colors of the look: flat in comic, squares
+  in pixel art, tubes in neon, and with a monocle and a cane in elegant. In light
+  he is in the color of the text; in dark, in the one of the buttons. In neon he
+  has the color of the band and his brow the one of the buttons.
+- **He reacts.** Only his brow, his lid and his pupil move, in 320 ms and once.
+  With the animations of the system off, he changes at once.
+- He is a drawing beside a text that says the same, so screen readers skip him.
+
+| Where | He is |
+|---|---|
+| Signing in, in the name on the band | watching |
+| Today, when no routine plays | asleep |
+| Routines, when there is none | suspicious |
+| Library, when it is empty | watching |
+| Supervision, beside what he says | watching; suspicious when the person hurries or pauses; angry, with his fist up, when time ran out; furious a minute later; proud, raising his brow like a hat, at the end |
+
 ## Layout
 
 The app has four sections: Today, Routines, Library and Settings. The pages opened
@@ -149,7 +170,7 @@ One column, 24 side padding, the band at the top, and a bottom bar with Today,
 Routines, Library and Settings.
 
 - **Signing in**: what the app shows without an account. The band has the name of
-  the app and why it needs an account. Below, an outline `lg` button for Google, a
+  the app as its logo and why it needs an account. Below, an outline `lg` button for Google, a
   line with "or", the email and the password, Sign in, primary and `lg`, an
   outline button to create an account and a ghost one for a forgotten password.
   The other steps have a title in the voice of El Patrón, what to do in plain

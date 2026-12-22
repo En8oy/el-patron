@@ -134,7 +134,7 @@ void main() {
   group('the whole path in Spanish', () {
     testSignIn('creating an account', locale: spanish, (tester) async {
       expect(find.byType(HomeScreen), findsNothing);
-      expect(find.text('El Patrón'), findsOneWidget);
+      expect(find.bySemanticsLabel('El Patrón'), findsOneWidget);
       expect(
         find.text(
           'Con una cuenta, tus tareas y rutinas son las mismas en tu celular '

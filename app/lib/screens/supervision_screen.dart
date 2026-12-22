@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../components/boss.dart';
 import '../components/boss_lines.dart';
 import '../components/confirm_dialog.dart';
 import '../components/growing_button.dart';
@@ -285,7 +286,6 @@ class _SupervisionScreenState extends State<SupervisionScreen>
   }
 
   Widget _line(BuildContext context, SupervisionView view) {
-    final theme = ShadTheme.of(context);
     final (:mood, :number) = view.line;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -293,17 +293,71 @@ class _SupervisionScreenState extends State<SupervisionScreen>
       children: [
         Surface(
           padding: const EdgeInsets.all(16),
-          child: Text(
+          child: _BossSays(
             bossLines(mood, context.texts)[number],
-            textAlign: TextAlign.center,
-            style: theme.textTheme.large.copyWith(
-              color: theme.colorScheme.cardForeground,
-            ),
+            temper: _temper(view),
           ),
         ),
         if (!view.canNotify && view.result == null)
           Note(context.texts.notificationMissing),
       ],
+    );
+  }
+}
+
+/// How El Patrón takes what he says now.
+BossTemper _temper(SupervisionView view) => switch (view.line.mood) {
+  _ when view.result != null => BossTemper.proud,
+  _ when view.paused => BossTemper.suspicious,
+  BossMood.start || BossMood.part || BossMood.rest => BossTemper.watching,
+  BossMood.hurry => BossTemper.suspicious,
+  // It ended a while ago, and nobody has said so.
+  BossMood.insist when view.seconds <= -60 => BossTemper.furious,
+  BossMood.insist => BossTemper.angry,
+  BossMood.end => BossTemper.proud,
+};
+
+/// El Patrón and what he says, or him above it before a word breaks.
+class _BossSays extends StatelessWidget {
+  const _BossSays(this.text, {required this.temper});
+
+  final String text;
+  final BossTemper temper;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final boss = Boss(
+      temper,
+      pose: switch (temper) {
+        BossTemper.angry || BossTemper.furious => BossPose.fist,
+        BossTemper.proud => BossPose.hat,
+        _ => BossPose.hips,
+      },
+      size: 112,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final beside =
+            constraints.maxWidth >=
+            128 + MediaQuery.textScalerOf(context).scale(150);
+        final line = Text(
+          text,
+          textAlign: beside ? TextAlign.start : TextAlign.center,
+          style: theme.textTheme.large.copyWith(
+            color: theme.colorScheme.cardForeground,
+          ),
+        );
+        return beside
+            ? Row(
+                spacing: 16,
+                children: [
+                  boss,
+                  Expanded(child: line),
+                ],
+              )
+            : Column(spacing: 12, children: [boss, line]);
+      },
     );
   }
 }

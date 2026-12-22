@@ -14,6 +14,7 @@ class NarrowPage extends StatelessWidget {
     super.key,
     this.scrollKey,
     required this.title,
+    this.isName = false,
     this.subtitle,
     this.onBack,
     required this.children,
@@ -23,6 +24,10 @@ class NarrowPage extends StatelessWidget {
   final Key? scrollKey;
 
   final String title;
+
+  /// See [ScreenBand.isName].
+  final bool isName;
+
   final String? subtitle;
   final VoidCallback? onBack;
   final List<Widget> children;
@@ -37,6 +42,7 @@ class NarrowPage extends StatelessWidget {
         children: [
           ScreenBand(
             title: title,
+            isName: isName,
             subtitle: subtitle,
             onBack: onBack,
             maxWidth: narrowPageWidth,

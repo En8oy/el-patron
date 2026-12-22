@@ -16,6 +16,7 @@ class OpeningFailedScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NarrowPage(
     title: appName,
+    isName: true,
     children: [
       ProblemNotice(context.texts.dataNotOpened),
       // 24 from the notice, with the spacing of the page.

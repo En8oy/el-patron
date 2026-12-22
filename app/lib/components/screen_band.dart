@@ -8,6 +8,7 @@ import '../l10n/texts.dart';
 import '../theme.dart';
 import '../theme/oklch.dart';
 import '../theme/style_details.dart';
+import 'boss.dart';
 import 'growing_button.dart';
 import 'section_notices.dart';
 import 'text_growth.dart';
@@ -27,6 +28,7 @@ class ScreenBand extends StatelessWidget {
   const ScreenBand({
     super.key,
     required this.title,
+    this.isName = false,
     this.status,
     this.subtitle,
     this.actions = const [],
@@ -35,6 +37,9 @@ class ScreenBand extends StatelessWidget {
   });
 
   final String title;
+
+  /// Whether the title is the name of the app, which is drawn as its logo.
+  final bool isName;
 
   /// The state of things now, in bold above the [subtitle]. With it, the
   /// [actions] sit beside these two instead of beside the title.
@@ -55,26 +60,29 @@ class ScreenBand extends StatelessWidget {
     final band = theme.colorScheme.band;
     final ink = theme.colorScheme.bandForeground;
     final glows = details.glowsIn(theme.brightness);
+    final titleStyle = theme.textTheme.h1.copyWith(
+      color: ink,
+      shadows: glows
+          ? [Shadow(color: ink.withValues(alpha: .55), blurRadius: 18)]
+          : null,
+    );
     final heading = Semantics(
       header: true,
-      child: LayoutBuilder(
-        builder: (context, constraints) => Text(
-          title,
-          style: theme.textTheme.h1.copyWith(
-            color: ink,
-            shadows: glows
-                ? [Shadow(color: ink.withValues(alpha: .55), blurRadius: 18)]
-                : null,
-          ),
-          textScaler: MediaQuery.textScalerOf(context).clamp(
-            maxScaleFactor: growthIn(
-              constraints.maxWidth,
-              longest: details.longestTitle,
-              limit: 1.4,
+      child: isName
+          ? BossName(style: titleStyle.copyWith(fontSize: details.h1 + 8))
+          : LayoutBuilder(
+              builder: (context, constraints) => Text(
+                title,
+                style: titleStyle,
+                textScaler: MediaQuery.textScalerOf(context).clamp(
+                  maxScaleFactor: growthIn(
+                    constraints.maxWidth,
+                    longest: details.longestTitle,
+                    limit: 1.4,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
     );
     final lead = theme.textTheme.lead.copyWith(color: ink);
     final about = status == null && subtitle == null

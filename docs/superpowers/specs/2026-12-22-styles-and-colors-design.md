@@ -19,7 +19,7 @@ The app should look attractive, and each person should be able to make it look t
 
 **Later, not in this design:** suggested themes, which are combinations already made [User: later]; any exact color [User agreed to start with the nine].
 
-**Not planned:** other layouts, sounds, icons or ways of talking for each style; syncing the choice.
+**Not planned:** other layouts, sounds, icons or ways of talking for each style; syncing the choice. The icon of the app is one for all; El Patrón himself, added later, is drawn in the way of each style. [User]
 
 **Discarded by the user:** Mexican lottery and film noir.
 

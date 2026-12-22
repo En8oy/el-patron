@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:el_patron/components/boss.dart';
 import 'package:el_patron/components/boss_lines.dart';
 import 'package:el_patron/device/supervision_device.dart';
 import 'package:el_patron/domain/supervision.dart';
@@ -342,6 +343,46 @@ void main() {
     await tap(tester, 'Done');
     expect(find.text('Rest'), findsOneWidget);
   });
+
+  testWidgets(
+    'El Patrón loses his temper as he waits, and is proud at the end',
+    (tester) async {
+      BossTemper temper() => tester.widget<Boss>(find.byType(Boss)).temper;
+      BossPose? pose() => tester.widget<Boss>(find.byType(Boss)).pose;
+
+      const task = Task(
+        id: 'one',
+        name: 'One',
+        type: TaskType.exercise,
+        closing: Closing.optionalNote,
+        supervision: Supervision(
+          parts: [Part(reps: 3, seconds: 12)],
+          whenTimeEnds: WhenTimeEnds.wait,
+        ),
+      );
+      await open(tester, task: task);
+      await wait(tester, second * 8);
+      expect(temper(), BossTemper.watching);
+
+      await tap(tester, 'Pause');
+      expect(temper(), BossTemper.suspicious);
+      await wait(tester, second);
+      await tap(tester, 'Go on');
+      expect(temper(), BossTemper.watching);
+
+      await wait(tester, second * 45);
+      expect(line(tester), linesOf(BossMood.insist));
+      expect(temper(), BossTemper.angry);
+      expect(pose(), BossPose.fist);
+      await wait(tester, second * 40);
+      expect(temper(), BossTemper.furious);
+
+      await tap(tester, 'Done');
+      expect(find.text('Finished'), findsOneWidget);
+      expect(temper(), BossTemper.proud);
+      expect(pose(), BossPose.hat);
+    },
+  );
 
   testWidgets('pause stops the time and lets the screen turn off', (
     tester,
