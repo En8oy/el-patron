@@ -23,7 +23,7 @@
 ## Review Focus
 
 1. A file saved by Windows Notepad, with a byte order mark: it is read as usual (Task 1).
-2. A photo or a PDF chosen by mistake, which Android allows: it says that it is not JSON, and never crashes (Task 1).
+2. A file that is not text, whatever its name says: it says that it is not JSON, and never crashes (Task 1).
 3. A routine whose tasks are inside blocks: they are still in their block after importing (Task 2).
 4. The page closes while the chooser is open: nothing is shown or saved, and nothing throws (Task 3).
 5. A name of 200 characters, or many problems, on a small screen with large text: the buttons can still be reached (Task 3).
@@ -62,7 +62,7 @@ test('throws an Exception when the file is gone', ...); // XFile('/nowhere/routi
 ```
 
 - [ ] **Step 4:** Run `flutter test test/device/routine_file_test.dart`. Expected: it does not compile, `routine_file.dart` is missing.
-- [ ] **Step 5:** Rename `_maxBytes` to the public `maxRoutineBytes`, and implement `routine_file.dart`. Bytes that are not UTF-8 give `NotRead` with one `notJson` problem, whose place is empty. `chooseRoutineFile` calls `openFile`, with an `XTypeGroup(label: 'JSON', extensions: ['json'])` everywhere but on Android, which gets no filter.
+- [ ] **Step 5:** Rename `_maxBytes` to the public `maxRoutineBytes`, and implement `routine_file.dart`. Bytes that are not UTF-8 give `NotRead` with one `notJson` problem, whose place is empty. `chooseRoutineFile` calls `openFile`, with an `XTypeGroup(label: 'JSON', extensions: ['json'])` everywhere but on Android, which filters by the types in section 4 of the spec.
 - [ ] **Step 6:** Run the tests of the file and `test/domain/routine_format_test.dart`. Expected: PASS. Run `flutter build linux --debug`. Expected: it builds.
 - [ ] **Step 7:** Commit: `build(routines): read a routine from a file of the system`.
 
