@@ -191,6 +191,11 @@ ShadColorScheme colorsOf(Look look, Brightness brightness) {
   final line = readable(border, [ground], brightness, 3);
   final popover = light ? ground : card;
 
+  // A button on the band turns it inside out under the pointer and keeps its
+  // ring in the ink of the band: those two read on each other in every look.
+  // Comic with its original colors keeps the card and the ring of the rest.
+  final asBefore = look == const Look();
+
   return ShadColorScheme(
     background: ground,
     foreground: ink,
@@ -215,6 +220,9 @@ ShadColorScheme colorsOf(Look look, Brightness brightness) {
     custom: {
       'band': band,
       'bandForeground': bandInk,
+      'bandHover': asBefore ? card : bandInk,
+      'bandHoverForeground': asBefore ? bandInk : band,
+      'bandRing': asBefore ? primaryText : bandInk,
       'bandLine': _bandLine(look, band),
       'primaryText': primaryText,
     },

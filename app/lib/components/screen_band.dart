@@ -98,7 +98,7 @@ class ScreenBand extends StatelessWidget {
         GrowingButton(
           label: action.label,
           icon: action.icon,
-          color: ink,
+          onBand: true,
           onPressed: action.onPressed,
         ),
     ];
@@ -131,7 +131,7 @@ class ScreenBand extends StatelessWidget {
                     GrowingButton(
                       label: context.texts.back,
                       icon: LucideIcons.arrowLeft,
-                      color: ink,
+                      onBand: true,
                       onPressed: onBack!,
                     ),
                   if (status == null) ...[

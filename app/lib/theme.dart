@@ -19,6 +19,13 @@ extension PatronColors on ShadColorScheme {
   Color get band => custom['band']!;
   Color get bandForeground => custom['bandForeground']!;
 
+  /// A button on the band, under the pointer: its fill and its label.
+  Color get bandHover => custom['bandHover']!;
+  Color get bandHoverForeground => custom['bandHoverForeground']!;
+
+  /// The focus ring on the band, where [ring] may not read.
+  Color get bandRing => custom['bandRing']!;
+
   /// The gold line under the band. In the other styles it is the band.
   Color get bandLine => custom['bandLine']!;
 

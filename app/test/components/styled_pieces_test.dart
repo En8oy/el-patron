@@ -409,6 +409,125 @@ void main() {
     });
   });
 
+  group('a button on the band', () {
+    const chosen = [
+      Look(main: PatronColor.blue),
+      Look(accent: PatronColor.green),
+      Look(style: PatronStyle.pixel, main: PatronColor.yellow),
+      Look(style: PatronStyle.neon, accent: PatronColor.gray),
+      Look(
+        style: PatronStyle.elegant,
+        main: PatronColor.red,
+        accent: PatronColor.blue,
+      ),
+    ];
+
+    for (final look in [
+      for (final style in PatronStyle.values) Look(style: style),
+      ...chosen,
+    ]) {
+      for (final mode in Brightness.values) {
+        final name =
+            '${look.style.name} ${look.main?.name} ${look.accent?.name} '
+            'in ${mode.name}';
+        testWidgets('reads under the pointer and shows its focus: $name', (
+          tester,
+        ) async {
+          await show(
+            tester,
+            ScreenBand(
+              title: 'T',
+              onBack: nothing,
+              actions: [
+                (label: 'Change', icon: LucideIcons.repeat, onPressed: nothing),
+              ],
+            ),
+            look: look,
+            mode: mode,
+            padding: EdgeInsets.zero,
+          );
+          // Comic with its original colors keeps what it had.
+          final asBefore = look == const Look();
+          final fill = asBefore ? colors.accent : colors.bandForeground;
+          final label = asBefore ? colors.bandForeground : colors.band;
+          final ring = asBefore ? colors.ring : colors.bandForeground;
+          final mouse = await tester.createGesture(
+            kind: PointerDeviceKind.mouse,
+          );
+          await mouse.addPointer(location: Offset.zero);
+
+          for (final text in ['Back', 'Change']) {
+            final button = find.ancestor(
+              of: find.text(text),
+              matching: find.byType(ShadButton),
+            );
+            final box = tester.getRect(button);
+            final focus = Focus.of(tester.element(find.text(text)));
+
+            Future<void> expectDrawn({
+              bool hovered = false,
+              bool focused = false,
+            }) async {
+              await mouse.moveTo(hovered ? box.center : Offset.zero);
+              focused ? focus.requestFocus() : focus.unfocus();
+              await tester.pumpAndSettle();
+              final state = '$text, hovered $hovered, focused $focused';
+              final picture = await pictureOf(tester);
+              // Inside the outline.
+              expect(
+                picture.at(box.topCenter + const Offset(0, 6)),
+                looksLike(hovered ? fill : colors.band),
+                reason: state,
+              );
+              final ink = hovered ? label : colors.bandForeground;
+              final drawn = tester.widget<RichText>(
+                find.descendant(
+                  of: find.text(text),
+                  matching: find.byType(RichText),
+                ),
+              );
+              expect(drawn.text.style!.color, ink, reason: state);
+              final icon = find.descendant(
+                of: button,
+                matching: find.byType(Icon),
+              );
+              expect(
+                IconTheme.of(tester.element(icon)).color,
+                ink,
+                reason: state,
+              );
+              // 2 wide, with 2 free up to the button.
+              final around = box.inflate(3);
+              for (final point in [
+                around.topCenter,
+                around.bottomCenter,
+                // Square in pixel, where only filled buttons are stepped: the
+                // ring is whole. Round sides are too thin to read a pixel of.
+                if (look.style == PatronStyle.pixel) ...[
+                  around.centerLeft,
+                  around.centerRight,
+                  around.topLeft,
+                ],
+              ]) {
+                expect(
+                  picture.at(point),
+                  looksLike(focused ? ring : colors.band),
+                  reason: '$state at $point',
+                );
+              }
+            }
+
+            await expectDrawn();
+            await expectDrawn(focused: true);
+            await expectDrawn(hovered: true);
+            await expectDrawn(hovered: true, focused: true);
+            focus.unfocus();
+          }
+        });
+      }
+    }
+  });
+
   group('outlines', () {
     inEveryLook('have the width and corners of the style', (
       tester,

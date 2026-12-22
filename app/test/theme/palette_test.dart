@@ -33,6 +33,9 @@ const comic = {
     'selection': Color(0x40D10050),
     'band': Color(0xFFFFC31F),
     'bandForeground': Color(0xFF1B1208),
+    'bandHover': Color(0xFFFFF0C2),
+    'bandHoverForeground': Color(0xFF1B1208),
+    'bandRing': Color(0xFFD10050),
     'bandLine': Color(0xFFFFC31F),
     'primaryText': Color(0xFFD10050),
   },
@@ -59,6 +62,9 @@ const comic = {
     'selection': Color(0x40FFC31F),
     'band': Color(0xFFD10050),
     'bandForeground': Color(0xFFFFFFFF),
+    'bandHover': Color(0xFF3A2912),
+    'bandHoverForeground': Color(0xFFFFFFFF),
+    'bandRing': Color(0xFFFFC31F),
     'bandLine': Color(0xFFD10050),
     'primaryText': Color(0xFFFFC31F),
   },
@@ -119,12 +125,14 @@ Iterable<String> failures(Look look, Brightness mode) sync* {
     ('destructive', 'background'),
     ('destructive', 'card'),
     ('bandForeground', 'band'),
+    ('bandHoverForeground', 'bandHover'),
   ]) {
     yield* atLeast(4.5, text, ground);
   }
   for (final line in ['border', 'input', 'ring']) {
     yield* atLeast(3, line, 'background');
   }
+  yield* atLeast(3, 'bandRing', 'band');
   if (mode == Brightness.dark && look.accent != null) {
     yield* atLeast(3, 'primary', 'background');
     yield* atLeast(3, 'primary', 'card');
