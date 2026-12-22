@@ -57,6 +57,8 @@ Routine week([List<RoutineEntry> entries = const []]) =>
     Routine(id: 'week', name: 'Semana', entries: entries);
 
 void main() {
+  setUpAll(loadTitleFont);
+
   late AppDatabase db;
   late TaskRepository tasks;
   late RoutineRepository routines;
@@ -269,6 +271,20 @@ void main() {
     await tapText(tester, 'Duplicar');
     expectTexts(['Copia de Semana']);
   });
+
+  testInApp(
+    'the alerts of a routine are chosen in Spanish',
+    saved: [
+      week([gymEntry]),
+    ],
+    (tester) async {
+      await goTo(tester, 'routines');
+      await tapText(tester, 'Semana');
+      await tapText(tester, 'Alertas');
+      expectTexts(['Alertas', 'Gimnasio', 'Cubre la pantalla', 'Notificación']);
+      await expectFits(tester, names: ['Gimnasio']);
+    },
+  );
 
   testInApp('a routine can be renamed', saved: [week()], (tester) async {
     await goTo(tester, 'routines');

@@ -55,6 +55,7 @@ class _Writer {
       if (task.type != TaskType.other) 'type': _nameOf(_types, task.type),
       if (task.closing != defaultClosing(task.type))
         'closing': _nameOf(_closings, task.closing),
+      if (task.alert case final alert?) 'alert': _nameOf(_alerts, alert),
       if (supervision == null) ...{
         'goal': ?switch (task.goal) {
           Minutes(:final value) => {'minutes': value},

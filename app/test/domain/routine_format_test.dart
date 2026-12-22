@@ -81,6 +81,7 @@ Routine withoutIds(Routine routine) {
             steps: e.task.steps,
             usualSchedule: e.task.usualSchedule,
             supervision: e.task.supervision,
+            alert: e.task.alert,
           ),
           blockEntryId: e.blockEntryId == null
               ? null
@@ -599,6 +600,60 @@ void main() {
         }),
         ['tasks[0].tasks[0].tasks: notAllowedHere'],
       );
+    });
+  });
+
+  group('how a task alerts', () {
+    test('is read, and is no choice when left out', () {
+      final routine = read(
+        jsonEncode(
+          file([
+            named({'alert': 'fullScreen'}),
+            {'name': 'B', 'alert': 'notification'},
+            {'name': 'C'},
+          ]),
+        ),
+      );
+      expect(
+        [for (final e in routine.entries) e.task.alert],
+        [AlertStyle.fullScreen, AlertStyle.notification, null],
+      );
+    });
+
+    test('refuses another value', () {
+      expect(inTask({'alert': 'loud'}), ['tasks[0].alert: unknownValue']);
+    });
+
+    test('keeps apart two tasks that differ only in it', () {
+      final routine = read(
+        jsonEncode(
+          file([
+            named({'alert': 'fullScreen'}),
+            named({'alert': 'notification'}),
+            named({}),
+          ]),
+        ),
+      );
+      expect({for (final e in routine.entries) e.task.id}, hasLength(3));
+    });
+
+    test('is written only when chosen', () {
+      final routine = read(
+        jsonEncode(
+          file([
+            named({'alert': 'notification'}),
+            {'name': 'B', 'alert': 'fullScreen'},
+            {'name': 'C'},
+          ]),
+        ),
+      );
+      final written = jsonDecode(write(routine)) as Map<String, dynamic>;
+      final tasks = written['tasks'] as List<dynamic>;
+      expect(
+        [for (final task in tasks) (task as Map)['alert']],
+        ['notification', 'fullScreen', null],
+      );
+      expect(tasks.last, isNot(contains('alert')));
     });
   });
 

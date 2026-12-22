@@ -7,6 +7,7 @@ import '../domain/schedule.dart';
 import '../domain/supervision.dart';
 import '../domain/task.dart';
 import '../l10n/texts.dart';
+import 'alert_picker.dart';
 import 'choice_picker.dart';
 import 'edit_form.dart';
 import 'growing_button.dart';
@@ -81,6 +82,9 @@ class TaskFormState extends State<TaskForm> {
   /// Whether the closing is the person's choice, which a new type respects.
   late bool _closingChosen;
 
+  /// Null while the person has not chosen, and then it follows the type.
+  late AlertStyle? _alert = widget.initial?.alert;
+
   late _GoalKind _goalKind = _kindOf(widget.initial?.goal);
 
   /// Kept while there is no goal, as is [_schedule] while there is none, so
@@ -152,6 +156,7 @@ class TaskFormState extends State<TaskForm> {
       _closing = next.closing;
       _closingChosen = _closing != defaultClosing(_type);
     }
+    if (follows((t) => t.alert)) _alert = next.alert;
     if (follows((t) => t.goal)) {
       _goalKind = _kindOf(next.goal);
       _amount = next.goal?.value;
@@ -194,6 +199,7 @@ class TaskFormState extends State<TaskForm> {
       steps: supervised ? const [] : _withoutEmpty(task.steps),
       usualSchedule: task.usualSchedule,
       supervision: task.supervision,
+      alert: task.alert,
     );
   }
 
@@ -218,6 +224,7 @@ class TaskFormState extends State<TaskForm> {
     steps: _supervised ? const [] : _withoutEmpty(_steps),
     usualSchedule: _hasSchedule ? _schedule : null,
     supervision: _supervised ? _supervision : null,
+    alert: _alert,
   );
 
   /// Everything that would be lost by leaving.
@@ -401,6 +408,11 @@ class TaskFormState extends State<TaskForm> {
                 value: _closing,
                 onChanged: _changeClosing,
               ),
+              AlertPicker(
+                label: texts.howItAlerts,
+                value: _alert ?? defaultAlertStyle(_type),
+                onChanged: (alert) => setState(() => _alert = alert),
+              ),
               // Keys, so that this one does not become the other when they go.
               TextListField(
                 key: ValueKey(('messages', _messagesShown)),
@@ -495,6 +507,7 @@ Task mergeTyped(Task typed, {required Task opened, required Task latest}) {
     steps: pick((t) => t.steps),
     usualSchedule: pick((t) => t.usualSchedule),
     supervision: pick((t) => t.supervision),
+    alert: pick((t) => t.alert),
   );
 }
 

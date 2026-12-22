@@ -33,6 +33,7 @@ Only `name` is required.
 | `steps` | List of what to do, in order: up to 50 texts of 1,000 characters. Empty by default. Not with `supervision` |
 | `messages` | List of what the app says to push the person: up to 50 texts of 1,000 characters. Empty by default |
 | `closing` | What the app asks at the end: `"requiredNote"`, `"optionalNote"` or `"quantity"`. By default, `requiredNote` for `study`, `quantity` for `exercise` and `optionalNote` for `other` |
+| `alert` | How the app alerts: `"fullScreen"` covers the screen, `"notification"` is a normal notification. By default, `fullScreen` for `study` and `exercise`, and `notification` for `other`. Leave it out, unless the person asks for one of them |
 | `schedule` | When it is due. Without it, the task never alerts |
 | `supervision` | The parts that the app leads the person through, one by one. Without it, the task is simple |
 | `tasks` | The tasks inside a block. Only when its `schedule` has `"block": true` |

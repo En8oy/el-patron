@@ -118,7 +118,7 @@ void main() {
       final first = AppDatabase();
       await TaskRepository(first).save(gym);
       await first.customStatement('ALTER TABLE tasks ADD COLUMN color TEXT');
-      await first.customStatement('PRAGMA user_version = 5');
+      await first.customStatement('PRAGMA user_version = 6');
       await first.close();
       final before = await File(path).readAsBytes();
 

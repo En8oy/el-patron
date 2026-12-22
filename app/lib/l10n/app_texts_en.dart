@@ -1814,4 +1814,168 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get colorNotSaved => 'The color was not saved';
+
+  @override
+  String get howItAlerts => 'How it alerts';
+
+  @override
+  String get coverTheScreen => 'Cover the screen';
+
+  @override
+  String get alertAsNotification => 'Notification';
+
+  @override
+  String get alerts => 'Alerts';
+
+  @override
+  String get alertStart => 'Yes, patrón';
+
+  @override
+  String get alertSnooze => 'In 5 minutes';
+
+  @override
+  String get alertSkip => 'Skip';
+
+  @override
+  String alertIn(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'In $minutes minutes',
+      one: 'In 1 minute',
+      zero: 'It is time',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get alertBlockStarts => 'Starting now';
+
+  @override
+  String get bossAlert1 => 'It is time. I can wait. I just do it very loudly.';
+
+  @override
+  String get bossAlert2 => 'I checked the clock twice. It is on my side.';
+
+  @override
+  String get bossAlert3 => 'Up. I put my hat on, so this is official.';
+
+  @override
+  String get openTheApp => 'Open';
+
+  @override
+  String get stillHere => 'El Patrón is still here';
+
+  @override
+  String get stillHereDetail =>
+      'Your alerts arrive with the window closed. To quit, open the app and go to Settings.';
+
+  @override
+  String get alertsOnThisDevice => 'On this device';
+
+  @override
+  String get alertsOn => 'On';
+
+  @override
+  String get alertsOff => 'Off';
+
+  @override
+  String get alertsNotSaved => 'Turning alerts on or off was not saved';
+
+  @override
+  String get tryAlert => 'Try it in 10 seconds';
+
+  @override
+  String get tryAlertComing => 'It is coming…';
+
+  @override
+  String get trialTitle => 'Trial alert';
+
+  @override
+  String get trialMessage => 'This is only a trial. Answer it with any button.';
+
+  @override
+  String get trialNotShown => 'The alert could not be shown.';
+
+  @override
+  String get alertAlreadyShowing => 'An alert is already showing.';
+
+  @override
+  String get trialSilent =>
+      'The sound could not play. Install gstreamer1.0-plugins-good (gst-plugins-good on Arch and CachyOS), then quit El Patrón and open it again.';
+
+  @override
+  String get startWithSession => 'Start with the session';
+
+  @override
+  String get yes => 'Yes';
+
+  @override
+  String get no => 'No';
+
+  @override
+  String get autostartNotSaved => 'Starting with the session was not saved';
+
+  @override
+  String get appGoesOn =>
+      'El Patrón goes on when you close its window. Once you quit it, there are no alerts.';
+
+  @override
+  String get quitApp => 'Quit';
+
+  @override
+  String get permissionNotifications => 'Notifications are not allowed.';
+
+  @override
+  String get permissionFullScreen =>
+      'Alerts are not allowed to cover the screen.';
+
+  @override
+  String get permissionOverlay =>
+      'El Patrón is not allowed to show over other apps.';
+
+  @override
+  String get permissionBattery => 'The battery saver can stop alerts.';
+
+  @override
+  String get permissionExactAlarms =>
+      'Alarms at an exact time are not allowed.';
+
+  @override
+  String get fixPermission => 'Fix';
+
+  @override
+  String get permissionNotOpened => 'The settings of the system did not open';
+
+  @override
+  String get xiaomiSteps =>
+      'On a Xiaomi, check also what no app can: autostart, battery without restrictions, lock screen and windows from the background.';
+
+  @override
+  String get alertsAreOff => 'Alerts are off on this device.';
+
+  @override
+  String get alertsCanFail => 'Alerts can fail: a permission is missing.';
+
+  @override
+  String get alertsCannotNotify =>
+      'Alerts can fail: this PC does not show notifications.';
+
+  @override
+  String get openSettings => 'Open Settings';
+
+  @override
+  String get alertsChannel => 'Alerts that cover the screen';
+
+  @override
+  String get alertsAgainChannel => 'Alerts that come back, silent';
+
+  @override
+  String get noticesChannel => 'Alerts as a notification';
+
+  @override
+  String get renewTitle => 'Your alerts run out in 2 days';
+
+  @override
+  String get renewMessage => 'Open El Patrón and they go on.';
 }

@@ -31,10 +31,11 @@ class Device<A extends SyncApi> {
     this.api, {
     DateTime Function() now = DateTime.now,
     Future<bool> Function(Device<A> device)? repair,
-  }) : db = AppDatabase(NativeDatabase.memory()) {
-    store = SyncStore(db);
-    tasks = TaskRepository(db);
-    routines = RoutineRepository(db);
+    AppDatabase? db,
+  }) : db = db ?? AppDatabase(NativeDatabase.memory()) {
+    store = SyncStore(this.db);
+    tasks = TaskRepository(this.db);
+    routines = RoutineRepository(this.db);
     engine = SyncEngine(
       store,
       api,
@@ -42,7 +43,7 @@ class Device<A extends SyncApi> {
       repair: () async => await this.repair?.call() ?? false,
     );
     if (repair != null) this.repair = () => repair(this);
-    addTearDown(db.close);
+    addTearDown(this.db.close);
     // Each device has its own.
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   }

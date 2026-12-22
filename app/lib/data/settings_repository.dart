@@ -1,5 +1,7 @@
 import 'package:collection/collection.dart';
+import 'package:drift/drift.dart';
 
+import '../domain/alert.dart';
 import '../domain/appearance.dart';
 import '../domain/language.dart';
 import '../domain/look.dart';
@@ -10,6 +12,9 @@ const _appearance = 'appearance';
 const _style = 'style';
 const _mainColor = 'main_color';
 const _accentColor = 'accent_color';
+const _alertsOn = 'alerts_on';
+const _alertLog = 'alert_log';
+const _closingTold = 'closing_told';
 
 /// The choices kept on this device, which are never synced.
 ///
@@ -66,9 +71,31 @@ class SettingsRepository {
   Future<void> setAccentColor(PatronColor? color) =>
       _set(_accentColor, color?.code);
 
-  Stream<String?> _watch(String key) => (_db.select(
-    _db.deviceSettings,
-  )..where((s) => s.key.equals(key))).watchSingleOrNull().map((r) => r?.value);
+  /// True until they are turned off.
+  Stream<bool> watchAlertsOn() =>
+      _watch(_alertsOn).map((value) => value != 'false');
+
+  Future<void> setAlertsOn(bool on) => _set(_alertsOn, on ? null : 'false');
+
+  /// What was answered on this device.
+  Future<AlertLog> alertLog() async => AlertLog.fromJson(
+    (await _select(_alertLog).getSingleOrNull())?.value ?? '',
+  );
+
+  Future<void> setAlertLog(AlertLog log) => _set(_alertLog, log.toJson());
+
+  /// Whether the person was told that the app goes on with its window closed.
+  Future<bool> closingTold() async =>
+      await _select(_closingTold).getSingleOrNull() != null;
+
+  Future<void> setClosingTold() => _set(_closingTold, 'true');
+
+  Stream<String?> _watch(String key) =>
+      _select(key).watchSingleOrNull().map((r) => r?.value);
+
+  SimpleSelectStatement<$DeviceSettingsTable, DeviceSettingRow> _select(
+    String key,
+  ) => _db.select(_db.deviceSettings)..where((s) => s.key.equals(key));
 
   Future<void> _set(String key, String? value) async {
     if (value == null) {

@@ -1,14 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../account/account.dart';
+import '../alerts/alert_device.dart';
+import '../alerts/alert_options.dart';
+import '../alerts/alert_runner.dart';
+import '../alerts/android_alerts.dart';
+import '../components/alerts_section.dart';
 import '../components/screen_band.dart';
 import '../components/section_notices.dart';
 import '../components/text_growth.dart';
 import '../data/routine_repository.dart';
 import '../data/settings_repository.dart';
 import '../data/task_repository.dart';
+import '../domain/task.dart';
 import '../l10n/texts.dart';
 import '../theme.dart';
 import '../theme/style_details.dart';
@@ -16,6 +24,7 @@ import 'library_screen.dart';
 import 'routines_screen.dart';
 import 'settings_screen.dart';
 import 'sign_in_screen.dart';
+import 'supervision_screen.dart';
 import 'today_screen.dart';
 
 enum _Section {
@@ -47,6 +56,9 @@ class HomeScreen extends StatefulWidget {
     required this.settings,
     required this.now,
     required this.emailCodes,
+    this.alerts,
+    this.androidAlerts,
+    this.alertOptions = const AlertOptions(),
   });
 
   final Account account;
@@ -58,6 +70,15 @@ class HomeScreen extends StatefulWidget {
   /// Whether signing in again offers to recover the password with a code.
   final bool emailCodes;
 
+  /// Where this app shows alerts while it is open; null where it does not.
+  final AlertDevice? alerts;
+
+  /// Android, which shows them by itself; null in the others.
+  final AndroidAlerts? androidAlerts;
+
+  /// What Settings offers about them.
+  final AlertOptions alertOptions;
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -67,6 +88,109 @@ class _HomeScreenState extends State<HomeScreen> {
   final _routines = GlobalKey<RoutinesScreenState>();
   final _settings = GlobalKey<SettingsScreenState>();
   var _current = _Section.today;
+
+  // At most one of them, null where there are no alerts. They end with this
+  // screen, so that none sounds after signing out.
+  AlertRunner? _alerts;
+  AlertPlanner? _planner;
+
+  ValueNotifier<bool>? _supervising;
+  StreamSubscription<String>? _touched;
+
+  @override
+  void initState() {
+    super.initState();
+    _supervising = Supervising.of(context);
+    if (widget.alerts case final device?) _startRunner(device);
+    if (widget.androidAlerts case final alerts?) {
+      _planner = AlertPlanner(
+        routines: widget.routines,
+        settings: widget.settings,
+        alerts: alerts,
+        now: widget.now,
+      );
+      _planner!.opened.listen((entry) => _start(entry?.task));
+      _planner!.start();
+    }
+  }
+
+  void _startRunner(AlertDevice device) {
+    final runner = _alerts = AlertRunner(
+      routines: widget.routines,
+      settings: widget.settings,
+      device: device,
+      now: widget.now,
+    );
+    runner.started.listen((alert) => _start(alert.entry.task));
+    _supervising?.addListener(_tellSupervising);
+    try {
+      _touched = device.opened.listen(
+        (_) => unawaited(_openToday()),
+        onError: (Object _) {},
+      );
+    } catch (_) {
+      // Alerts go on without it.
+    }
+    runner.start();
+  }
+
+  @override
+  void dispose() {
+    _supervising?.removeListener(_tellSupervising);
+    unawaited(_touched?.cancel());
+    unawaited(_alerts?.stop());
+    unawaited(_planner?.stop());
+    super.dispose();
+  }
+
+  void _tellSupervising() => _alerts!.supervising = _supervising!.value;
+
+  /// The runner knows it before the screen of the supervision is there.
+  bool get _isSupervising =>
+      _alerts?.supervising ?? _supervising?.value ?? false;
+
+  /// Opens the supervision of [task], or Today when it has none.
+  void _start(Task? task) {
+    if (task?.supervision == null) {
+      unawaited(_openToday());
+      return;
+    }
+    // The one that runs is left alone.
+    if (_isSupervising) return;
+    // Before the next alert is shown: the screen is not there yet.
+    _alerts?.supervising = true;
+    openSupervision(context, task!);
+    // After it, so that the window does not show what was there before.
+    unawaited(_openApp());
+  }
+
+  Future<void> _openApp() async {
+    try {
+      await widget.alerts?.openApp();
+    } catch (_) {
+      // The supervision waits for the person to open it.
+    }
+  }
+
+  /// Closes what is over the sections, as far as each page lets it, and goes to
+  /// Today. A supervision that runs is left alone.
+  Future<void> _openToday() async {
+    if (_isSupervising) return;
+    final navigator = Navigator.of(context);
+    while (true) {
+      late Route<Object?> top;
+      // Only looks at the one on top.
+      navigator.popUntil((route) {
+        top = route;
+        return true;
+      });
+      if (top.isFirst) break;
+      await navigator.maybePop();
+      // It stays, maybe to ask first.
+      if (!mounted || top.isActive) return;
+    }
+    await _goTo(_Section.today);
+  }
 
   Future<void> _goTo(_Section section) async {
     if (section == _current) return;
@@ -94,6 +218,26 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     _goTo(_Section.today);
+  }
+
+  bool get _hasAlerts => widget.alerts != null || widget.androidAlerts != null;
+
+  /// Today, which also says that alerts are off or can fail.
+  Widget _today() {
+    final today = TodayScreen(
+      tasks: widget.tasks,
+      routines: widget.routines,
+      now: widget.now,
+      onChooseRoutine: () => _goTo(_Section.routines),
+    );
+    if (!_hasAlerts) return today;
+    return AlertsNotices(
+      settings: widget.settings,
+      permissions: widget.alertOptions.permissions,
+      cannotNotify: widget.alertOptions.cannotNotify,
+      onOpenSettings: () => _goTo(_Section.settings),
+      child: today,
+    );
   }
 
   @override
@@ -127,12 +271,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       sizing: StackFit.expand,
                       index: _current.index,
                       children: [
-                        TodayScreen(
-                          tasks: widget.tasks,
-                          routines: widget.routines,
-                          now: widget.now,
-                          onChooseRoutine: () => _goTo(_Section.routines),
-                        ),
+                        _today(),
                         RoutinesScreen(
                           key: _routines,
                           tasks: widget.tasks,
@@ -150,6 +289,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           account: widget.account,
                           now: widget.now,
                           onSignInAgain: _signInAgain,
+                          alerts: _hasAlerts ? widget.alertOptions : null,
                         ),
                       ],
                     ),

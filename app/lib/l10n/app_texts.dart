@@ -2889,6 +2889,300 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'The color was not saved'**
   String get colorNotSaved;
+
+  /// The label of the choice of how a task alerts
+  ///
+  /// In en, this message translates to:
+  /// **'How it alerts'**
+  String get howItAlerts;
+
+  /// A way to alert: a screen over everything
+  ///
+  /// In en, this message translates to:
+  /// **'Cover the screen'**
+  String get coverTheScreen;
+
+  /// A way to alert: a normal notification
+  ///
+  /// In en, this message translates to:
+  /// **'Notification'**
+  String get alertAsNotification;
+
+  /// The button and title of the list of how each task of a routine alerts, and the title of the part of Settings about alerts
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get alerts;
+
+  /// The button of a full-screen alert that says the task is being started
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, patrón'**
+  String get alertStart;
+
+  /// A button that brings the alert back later
+  ///
+  /// In en, this message translates to:
+  /// **'In 5 minutes'**
+  String get alertSnooze;
+
+  /// A button that closes the alert, only this time
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get alertSkip;
+
+  /// The warning before a task: how long is left
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes, plural, =0{It is time} =1{In 1 minute} other{In {minutes} minutes}}'**
+  String alertIn(int minutes);
+
+  /// The alert at the start of a block of the day
+  ///
+  /// In en, this message translates to:
+  /// **'Starting now'**
+  String get alertBlockStarts;
+
+  /// El Patrón, funny: a task is due. Written for each language, not translated
+  ///
+  /// In en, this message translates to:
+  /// **'It is time. I can wait. I just do it very loudly.'**
+  String get bossAlert1;
+
+  /// No description provided for @bossAlert2.
+  ///
+  /// In en, this message translates to:
+  /// **'I checked the clock twice. It is on my side.'**
+  String get bossAlert2;
+
+  /// No description provided for @bossAlert3.
+  ///
+  /// In en, this message translates to:
+  /// **'Up. I put my hat on, so this is official.'**
+  String get bossAlert3;
+
+  /// What touching a notification does: it opens the app
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get openTheApp;
+
+  /// The title of the notification of the first time that the window is closed and the app goes on
+  ///
+  /// In en, this message translates to:
+  /// **'El Patrón is still here'**
+  String get stillHere;
+
+  /// No description provided for @stillHereDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Your alerts arrive with the window closed. To quit, open the app and go to Settings.'**
+  String get stillHereDetail;
+
+  /// The label of the choice that turns alerts on or off
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get alertsOnThisDevice;
+
+  /// A choice: alerts are on
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get alertsOn;
+
+  /// A choice: alerts are off
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get alertsOff;
+
+  /// No description provided for @alertsNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning alerts on or off was not saved'**
+  String get alertsNotSaved;
+
+  /// A button that shows a trial alert a little later
+  ///
+  /// In en, this message translates to:
+  /// **'Try it in 10 seconds'**
+  String get tryAlert;
+
+  /// The same button while the trial alert has not appeared yet
+  ///
+  /// In en, this message translates to:
+  /// **'It is coming…'**
+  String get tryAlertComing;
+
+  /// The title of a trial alert
+  ///
+  /// In en, this message translates to:
+  /// **'Trial alert'**
+  String get trialTitle;
+
+  /// The message of a trial alert
+  ///
+  /// In en, this message translates to:
+  /// **'This is only a trial. Answer it with any button.'**
+  String get trialMessage;
+
+  /// Why a trial alert did not come
+  ///
+  /// In en, this message translates to:
+  /// **'The alert could not be shown.'**
+  String get trialNotShown;
+
+  /// Why a trial could not be shown
+  ///
+  /// In en, this message translates to:
+  /// **'An alert is already showing.'**
+  String get alertAlreadyShowing;
+
+  /// Linux: after a trial alert that made no sound. The names are those of the packages to install
+  ///
+  /// In en, this message translates to:
+  /// **'The sound could not play. Install gstreamer1.0-plugins-good (gst-plugins-good on Arch and CachyOS), then quit El Patrón and open it again.'**
+  String get trialSilent;
+
+  /// Linux: the label of the choice to open the app when the person logs in to the computer
+  ///
+  /// In en, this message translates to:
+  /// **'Start with the session'**
+  String get startWithSession;
+
+  /// A choice
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get yes;
+
+  /// A choice
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get no;
+
+  /// No description provided for @autostartNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting with the session was not saved'**
+  String get autostartNotSaved;
+
+  /// Linux: what closing and quitting do while alerts are on
+  ///
+  /// In en, this message translates to:
+  /// **'El Patrón goes on when you close its window. Once you quit it, there are no alerts.'**
+  String get appGoesOn;
+
+  /// Linux: a button that ends the app
+  ///
+  /// In en, this message translates to:
+  /// **'Quit'**
+  String get quitApp;
+
+  /// Android: a missing permission
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are not allowed.'**
+  String get permissionNotifications;
+
+  /// Android: a missing permission
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts are not allowed to cover the screen.'**
+  String get permissionFullScreen;
+
+  /// Android: a missing permission
+  ///
+  /// In en, this message translates to:
+  /// **'El Patrón is not allowed to show over other apps.'**
+  String get permissionOverlay;
+
+  /// Android: a missing permission
+  ///
+  /// In en, this message translates to:
+  /// **'The battery saver can stop alerts.'**
+  String get permissionBattery;
+
+  /// Android: a missing permission
+  ///
+  /// In en, this message translates to:
+  /// **'Alarms at an exact time are not allowed.'**
+  String get permissionExactAlarms;
+
+  /// Android: a button that opens where a missing permission is allowed
+  ///
+  /// In en, this message translates to:
+  /// **'Fix'**
+  String get fixPermission;
+
+  /// No description provided for @permissionNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'The settings of the system did not open'**
+  String get permissionNotOpened;
+
+  /// Android: settings of Xiaomi phones that the person has to check by hand
+  ///
+  /// In en, this message translates to:
+  /// **'On a Xiaomi, check also what no app can: autostart, battery without restrictions, lock screen and windows from the background.'**
+  String get xiaomiSteps;
+
+  /// A notice in Today
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts are off on this device.'**
+  String get alertsAreOff;
+
+  /// A notice in Today
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts can fail: a permission is missing.'**
+  String get alertsCanFail;
+
+  /// Linux: a notice in Today and in Settings, while the desktop has nothing that shows notifications
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts can fail: this PC does not show notifications.'**
+  String get alertsCannotNotify;
+
+  /// A button that goes to the Settings section
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get openSettings;
+
+  /// Android: a kind of notification, in the settings of the system
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts that cover the screen'**
+  String get alertsChannel;
+
+  /// Android: a kind of notification, in the settings of the system. An alert that was left without answering
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts that come back, silent'**
+  String get alertsAgainChannel;
+
+  /// Android: a kind of notification, in the settings of the system
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts as a notification'**
+  String get noticesChannel;
+
+  /// Android: a notification when the app was not opened for 12 days
+  ///
+  /// In en, this message translates to:
+  /// **'Your alerts run out in 2 days'**
+  String get renewTitle;
+
+  /// No description provided for @renewMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open El Patrón and they go on.'**
+  String get renewMessage;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

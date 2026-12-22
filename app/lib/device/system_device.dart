@@ -32,6 +32,7 @@ class SystemDevice implements SupervisionDevice {
     Cue.restStarts: [0, 250, 150, 250],
     Cue.insists: [0, 900],
     Cue.finished: [0, 300, 150, 300, 150, 300],
+    Cue.alert: [0, 900],
   };
 
   /// One player per cue, made when the cue is first needed so that a
@@ -45,6 +46,7 @@ class SystemDevice implements SupervisionDevice {
     Cue.restStarts: 'sounds/rest.wav',
     Cue.insists: 'sounds/insist.wav',
     Cue.finished: 'sounds/finished.wav',
+    Cue.alert: 'sounds/alert.wav',
   };
 
   /// Asks Android for focus that lets the music go on, only quieter, and
@@ -101,6 +103,9 @@ class SystemDevice implements SupervisionDevice {
     }
     await Future.wait([pulses, sound]);
   }
+
+  /// Cuts the sound of [cue] short.
+  Future<void> hush(Cue cue) async => (await _players[cue])?.stop();
 
   /// Ends when the sound starts, or when it ends if it is the last one.
   Future<void> _sound(Cue cue) async {

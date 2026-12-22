@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-/// The moments of a supervision that make a sound.
-enum Cue { countdown, partStarts, restStarts, insists, finished }
+/// The moments of a supervision that make a sound, and [alert], for an alert
+/// that covers the screen.
+enum Cue { countdown, partStarts, restStarts, insists, finished, alert }
 
 /// The buttons of the notification. [next] is "Done" in a part and "Skip rest"
 /// in a rest. Before the first part, and while paused, only [pauseOrResume]

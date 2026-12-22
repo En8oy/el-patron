@@ -114,6 +114,15 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     requiredDuringInsert: false,
   ).withConverter<Supervision?>($TasksTable.$convertersupervisionn);
   @override
+  late final GeneratedColumnWithTypeConverter<AlertStyle?, String> alert =
+      GeneratedColumn<String>(
+        'alert',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<AlertStyle?>($TasksTable.$converteralertn);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     updatedAt,
@@ -126,6 +135,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
     steps,
     usualScheduleId,
     supervision,
+    alert,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -240,6 +250,12 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
           data['${effectivePrefix}supervision'],
         ),
       ),
+      alert: $TasksTable.$converteralertn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}alert'],
+        ),
+      ),
     );
   }
 
@@ -263,6 +279,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, TaskRow> {
       const SupervisionConverter();
   static TypeConverter<Supervision?, String?> $convertersupervisionn =
       NullAwareTypeConverter.wrap($convertersupervision);
+  static JsonTypeConverter2<AlertStyle, String, String> $converteralert =
+      const EnumNameConverter<AlertStyle>(AlertStyle.values);
+  static JsonTypeConverter2<AlertStyle?, String?, String?> $converteralertn =
+      JsonTypeConverter2.asNullable($converteralert);
 }
 
 class TaskRow extends DataClass implements Insertable<TaskRow> {
@@ -284,6 +304,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
 
   /// Null for a simple task.
   final Supervision? supervision;
+
+  /// Null to follow the type.
+  final AlertStyle? alert;
   const TaskRow({
     required this.id,
     required this.updatedAt,
@@ -296,6 +319,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     required this.steps,
     this.usualScheduleId,
     this.supervision,
+    this.alert,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -333,6 +357,11 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
         $TasksTable.$convertersupervisionn.toSql(supervision),
       );
     }
+    if (!nullToAbsent || alert != null) {
+      map['alert'] = Variable<String>(
+        $TasksTable.$converteralertn.toSql(alert),
+      );
+    }
     return map;
   }
 
@@ -355,6 +384,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       supervision: supervision == null && nullToAbsent
           ? const Value.absent()
           : Value(supervision),
+      alert: alert == null && nullToAbsent
+          ? const Value.absent()
+          : Value(alert),
     );
   }
 
@@ -379,6 +411,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       steps: serializer.fromJson<List<String>>(json['steps']),
       usualScheduleId: serializer.fromJson<String?>(json['usualScheduleId']),
       supervision: serializer.fromJson<Supervision?>(json['supervision']),
+      alert: $TasksTable.$converteralertn.fromJson(
+        serializer.fromJson<String?>(json['alert']),
+      ),
     );
   }
   @override
@@ -400,6 +435,9 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       'steps': serializer.toJson<List<String>>(steps),
       'usualScheduleId': serializer.toJson<String?>(usualScheduleId),
       'supervision': serializer.toJson<Supervision?>(supervision),
+      'alert': serializer.toJson<String?>(
+        $TasksTable.$converteralertn.toJson(alert),
+      ),
     };
   }
 
@@ -415,6 +453,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     List<String>? steps,
     Value<String?> usualScheduleId = const Value.absent(),
     Value<Supervision?> supervision = const Value.absent(),
+    Value<AlertStyle?> alert = const Value.absent(),
   }) => TaskRow(
     id: id ?? this.id,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -429,6 +468,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
         ? usualScheduleId.value
         : this.usualScheduleId,
     supervision: supervision.present ? supervision.value : this.supervision,
+    alert: alert.present ? alert.value : this.alert,
   );
   TaskRow copyWithCompanion(TasksCompanion data) {
     return TaskRow(
@@ -447,6 +487,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       supervision: data.supervision.present
           ? data.supervision.value
           : this.supervision,
+      alert: data.alert.present ? data.alert.value : this.alert,
     );
   }
 
@@ -463,7 +504,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           ..write('messages: $messages, ')
           ..write('steps: $steps, ')
           ..write('usualScheduleId: $usualScheduleId, ')
-          ..write('supervision: $supervision')
+          ..write('supervision: $supervision, ')
+          ..write('alert: $alert')
           ..write(')'))
         .toString();
   }
@@ -481,6 +523,7 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     steps,
     usualScheduleId,
     supervision,
+    alert,
   );
   @override
   bool operator ==(Object other) =>
@@ -496,7 +539,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           other.messages == this.messages &&
           other.steps == this.steps &&
           other.usualScheduleId == this.usualScheduleId &&
-          other.supervision == this.supervision);
+          other.supervision == this.supervision &&
+          other.alert == this.alert);
 }
 
 class TasksCompanion extends UpdateCompanion<TaskRow> {
@@ -511,6 +555,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
   final Value<List<String>> steps;
   final Value<String?> usualScheduleId;
   final Value<Supervision?> supervision;
+  final Value<AlertStyle?> alert;
   final Value<int> rowid;
   const TasksCompanion({
     this.id = const Value.absent(),
@@ -524,6 +569,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     this.steps = const Value.absent(),
     this.usualScheduleId = const Value.absent(),
     this.supervision = const Value.absent(),
+    this.alert = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TasksCompanion.insert({
@@ -538,6 +584,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     required List<String> steps,
     this.usualScheduleId = const Value.absent(),
     this.supervision = const Value.absent(),
+    this.alert = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        updatedAt = Value(updatedAt),
@@ -558,6 +605,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Expression<String>? steps,
     Expression<String>? usualScheduleId,
     Expression<String>? supervision,
+    Expression<String>? alert,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -572,6 +620,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       if (steps != null) 'steps': steps,
       if (usualScheduleId != null) 'usual_schedule_id': usualScheduleId,
       if (supervision != null) 'supervision': supervision,
+      if (alert != null) 'alert': alert,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -588,6 +637,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
     Value<List<String>>? steps,
     Value<String?>? usualScheduleId,
     Value<Supervision?>? supervision,
+    Value<AlertStyle?>? alert,
     Value<int>? rowid,
   }) {
     return TasksCompanion(
@@ -602,6 +652,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
       steps: steps ?? this.steps,
       usualScheduleId: usualScheduleId ?? this.usualScheduleId,
       supervision: supervision ?? this.supervision,
+      alert: alert ?? this.alert,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -654,6 +705,11 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
         $TasksTable.$convertersupervisionn.toSql(supervision.value),
       );
     }
+    if (alert.present) {
+      map['alert'] = Variable<String>(
+        $TasksTable.$converteralertn.toSql(alert.value),
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -674,6 +730,7 @@ class TasksCompanion extends UpdateCompanion<TaskRow> {
           ..write('steps: $steps, ')
           ..write('usualScheduleId: $usualScheduleId, ')
           ..write('supervision: $supervision, ')
+          ..write('alert: $alert, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3116,6 +3173,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   required List<String> steps,
   Value<String?> usualScheduleId,
   Value<Supervision?> supervision,
+  Value<AlertStyle?> alert,
   Value<int> rowid,
 });
 typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
@@ -3130,6 +3188,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<List<String>> steps,
   Value<String?> usualScheduleId,
   Value<Supervision?> supervision,
+  Value<AlertStyle?> alert,
   Value<int> rowid,
 });
 
@@ -3201,6 +3260,12 @@ class $$TasksTableFilterComposer extends Composer<_$AppDatabase, $TasksTable> {
     column: $table.supervision,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<AlertStyle?, AlertStyle, String> get alert =>
+      $composableBuilder(
+        column: $table.alert,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 }
 
 class $$TasksTableOrderingComposer
@@ -3266,6 +3331,11 @@ class $$TasksTableOrderingComposer
     column: $table.supervision,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get alert => $composableBuilder(
+    column: $table.alert,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$TasksTableAnnotationComposer
@@ -3314,6 +3384,9 @@ class $$TasksTableAnnotationComposer
         column: $table.supervision,
         builder: (column) => column,
       );
+
+  GeneratedColumnWithTypeConverter<AlertStyle?, String> get alert =>
+      $composableBuilder(column: $table.alert, builder: (column) => column);
 }
 
 class $$TasksTableTableManager
@@ -3355,6 +3428,7 @@ class $$TasksTableTableManager
                 Value<List<String>> steps = const Value.absent(),
                 Value<String?> usualScheduleId = const Value.absent(),
                 Value<Supervision?> supervision = const Value.absent(),
+                Value<AlertStyle?> alert = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TasksCompanion(
                 id: id,
@@ -3368,6 +3442,7 @@ class $$TasksTableTableManager
                 steps: steps,
                 usualScheduleId: usualScheduleId,
                 supervision: supervision,
+                alert: alert,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3383,6 +3458,7 @@ class $$TasksTableTableManager
                 required List<String> steps,
                 Value<String?> usualScheduleId = const Value.absent(),
                 Value<Supervision?> supervision = const Value.absent(),
+                Value<AlertStyle?> alert = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TasksCompanion.insert(
                 id: id,
@@ -3396,6 +3472,7 @@ class $$TasksTableTableManager
                 steps: steps,
                 usualScheduleId: usualScheduleId,
                 supervision: supervision,
+                alert: alert,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

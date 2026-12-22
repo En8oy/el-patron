@@ -187,6 +187,9 @@ class SupervisionService : Service() {
         /** The service once it is in the foreground. */
         private var running: SupervisionService? = null
 
+        /** Whether a task is being supervised. */
+        val isRunning get() = running != null
+
         /** Null while there is nothing to show. */
         private var latest: SupervisionNotice? = null
 

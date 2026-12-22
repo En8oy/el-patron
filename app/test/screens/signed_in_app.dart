@@ -1,12 +1,21 @@
 import 'dart:async';
 
 import 'package:el_patron/account/account.dart';
+import 'package:el_patron/alerts/alert_device.dart';
+import 'package:el_patron/alerts/alert_options.dart';
+import 'package:el_patron/alerts/android_alerts.dart';
 import 'package:el_patron/app.dart';
 import 'package:el_patron/data/database.dart';
+import 'package:el_patron/device/app_window.dart';
+import 'package:el_patron/domain/task.dart';
+import 'package:el_patron/screens/home_screen.dart';
+import 'package:el_patron/screens/supervision_screen.dart';
 import 'package:el_patron/sync/sync_runner.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../account/fake_auth_api.dart';
+import '../components/harness.dart';
 
 const ana = Person(id: 'ana', email: 'ana@example.com');
 
@@ -57,8 +66,13 @@ class FakeAccount implements Account {
   /// What was asked of the account, by name.
   final asked = <String>[];
 
+  /// What [open] throws, while it is not null.
+  Object? openingFailure;
+
   @override
-  Future<void> open() async {}
+  Future<void> open() async {
+    if (openingFailure case final failure?) throw failure;
+  }
 
   /// While it is not null, [tryToEmpty] waits for it.
   Completer<void>? emptying;
@@ -99,8 +113,32 @@ ElPatronApp signedInApp(
   AppDatabase database, {
   DateTime Function() now = DateTime.now,
   Account? account,
+  AlertDevice? alerts,
+  AndroidAlerts? androidAlerts,
+  AppWindow? window,
+  AlertOptions alertOptions = const AlertOptions(),
 }) => ElPatronApp(
   database: database,
   account: account ?? FakeAccount(),
   now: now,
+  alerts: alerts,
+  androidAlerts: androidAlerts,
+  window: window,
+  alertOptions: alertOptions,
 );
+
+/// Opens the supervision of [task] and takes it to its end, with the results on
+/// the screen.
+Future<void> finishSupervision(WidgetTester tester, Task task) async {
+  var elapsed = Duration.zero;
+  openSupervision(
+    tester.element(find.byType(HomeScreen)),
+    task,
+    elapsed: () => elapsed,
+  );
+  await tester.pumpAndSettle();
+  elapsed = const Duration(hours: 1);
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pumpAndSettle();
+  expect(find.text(textsIn('en').close), findsOneWidget);
+}

@@ -82,13 +82,15 @@ Future<Map<String, List<Map<String, Object?>>>> _rows(
     ],
 };
 
-/// The same rows, with the new column that the tasks have from version 3.
-Map<String, List<Map<String, Object?>>> _withSupervision(
-  Map<String, List<Map<String, Object?>>> rows,
-) => {
+/// The same rows, with the columns that the tasks got after version [from].
+Map<String, List<Map<String, Object?>>> _upgraded(
+  Map<String, List<Map<String, Object?>>> rows, {
+  required int from,
+}) => {
   ...rows,
   'tasks': [
-    for (final row in rows['tasks']!) {...row, 'supervision': null},
+    for (final row in rows['tasks']!)
+      {...row, if (from < 3) 'supervision': null, 'alert': null},
   ],
 };
 
@@ -112,7 +114,7 @@ void main() {
 
     final db = AppDatabase(NativeDatabase(file));
     addTearDown(db.close);
-    expect(await _rows(db), _withSupervision(before));
+    expect(await _rows(db), _upgraded(before, from: 1));
     expect(await TaskRepository(db).watchAll().first, [_gym]);
     final routines = RoutineRepository(db);
     expect(await routines.watchAll().first, [_week]);
@@ -124,7 +126,7 @@ void main() {
 
     expect(await SettingsRepository(db).watchLanguage().first, isNull);
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.single, 4);
+    expect(version.data.values.single, 5);
   });
 
   test('keeps everything from version 2, and the language', () async {
@@ -140,7 +142,7 @@ void main() {
 
     final db = AppDatabase(NativeDatabase(file));
     addTearDown(db.close);
-    expect(await _rows(db), _withSupervision(before));
+    expect(await _rows(db), _upgraded(before, from: 2));
     expect(await TaskRepository(db).watchAll().first, [_gym]);
     expect(await RoutineRepository(db).watchAll().first, [_week]);
     expect(
@@ -148,29 +150,86 @@ void main() {
       AppLanguage.spanish,
     );
     final version = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.single, 4);
+    expect(version.data.values.single, 5);
   });
 
-  test('a database of version 1 gets the schema of version 4', () async {
+  test('a database of version 1 gets the schema of version 5', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final db = AppDatabase(await verifier.startAt(1));
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
   });
 
-  test('a database of version 2 gets the schema of version 4', () async {
+  test('a database of version 2 gets the schema of version 5', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final db = AppDatabase(await verifier.startAt(2));
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
   });
 
-  test('a database of version 3 gets the schema of version 4', () async {
+  test('a database of version 3 gets the schema of version 5', () async {
     final verifier = SchemaVerifier(GeneratedHelper());
     final db = AppDatabase(await verifier.startAt(3));
     addTearDown(db.close);
-    await verifier.migrateAndValidate(db, 4);
+    await verifier.migrateAndValidate(db, 5);
   });
+
+  test('a database of version 4 gets the schema of version 5', () async {
+    final verifier = SchemaVerifier(GeneratedHelper());
+    final db = AppDatabase(await verifier.startAt(4));
+    addTearDown(db.close);
+    await verifier.migrateAndValidate(db, 5);
+  });
+
+  test('migrating from 4 keeps every task, without a choice', () async {
+    final old = GeneratedHelper().databaseForVersion(NativeDatabase(file), 4);
+    for (final row in [
+      // The rows of version 1, with the column of version 3.
+      _stored.first.replaceFirst(RegExp(r'\)$'), ', NULL)'),
+      ..._stored.skip(1),
+    ]) {
+      await old.customStatement(row);
+    }
+    final before = await _rows(old);
+    await old.close();
+
+    // Twice: the app can be closed before the new version is stored.
+    for (var i = 0; i < 2; i++) {
+      final db = AppDatabase(NativeDatabase(file));
+      expect(await _rows(db), _upgraded(before, from: 4));
+      expect(await TaskRepository(db).watchAll().first, [_gym]);
+      await db.customStatement('PRAGMA user_version = 4');
+      await db.close();
+    }
+  });
+
+  test(
+    'migrating from 4 forgets the revision, to download all again',
+    () async {
+      final old = GeneratedHelper().databaseForVersion(NativeDatabase(file), 4);
+      for (final row in [
+        "INSERT INTO sync_state VALUES ('revision', '7')",
+        "INSERT INTO sync_state VALUES ('owner', 'ana')",
+        "INSERT INTO sync_state VALUES ('last_sync', "
+            "'2026-12-15T22:29:32.000Z')",
+        "INSERT INTO pending_changes VALUES ('tasks', 'gym', 1)",
+      ]) {
+        await old.customStatement(row);
+      }
+      await old.close();
+
+      // Twice: the app can be closed before the new version is stored.
+      for (var i = 0; i < 2; i++) {
+        final db = AppDatabase(NativeDatabase(file));
+        final kept = await db.select(db.syncState).get();
+        expect({for (final row in kept) row.key}, {'owner', 'last_sync'});
+        final waiting = await db.select(db.pendingChanges).get();
+        expect([for (final row in waiting) row.rowId], ['gym']);
+        await db.customStatement('PRAGMA user_version = 4');
+        await db.close();
+      }
+    },
+  );
 
   test('migrating from 3 lists what was stored', () async {
     final old = GeneratedHelper().databaseForVersion(NativeDatabase(file), 3);
@@ -227,7 +286,7 @@ void main() {
             key: value.length,
         },
       );
-      expect(await _rows(db), before);
+      expect(await _rows(db), _upgraded(before, from: 3));
       await db.customStatement('PRAGMA user_version = 3');
       await db.close();
     }
@@ -261,7 +320,7 @@ void main() {
       "INSERT INTO device_settings VALUES ('language', 'es')",
       'ALTER TABLE tasks ADD COLUMN color TEXT',
       "UPDATE tasks SET color = 'red'",
-      'PRAGMA user_version = 5',
+      'PRAGMA user_version = 6',
     ]) {
       await newer.customStatement(statement);
     }

@@ -13,6 +13,7 @@ String fileOf(Cue cue) => switch (cue) {
   Cue.restStarts => 'rest',
   Cue.insists => 'insist',
   Cue.finished => 'finished',
+  Cue.alert => 'alert',
 };
 
 void main() {
@@ -42,7 +43,13 @@ void main() {
       final samples = size ~/ 2;
       final seconds = samples / 44100;
       expect(seconds, greaterThan(0.05));
-      expect(seconds, lessThan(cue == Cue.finished ? 2 : 1));
+      // The one of an alert almost fills the 3 seconds until it comes again.
+      expect(
+        seconds,
+        cue == Cue.alert
+            ? inInclusiveRange(2.5, 2.9)
+            : lessThan(cue == Cue.finished ? 2 : 1),
+      );
 
       var peak = 0;
       for (var i = 0; i < samples; i++) {

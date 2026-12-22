@@ -50,6 +50,7 @@ SyncRow serverTask(
   'steps': '[]',
   'usual_schedule_id': null,
   'supervision': null,
+  'alert': null,
 };
 
 const past = '2020-01-01T00:00:00+00:00';
@@ -649,6 +650,22 @@ void main() {
       expect(await batches(), [
         {'tasks/later'},
       ]);
+    });
+
+    test('keeps how a task alerts when the row does not say it', () async {
+      await store.applyDownloaded({
+        'tasks': [
+          {...serverTask('a', updatedAt: past), 'alert': 'fullScreen'},
+        ],
+      });
+      await store.applyDownloaded({
+        'tasks': [
+          serverTask('a', name: 'Renamed', updatedAt: future)..remove('alert'),
+        ],
+      });
+      final stored = await raw('tasks', 'a');
+      expect(stored['name'], 'Renamed');
+      expect(stored['alert'], 'fullScreen');
     });
 
     test('ignores what this version does not know', () async {

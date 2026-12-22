@@ -41,6 +41,9 @@ class Tasks extends SyncedTable {
   /// Null for a simple task.
   TextColumn get supervision =>
       text().map(const SupervisionConverter()).nullable()();
+
+  /// Null to follow the type.
+  TextColumn get alert => textEnum<AlertStyle>().nullable()();
 }
 
 /// Each row belongs to one task, as its usual schedule, or to one entry.
@@ -104,6 +107,9 @@ class PendingChanges extends Table {
   Set<Column> get primaryKey => {changedTable, rowId};
 }
 
+/// The key in [SyncState] of how far the account was downloaded.
+const revisionKey = 'revision';
+
 /// What the sync remembers between runs, such as whose the data is.
 @DataClassName('SyncStateRow')
 class SyncState extends Table {
@@ -141,7 +147,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -161,6 +167,13 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(syncState);
           await _listStoredRows();
         });
+      }
+      if (from < 5) {
+        if (!await _hasColumn('tasks', 'alert')) {
+          await m.addColumn(tasks, tasks.alert);
+        }
+        // The rows downloaded until now lack the column: all is asked again.
+        await (delete(syncState)..where((s) => s.key.equals(revisionKey))).go();
       }
     },
   );
@@ -405,5 +418,6 @@ extension TaskRowToDomain on TaskRow {
     steps: steps,
     usualSchedule: usualSchedule?.toDomain(),
     supervision: supervision,
+    alert: alert,
   );
 }

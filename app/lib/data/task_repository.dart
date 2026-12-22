@@ -67,6 +67,7 @@ class TaskRepository {
         steps: Value(task.steps),
         usualScheduleId: Value(scheduleId),
         supervision: Value(task.supervision),
+        alert: Value(task.alert),
       ),
     );
   });

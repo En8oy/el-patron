@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPageRoute, Scaffold;
@@ -10,8 +12,10 @@ import '../components/growing_button.dart';
 import '../components/heading.dart';
 import '../components/note.dart';
 import '../components/screen_band.dart';
+import '../components/side_by_side.dart';
 import '../components/supervision_text.dart';
 import '../components/surface.dart';
+import '../device/app_window.dart';
 import '../device/supervision_device.dart';
 import '../domain/course.dart';
 import '../domain/task.dart';
@@ -20,10 +24,51 @@ import 'supervision_run.dart';
 
 const _pageWidth = 640.0;
 
-void openSupervision(BuildContext context, Task task) => Navigator.push(
-  context,
-  MaterialPageRoute<void>(builder: (_) => SupervisionScreen(task: task)),
-);
+/// Opens the supervision of [task], which has to have one.
+///
+/// It takes the place of one that is on top, which has to be finished.
+void openSupervision(
+  BuildContext context,
+  Task task, {
+  Duration Function()? elapsed,
+}) => Navigator.of(context)
+  ..popUntil((route) => route is! _SupervisionRoute)
+  ..push(
+    _SupervisionRoute(
+      builder: (_) => SupervisionScreen(task: task, elapsed: elapsed),
+    ),
+  );
+
+class _SupervisionRoute extends MaterialPageRoute<void> {
+  _SupervisionRoute({required super.builder});
+}
+
+/// Tells the screens below it whether a supervision is running, so that alerts
+/// only notify then. One that finished is not, also with its results open.
+class Supervising extends InheritedWidget {
+  const Supervising({
+    super.key,
+    required this.running,
+    this.window,
+    required super.child,
+  });
+
+  final ValueNotifier<bool> running;
+
+  /// The window of the app, where closing it can only hide it. It asks first
+  /// while one is running.
+  final AppWindow? window;
+
+  static ValueNotifier<bool>? of(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<Supervising>()?.running;
+
+  static AppWindow? windowOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<Supervising>()?.window;
+
+  @override
+  bool updateShouldNotify(Supervising oldWidget) =>
+      running != oldWidget.running || window != oldWidget.window;
+}
 
 /// Leads the person through the parts and rests of a supervised [task].
 class SupervisionScreen extends StatefulWidget {
@@ -42,10 +87,25 @@ class _SupervisionScreenState extends State<SupervisionScreen>
     with WidgetsBindingObserver {
   SupervisionRun? _run;
 
+  /// Null once this one ended: another one may be running.
+  ValueNotifier<bool>? _supervising;
+
+  AppWindow? _window;
+  StreamSubscription<void>? _closings;
+
+  /// Whether the question to leave is on the screen.
+  var _asking = false;
+
+  /// Whether the person closed the window, which hides if they leave.
+  var _hides = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _supervising = Supervising.of(context)?..value = true;
+    _window = Supervising.windowOf(context);
+    _closings = _window?.closeAsked.listen((_) => _onWindowClosed());
   }
 
   @override
@@ -63,7 +123,30 @@ class _SupervisionScreenState extends State<SupervisionScreen>
       device: DeviceScope.of(context),
       elapsed: widget.elapsed ?? () => watch.elapsed,
       texts: texts,
-    );
+    )..view.addListener(_tellFinished);
+  }
+
+  void _tellFinished() {
+    if (_run!.view.value.result != null) _tellEnded();
+  }
+
+  void _tellEnded() {
+    _supervising?.value = false;
+    _supervising = null;
+  }
+
+  /// Hidden, a supervision that waits would keep every alert from covering the
+  /// screen.
+  void _onWindowClosed() {
+    // One that ended does not stop it: the app hides it.
+    if (_supervising == null) return;
+    _hides = true;
+    if (!_asking) unawaited(_leave());
+  }
+
+  void _hideIfClosed() {
+    if (_hides) unawaited(_window!.hideWindow());
+    _hides = false;
   }
 
   @override
@@ -81,7 +164,9 @@ class _SupervisionScreenState extends State<SupervisionScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_closings?.cancel());
     _run?.dispose();
+    _supervising?.value = false;
     super.dispose();
   }
 
@@ -90,11 +175,19 @@ class _SupervisionScreenState extends State<SupervisionScreen>
     if (run.view.value.result == null) {
       run.ask();
       // It ended at that very moment: the result is worth seeing.
-      if (run.view.value.result != null) return;
+      if (run.view.value.result != null) return _hideIfClosed();
+      _asking = true;
       final leaves = await _confirmLeaving(run);
+      _asking = false;
       if (!mounted) return;
-      if (!leaves) return run.stay();
+      if (!leaves) {
+        _hides = false;
+        return run.stay();
+      }
       run.close();
+      // Not when this page is gone: another one may have started by then.
+      _tellEnded();
+      _hideIfClosed();
     }
     Navigator.pop(context);
   }
@@ -265,7 +358,7 @@ class _SupervisionScreenState extends State<SupervisionScreen>
             view.stage == Stage.part ? texts.partDone : texts.skipRest,
             run.next,
           ),
-          _SideBySide(
+          SideBySide(
             GrowingButton(
               label: texts.addOneMinute,
               fills: true,
@@ -309,7 +402,11 @@ class _SupervisionScreenState extends State<SupervisionScreen>
 BossTemper _temper(SupervisionView view) => switch (view.line.mood) {
   _ when view.result != null => BossTemper.proud,
   _ when view.paused => BossTemper.suspicious,
-  BossMood.start || BossMood.part || BossMood.rest => BossTemper.watching,
+  // A supervision never says the line of an alert.
+  BossMood.start ||
+  BossMood.part ||
+  BossMood.rest ||
+  BossMood.alert => BossTemper.watching,
   BossMood.hurry => BossTemper.suspicious,
   // It ended a while ago, and nobody has said so.
   BossMood.insist when view.seconds <= -60 => BossTemper.furious,
@@ -456,30 +553,4 @@ class _Fact extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Two buttons in a line, or below each other before a label breaks.
-class _SideBySide extends StatelessWidget {
-  const _SideBySide(this.start, this.end);
-
-  final Widget start;
-  final Widget end;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) =>
-        constraints.maxWidth < MediaQuery.textScalerOf(context).scale(260)
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [start, end],
-          )
-        : Row(
-            spacing: 8,
-            children: [
-              Expanded(child: start),
-              Expanded(child: end),
-            ],
-          ),
-  );
 }

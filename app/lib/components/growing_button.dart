@@ -16,6 +16,7 @@ class GrowingButton extends StatelessWidget {
     this.color,
     this.large = false,
     this.fills = false,
+    this.autofocus = false,
     required this.onPressed,
   });
 
@@ -35,6 +36,9 @@ class GrowingButton extends StatelessWidget {
 
   /// Takes the whole width instead of the label's.
   final bool fills;
+
+  /// Whether it has the focus of the keyboard when it appears.
+  final bool autofocus;
 
   /// Null turns the button off.
   final VoidCallback? onPressed;
@@ -94,6 +98,7 @@ class GrowingButton extends StatelessWidget {
           leading: icon == null
               ? null
               : Icon(icon, size: 16, applyTextScaling: true),
+          autofocus: autofocus,
           onPressed: onPressed,
           child: Flexible(child: Text(label, semanticsLabel: spokenLabel)),
         ),

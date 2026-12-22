@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../account/account.dart';
+import '../alerts/alert_options.dart';
 import '../components/account_section.dart';
+import '../components/alerts_section.dart';
 import '../components/choice_picker.dart';
 import '../components/screen_band.dart';
 import '../components/setting_builder.dart';
@@ -23,12 +25,16 @@ class SettingsScreen extends StatefulWidget {
     required this.account,
     required this.now,
     required this.onSignInAgain,
+    this.alerts,
   });
 
   final SettingsRepository settings;
   final Account account;
   final DateTime Function() now;
   final VoidCallback onSignInAgain;
+
+  /// What this system offers about alerts; null where there are none.
+  final AlertOptions? alerts;
 
   @override
   State<SettingsScreen> createState() => SettingsScreenState();
@@ -37,9 +43,15 @@ class SettingsScreen extends StatefulWidget {
 class SettingsScreenState extends State<SettingsScreen> with SingleWrite {
   final _account = GlobalKey<AccountSectionState>();
 
+  /// Keeps the section, and a trial that is coming, when a notice appears.
+  final _alerts = GlobalKey<AlertsSectionState>();
+
   /// Whether something is being saved, or the account is leaving: the person
   /// stays here meanwhile.
-  bool get isWriting => isBusy || (_account.currentState?.isBusy ?? false);
+  bool get isWriting =>
+      isBusy ||
+      (_account.currentState?.isBusy ?? false) ||
+      (_alerts.currentState?.isBusy ?? false);
 
   Future<void> _chooseLanguage(AppLanguage? language) => write(
     context.texts.languageNotSaved,
@@ -176,6 +188,13 @@ class SettingsScreenState extends State<SettingsScreen> with SingleWrite {
                 onChanged: _chooseAppearance,
               ),
             ),
+            if (widget.alerts case final alerts?)
+              AlertsSection(
+                key: _alerts,
+                settings: widget.settings,
+                options: alerts,
+                now: widget.now,
+              ),
           ],
         ),
       ),

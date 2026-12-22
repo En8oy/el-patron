@@ -1822,4 +1822,172 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get colorNotSaved => 'El color no se guardó';
+
+  @override
+  String get howItAlerts => 'Cómo avisa';
+
+  @override
+  String get coverTheScreen => 'Cubre la pantalla';
+
+  @override
+  String get alertAsNotification => 'Notificación';
+
+  @override
+  String get alerts => 'Alertas';
+
+  @override
+  String get alertStart => 'Sí, patrón';
+
+  @override
+  String get alertSnooze => 'En 5 minutos';
+
+  @override
+  String get alertSkip => 'Saltar';
+
+  @override
+  String alertIn(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'En $minutes minutos',
+      one: 'En 1 minuto',
+      zero: 'Ya es hora',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get alertBlockStarts => 'Ya empieza';
+
+  @override
+  String get bossAlert1 =>
+      'Ya es hora. Yo puedo esperar, pero me pongo muy intenso.';
+
+  @override
+  String get bossAlert2 => 'Ya vi el reloj dos veces. Está de mi lado.';
+
+  @override
+  String get bossAlert3 => 'Arriba. Ya me puse el sombrero: esto es oficial.';
+
+  @override
+  String get openTheApp => 'Abrir';
+
+  @override
+  String get stillHere => 'El Patrón sigue aquí';
+
+  @override
+  String get stillHereDetail =>
+      'Tus alertas llegan con la ventana cerrada. Para salir, abre la app y ve a Ajustes.';
+
+  @override
+  String get alertsOnThisDevice => 'En este dispositivo';
+
+  @override
+  String get alertsOn => 'Encendidas';
+
+  @override
+  String get alertsOff => 'Apagadas';
+
+  @override
+  String get alertsNotSaved => 'No se guardó si las alertas están encendidas';
+
+  @override
+  String get tryAlert => 'Probar en 10 segundos';
+
+  @override
+  String get tryAlertComing => 'Ya viene…';
+
+  @override
+  String get trialTitle => 'Alerta de prueba';
+
+  @override
+  String get trialMessage =>
+      'Es solo una prueba. Contéstala con cualquier botón.';
+
+  @override
+  String get trialNotShown => 'No se pudo mostrar la alerta.';
+
+  @override
+  String get alertAlreadyShowing => 'Ya hay una alerta en pantalla.';
+
+  @override
+  String get trialSilent =>
+      'No se pudo reproducir el sonido. Instala gstreamer1.0-plugins-good (gst-plugins-good en Arch y CachyOS), sal por completo de El Patrón y vuelve a abrirlo.';
+
+  @override
+  String get startWithSession => 'Iniciar con la sesión';
+
+  @override
+  String get yes => 'Sí';
+
+  @override
+  String get no => 'No';
+
+  @override
+  String get autostartNotSaved => 'No se guardó el inicio con la sesión';
+
+  @override
+  String get appGoesOn =>
+      'El Patrón sigue cuando cierras su ventana. Si sales por completo, no hay alertas.';
+
+  @override
+  String get quitApp => 'Salir por completo';
+
+  @override
+  String get permissionNotifications =>
+      'Las notificaciones no están permitidas.';
+
+  @override
+  String get permissionFullScreen =>
+      'Las alertas no tienen permiso de cubrir la pantalla.';
+
+  @override
+  String get permissionOverlay =>
+      'El Patrón no tiene permiso de mostrarse sobre otras apps.';
+
+  @override
+  String get permissionBattery =>
+      'El ahorro de batería puede detener las alertas.';
+
+  @override
+  String get permissionExactAlarms =>
+      'No se permiten alarmas a una hora exacta.';
+
+  @override
+  String get fixPermission => 'Arreglar';
+
+  @override
+  String get permissionNotOpened => 'No se abrieron los ajustes del sistema';
+
+  @override
+  String get xiaomiSteps =>
+      'En un Xiaomi, revisa también lo que ninguna app puede: inicio automático, batería sin restricciones, pantalla de bloqueo y ventanas en segundo plano.';
+
+  @override
+  String get alertsAreOff => 'Las alertas están apagadas en este dispositivo.';
+
+  @override
+  String get alertsCanFail => 'Las alertas pueden fallar: falta un permiso.';
+
+  @override
+  String get alertsCannotNotify =>
+      'Las alertas pueden fallar: esta PC no muestra notificaciones.';
+
+  @override
+  String get openSettings => 'Abrir Ajustes';
+
+  @override
+  String get alertsChannel => 'Alertas que cubren la pantalla';
+
+  @override
+  String get alertsAgainChannel => 'Alertas que regresan, sin sonido';
+
+  @override
+  String get noticesChannel => 'Alertas como notificación';
+
+  @override
+  String get renewTitle => 'Tus alertas se acaban en 2 días';
+
+  @override
+  String get renewMessage => 'Abre El Patrón y siguen llegando.';
 }

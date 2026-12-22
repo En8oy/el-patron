@@ -930,4 +930,5 @@ Task copyFromBank(Task task) => Task(
   steps: task.steps,
   usualSchedule: task.usualSchedule,
   supervision: task.supervision,
+  alert: task.alert,
 );

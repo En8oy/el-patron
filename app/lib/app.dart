@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'account/account.dart';
+import 'alerts/alert_device.dart';
+import 'alerts/alert_options.dart';
+import 'alerts/android_alerts.dart';
 import 'config.dart';
 import 'components/screen_band.dart';
 import 'components/setting_builder.dart';
@@ -12,6 +15,7 @@ import 'data/database.dart';
 import 'data/routine_repository.dart';
 import 'data/settings_repository.dart';
 import 'data/task_repository.dart';
+import 'device/app_window.dart';
 import 'domain/appearance.dart';
 import 'domain/language.dart';
 import 'domain/look.dart';
@@ -19,6 +23,7 @@ import 'l10n/texts.dart';
 import 'screens/home_screen.dart';
 import 'screens/opening_failed_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'screens/supervision_screen.dart' show Supervising;
 import 'theme.dart';
 import 'theme/palette.dart';
 import 'theme/style_details.dart';
@@ -32,6 +37,10 @@ class ElPatronApp extends StatefulWidget {
     required this.account,
     this.now = DateTime.now,
     this.emailCodes = emailCodesEnabled,
+    this.alerts,
+    this.androidAlerts,
+    this.window,
+    this.alertOptions = const AlertOptions(),
   });
 
   final AppDatabase database;
@@ -43,6 +52,18 @@ class ElPatronApp extends StatefulWidget {
 
   /// Whether accounts can be created and passwords recovered with email codes.
   final bool emailCodes;
+
+  /// Where this app shows alerts while it is open; null where it does not.
+  final AlertDevice? alerts;
+
+  /// Android, which shows them by itself; null in the others.
+  final AndroidAlerts? androidAlerts;
+
+  /// Null where closing the window ends the app.
+  final AppWindow? window;
+
+  /// What Settings offers about them.
+  final AlertOptions alertOptions;
 
   @override
   State<ElPatronApp> createState() => _ElPatronAppState();
@@ -56,6 +77,11 @@ class _ElPatronAppState extends State<ElPatronApp> {
   late final _settings = SettingsRepository(widget.database);
   var _opening = _Opening.running;
 
+  /// Whether a supervision is running.
+  final _supervising = ValueNotifier(false);
+
+  StreamSubscription<void>? _closings;
+
   /// Whether the first frame still waits for the look.
   var _holdsFirstFrame = true;
 
@@ -65,12 +91,23 @@ class _ElPatronAppState extends State<ElPatronApp> {
     // What the system shows while an app starts stays until the look is known:
     // no ground of this app is right before that.
     WidgetsBinding.instance.deferFirstFrame();
+    if (widget.window case final window?) {
+      _supervising.addListener(
+        () => unawaited(window.askOnClose(_supervising.value)),
+      );
+      _closings = window.closeAsked.listen((_) {
+        // It ended as the window was closed. Otherwise its screen asks.
+        if (!_supervising.value) unawaited(window.hideWindow());
+      });
+    }
     unawaited(_openAccount());
   }
 
   @override
   void dispose() {
     _showFirstFrame();
+    unawaited(_closings?.cancel());
+    _supervising.dispose();
     super.dispose();
   }
 
@@ -87,6 +124,12 @@ class _ElPatronAppState extends State<ElPatronApp> {
     } catch (error, stack) {
       logAccountFailure(error, stack);
       opening = _Opening.failed;
+      // It may have started without it, and nothing else would tell.
+      unawaited(widget.window?.showWindow());
+    }
+    if (opening == _Opening.done && widget.account.state.value is SignedOut) {
+      // A sign-out that was cut short may have left some.
+      widget.androidAlerts?.clearAll().ignore();
     }
     if (mounted) setState(() => _opening = opening);
   }
@@ -119,7 +162,11 @@ class _ElPatronAppState extends State<ElPatronApp> {
                 ? background
                 : StyleScope(
                     details: detailsOf(look.style),
-                    child: _app(look, language, appearance, account),
+                    child: Supervising(
+                      running: _supervising,
+                      window: widget.window,
+                      child: _app(look, language, appearance, account),
+                    ),
                   ),
           ),
         ),
@@ -171,6 +218,9 @@ class _ElPatronAppState extends State<ElPatronApp> {
         settings: _settings,
         now: widget.now,
         emailCodes: widget.emailCodes,
+        alerts: widget.alerts,
+        androidAlerts: widget.androidAlerts,
+        alertOptions: widget.alertOptions,
       ),
     },
   );

@@ -159,6 +159,7 @@ class _Reader {
       messages: _texts(task, 'messages', newLines: true),
       steps: _texts(task, 'steps'),
       supervision: _supervision(task.object('supervision')),
+      alert: task.oneOf('alert', _alerts),
     );
     return (
       entryId: newId(),
@@ -459,5 +460,6 @@ class _Reader {
     steps: content.steps,
     usualSchedule: usual,
     supervision: content.supervision,
+    alert: content.alert,
   );
 }
