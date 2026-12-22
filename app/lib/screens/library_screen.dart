@@ -174,19 +174,18 @@ class LibraryScreenState extends State<LibraryScreen> {
       itemBuilder: (context, i) {
         if (i == 0) {
           final notices = SectionNotices.of(context);
-          final top = bandAbove ? const SizedBox(height: 14) : _band();
+          // Room for what hangs from the band, which goes with it.
+          final top = Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: bandAbove ? null : _band(),
+          );
           if (notices.isEmpty) return top;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               top,
               Padding(
-                padding: EdgeInsets.fromLTRB(
-                  24,
-                  bandAbove ? 10 : 24,
-                  24,
-                  bandAbove ? 24 : 10,
-                ),
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 16,
@@ -201,9 +200,9 @@ class LibraryScreenState extends State<LibraryScreen> {
         }
         final task = tasks[i - 1];
         return Padding(
-          padding: EdgeInsets.fromLTRB(
+          padding: const EdgeInsets.fromLTRB(
             24 - TaskRow.overhang,
-            i == 1 && !bandAbove ? 14 : 0,
+            0,
             24 - TaskRow.overhang,
             5,
           ),
@@ -250,41 +249,36 @@ class LibraryScreenState extends State<LibraryScreen> {
     if (open != null && !wide) {
       return SafeArea(top: false, bottom: false, child: _editor(open, wide));
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (_hasRoomAbove(context)) _band(),
-        Expanded(
-          child: SafeArea(
-            top: false,
-            bottom: false,
-            child: PageColumn(
-              // The list and the form bring their own side padding.
-              maxWidth: maxContentWidth + 48,
-              padding: EdgeInsets.zero,
-              child: LayoutBuilder(
-                builder: (context, constraints) => Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: math.min(
-                        _listWidth,
-                        constraints.maxWidth - _formWidth,
-                      ),
-                      child: list,
-                    ),
-                    Expanded(
-                      child: open == null
-                          ? const _NothingOpen()
-                          : _editor(open, wide),
-                    ),
-                  ],
+    return BandAbove(
+      band: _hasRoomAbove(context) ? _band() : null,
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: PageColumn(
+          // The list and the form bring their own side padding.
+          maxWidth: maxContentWidth + 48,
+          padding: EdgeInsets.zero,
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: math.min(
+                    _listWidth,
+                    constraints.maxWidth - _formWidth,
+                  ),
+                  child: list,
                 ),
-              ),
+                Expanded(
+                  child: open == null
+                      ? const _NothingOpen()
+                      : _editor(open, wide),
+                ),
+              ],
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 

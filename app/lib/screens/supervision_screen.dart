@@ -10,6 +10,7 @@ import '../components/heading.dart';
 import '../components/note.dart';
 import '../components/screen_band.dart';
 import '../components/supervision_text.dart';
+import '../components/surface.dart';
 import '../device/supervision_device.dart';
 import '../domain/course.dart';
 import '../domain/task.dart';
@@ -290,12 +291,8 @@ class _SupervisionScreenState extends State<SupervisionScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        Container(
+        Surface(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.card,
-            borderRadius: theme.radius,
-          ),
           child: Text(
             bossLines(mood, context.texts)[number],
             textAlign: TextAlign.center,

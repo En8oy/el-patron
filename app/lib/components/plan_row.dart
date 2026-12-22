@@ -4,6 +4,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../l10n/texts.dart';
 import 'growing_button.dart';
 import 'heading.dart';
+import 'surface.dart';
 import 'tag.dart';
 
 /// Where a task stands in the day.
@@ -126,12 +127,8 @@ class PlanBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final ink = _inkOf(theme, state);
-    return Container(
+    return Surface(
       padding: const EdgeInsets.fromLTRB(overhang, 14, overhang, 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.card,
-        borderRadius: theme.radius,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../l10n/texts.dart';
+import '../theme/style_details.dart';
 import 'confirm_dialog.dart';
 import 'growing_button.dart';
 import 'problem_notice.dart';
@@ -170,7 +171,7 @@ class EditFormState extends State<EditForm> {
                   border: Border(
                     top: BorderSide(
                       color: ShadTheme.of(context).colorScheme.border,
-                      width: 2,
+                      width: StyleScope.of(context).outline,
                     ),
                   ),
                 ),

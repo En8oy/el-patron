@@ -12,6 +12,7 @@ import '../components/problem_notice.dart';
 import '../components/growing_button.dart';
 import '../components/screen_band.dart';
 import '../components/single_write.dart';
+import '../components/surface.dart';
 import '../components/tag.dart';
 import '../components/task_row.dart';
 import '../data/routine_repository.dart';
@@ -219,12 +220,10 @@ class _RoutineRow extends StatelessWidget {
     final playing = this.playing;
     final tasks = texts.taskCount(routine.entries.length);
     const inset = EdgeInsets.symmetric(horizontal: TaskRow.overhang);
-    return Container(
+    return Surface(
       padding: EdgeInsets.only(top: playing == null ? 0 : 12, bottom: 8),
-      decoration: BoxDecoration(
-        color: playing == null ? null : theme.colorScheme.card,
-        borderRadius: theme.radius,
-      ),
+      // Only the one that plays stands out from the page.
+      color: playing == null ? theme.colorScheme.background : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

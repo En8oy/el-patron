@@ -14,6 +14,7 @@ import '../components/problem_notice.dart';
 import '../components/schedule_text.dart';
 import '../components/screen_band.dart';
 import '../components/single_write.dart';
+import '../components/surface.dart';
 import '../components/task_row.dart';
 import '../data/routine_repository.dart';
 import '../data/task_repository.dart';
@@ -244,12 +245,8 @@ class _RoutineScreenState extends State<RoutineScreen>
   Widget _blockCard(BuildContext context, Routine routine, RoutineEntry block) {
     final theme = ShadTheme.of(context);
     final inside = _byTime(routine, routine.entriesIn(block));
-    return Container(
+    return Surface(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.card,
-        borderRadius: theme.radius,
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

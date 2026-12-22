@@ -135,17 +135,23 @@ void expectWholeWords(
   }
 }
 
-/// The app around [home]: its theme, light or dark like the system, and its
-/// texts in the language of [locale].
-ShadApp testApp({required Widget home, Locale locale = const Locale('en')}) =>
-    ShadApp(
-      theme: patronTheme(Brightness.light),
-      darkTheme: patronTheme(Brightness.dark),
-      locale: locale,
-      supportedLocales: AppTexts.supportedLocales,
-      localizationsDelegates: const [AppTexts.delegate],
-      home: home,
-    );
+/// The app around [home]: its theme, light or dark like the system, in the style
+/// and colors of [look], and its texts in the language of [locale].
+Widget testApp({
+  required Widget home,
+  Locale locale = const Locale('en'),
+  Look look = const Look(),
+}) => StyleScope(
+  details: detailsOf(look.style),
+  child: ShadApp(
+    theme: patronTheme(Brightness.light, look),
+    darkTheme: patronTheme(Brightness.dark, look),
+    locale: locale,
+    supportedLocales: AppTexts.supportedLocales,
+    localizationsDelegates: const [AppTexts.delegate],
+    home: home,
+  ),
+);
 
 /// The texts in [language], for tests without widgets. It also loads the names
 /// of the days and months, as the app does.

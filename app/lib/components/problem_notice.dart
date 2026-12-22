@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../theme/style_details.dart';
+
 /// Says what to fix, next to where it has to be fixed. Screen readers announce
 /// it when it appears.
 class ProblemNotice extends StatelessWidget {
@@ -21,7 +23,10 @@ class ProblemNotice extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          border: Border.all(color: color, width: 2),
+          border: Border.all(
+            color: color,
+            width: StyleScope.of(context).outline,
+          ),
           borderRadius: theme.radius,
         ),
         child: Row(

@@ -82,7 +82,7 @@ class StyleDetails {
 
   final BandEdge bandEdge;
 
-  /// Padding that the band has below, besides the usual.
+  /// Padding that the band has above and below, besides the usual.
   final double bandExtraPadding;
 
   /// The height of the darker strip along the bottom of a primary button.
@@ -90,6 +90,8 @@ class StyleDetails {
 
   /// Whether titles, bands and primary buttons glow. They do only in dark.
   final bool glows;
+
+  bool glowsIn(Brightness brightness) => glows && brightness == Brightness.dark;
 
   /// The variations that draw a title of [size], or null for a font that has
   /// only one drawing.

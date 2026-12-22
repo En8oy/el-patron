@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import 'surface.dart';
+
 /// Says something good to know about what the person just chose, when nothing
 /// is wrong. Screen readers announce it when it appears.
 class Note extends StatelessWidget {
@@ -15,12 +17,8 @@ class Note extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      child: Container(
+      child: Surface(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.card,
-          borderRadius: theme.radius,
-        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,

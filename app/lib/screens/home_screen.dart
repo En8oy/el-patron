@@ -11,6 +11,7 @@ import '../data/settings_repository.dart';
 import '../data/task_repository.dart';
 import '../l10n/texts.dart';
 import '../theme.dart';
+import '../theme/style_details.dart';
 import 'library_screen.dart';
 import 'routines_screen.dart';
 import 'settings_screen.dart';
@@ -163,9 +164,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// The width of "Biblioteca" in the bar, as the current section.
-const _longestName = 73.0;
-
 class _BottomBar extends StatelessWidget {
   const _BottomBar(this.current, this.onChosen);
 
@@ -175,10 +173,13 @@ class _BottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = ShadTheme.of(context).colorScheme;
+    final details = StyleScope.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.background,
-        border: Border(top: BorderSide(color: colors.border, width: 2)),
+        border: Border(
+          top: BorderSide(color: colors.border, width: details.outline),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -187,7 +188,7 @@ class _BottomBar extends StatelessWidget {
             // The names side by side, with 2 free on each side.
             maxScaleFactor: growthIn(
               constraints.maxWidth / _Section.values.length - 4,
-              longest: _longestName,
+              longest: details.longestSection,
               limit: 1.4,
             ),
             child: Padding(
@@ -225,7 +226,7 @@ class _SideBar extends StatelessWidget {
       border: Border(
         right: BorderSide(
           color: ShadTheme.of(context).colorScheme.border,
-          width: 2,
+          width: StyleScope.of(context).outline,
         ),
       ),
     ),
@@ -278,18 +279,22 @@ class _BarItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final colors = theme.colorScheme;
+    final details = StyleScope.of(context);
+    final (spot, ink) = details.barSpotIsBand
+        ? (colors.band, colors.bandForeground)
+        : (colors.primary, colors.primaryForeground);
     final children = [
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
         decoration: ShapeDecoration(
-          shape: const StadiumBorder(),
-          color: selected ? colors.band : null,
+          shape: details.tag,
+          color: selected ? spot : null,
         ),
         child: Icon(
           section.icon,
           size: 20,
           applyTextScaling: true,
-          color: selected ? colors.bandForeground : colors.mutedForeground,
+          color: selected ? ink : colors.mutedForeground,
         ),
       ),
       Flexible(

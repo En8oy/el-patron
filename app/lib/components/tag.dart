@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../theme/style_details.dart';
+
 /// A loud word that marks one thing among others, such as what is next.
 class Tag extends StatelessWidget {
   const Tag(this.label, {super.key, required this.icon});
@@ -13,6 +15,7 @@ class Tag extends StatelessWidget {
     final theme = ShadTheme.of(context);
     final color = theme.colorScheme.primaryForeground;
     return ShadBadge(
+      shape: StyleScope.of(context).tag,
       hoverBackgroundColor: theme.colorScheme.primary,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       child: Row(

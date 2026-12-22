@@ -4,6 +4,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../domain/task.dart';
 import '../l10n/texts.dart';
 import '../theme.dart';
+import 'surface.dart';
 import 'supervision_text.dart';
 
 extension GoalText on Goal {
@@ -64,54 +65,58 @@ class TaskRow extends StatelessWidget {
         selected: selected,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 60),
-          child: ShadButton.ghost(
-            // Zero lets the row grow with its text.
-            height: 0,
-            padding: const EdgeInsets.symmetric(
-              horizontal: overhang,
-              vertical: 8,
-            ),
-            gap: 12,
-            backgroundColor: selected ? colors.card : null,
-            onPressed: onPressed,
-            leading: time == null
-                ? null
-                : ExcludeSemantics(
-                    child: SizedBox(
-                      width: scaler.scale(54),
-                      child: Text(
-                        time,
-                        textAlign: TextAlign.start,
-                        style: theme.textTheme.h4.copyWith(
-                          color: colors.foreground,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+          child: ControlFill(
+            color: selected ? colors.card : null,
+            builder: (context, clear) => ShadButton.ghost(
+              // Zero lets the row grow with its text.
+              height: 0,
+              padding: const EdgeInsets.symmetric(
+                horizontal: overhang,
+                vertical: 8,
+              ),
+              gap: 12,
+              backgroundColor: clear ?? (selected ? colors.card : null),
+              hoverBackgroundColor: clear,
+              onPressed: onPressed,
+              leading: time == null
+                  ? null
+                  : ExcludeSemantics(
+                      child: SizedBox(
+                        width: scaler.scale(54),
+                        child: Text(
+                          time,
+                          textAlign: TextAlign.start,
+                          style: theme.textTheme.h4.copyWith(
+                            color: colors.foreground,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-            trailing: Icon(
-              selected ? LucideIcons.check : icon,
-              size: 20,
-              applyTextScaling: true,
-              color: colors.primaryText,
-            ),
-            child: Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    textAlign: TextAlign.start,
-                    style:
-                        (isBlock ? theme.textTheme.h3 : theme.textTheme.large)
-                            .copyWith(color: colors.foreground),
-                  ),
-                  Text(
-                    detail,
-                    textAlign: TextAlign.start,
-                    style: theme.textTheme.muted,
-                  ),
-                ],
+              trailing: Icon(
+                selected ? LucideIcons.check : icon,
+                size: 20,
+                applyTextScaling: true,
+                color: colors.primaryText,
+              ),
+              child: Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      textAlign: TextAlign.start,
+                      style:
+                          (isBlock ? theme.textTheme.h3 : theme.textTheme.large)
+                              .copyWith(color: colors.foreground),
+                    ),
+                    Text(
+                      detail,
+                      textAlign: TextAlign.start,
+                      style: theme.textTheme.muted,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

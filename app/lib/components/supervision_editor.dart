@@ -10,6 +10,7 @@ import 'growing_input.dart';
 import 'number_field.dart';
 import 'problem_notice.dart';
 import 'supervision_text.dart';
+import 'surface.dart';
 
 /// Edits the parts of a supervised task and how its time is shared out.
 ///
@@ -252,12 +253,8 @@ class _PartCard extends StatelessWidget {
     final theme = ShadTheme.of(context);
     final texts = context.texts;
     final ink = theme.colorScheme.cardForeground;
-    return Container(
+    return Surface(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.card,
-        borderRadius: theme.radius,
-      ),
       child: _Group(
         children: [
           MergeSemantics(

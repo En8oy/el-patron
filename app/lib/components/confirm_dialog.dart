@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../l10n/texts.dart';
+import '../theme/style_details.dart';
 import 'growing_button.dart';
 
 /// Asks before something that cannot be undone. Closing the dialog in any
@@ -94,7 +95,10 @@ Future<T?> showAppDialog<T>(
         child: ShadDialog.alert(
           removeBorderRadiusWhenTiny: false,
           radius: theme.radius,
-          border: Border.all(color: theme.colorScheme.border, width: 2),
+          border: Border.all(
+            color: theme.colorScheme.border,
+            width: StyleScope.of(context).outline,
+          ),
           titleStyle: theme.textTheme.h2,
           titleTextAlign: TextAlign.start,
           descriptionStyle: theme.textTheme.p,

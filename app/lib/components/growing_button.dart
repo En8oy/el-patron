@@ -1,6 +1,9 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../theme/style_details.dart';
+import 'surface.dart';
+
 /// A button as wide as its label, which wraps at large text sizes instead of
 /// being cut off. It is an outline button unless [variant] says otherwise.
 class GrowingButton extends StatelessWidget {
@@ -38,29 +41,52 @@ class GrowingButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ShadTheme.of(context);
+    final details = StyleScope.of(context);
+    final primary = theme.colorScheme.primary;
     final button = ConstrainedBox(
       constraints: BoxConstraints(minHeight: large ? 54 : 44),
-      child: ShadButton.raw(
-        variant: variant,
-        size: large ? ShadButtonSize.lg : null,
-        // Zero drops the fixed height of the theme.
-        height: 0,
-        foregroundColor: color,
-        hoverForegroundColor: color,
-        decoration: color == null
-            ? null
-            : ShadDecoration(
-                border: ShadBorder.all(
-                  width: 2,
-                  color: color,
-                  radius: ShadTheme.of(context).radius,
+      child: ControlFill(
+        color: switch (variant) {
+          ShadButtonVariant.primary => primary,
+          ShadButtonVariant.destructive => theme.colorScheme.destructive,
+          _ => null,
+        },
+        hasStrip: true,
+        builder: (context, clear) => ShadButton.raw(
+          variant: variant,
+          size: large ? ShadButtonSize.lg : null,
+          // Zero drops the fixed height of the theme.
+          height: 0,
+          backgroundColor: clear,
+          hoverBackgroundColor: clear,
+          foregroundColor: color,
+          hoverForegroundColor: color,
+          shadows:
+              variant == ShadButtonVariant.primary &&
+                  details.glowsIn(theme.brightness)
+              ? [
+                  BoxShadow(
+                    color: primary.withValues(alpha: .4),
+                    blurRadius: 20,
+                  ),
+                ]
+              : null,
+          decoration: color == null
+              ? null
+              : ShadDecoration(
+                  border: ShadBorder.all(
+                    width: details.outline,
+                    color: color,
+                    radius: theme.radius,
+                  ),
                 ),
-              ),
-        leading: icon == null
-            ? null
-            : Icon(icon, size: 16, applyTextScaling: true),
-        onPressed: onPressed,
-        child: Flexible(child: Text(label, semanticsLabel: spokenLabel)),
+          leading: icon == null
+              ? null
+              : Icon(icon, size: 16, applyTextScaling: true),
+          onPressed: onPressed,
+          child: Flexible(child: Text(label, semanticsLabel: spokenLabel)),
+        ),
       ),
     );
     if (fills) return button;

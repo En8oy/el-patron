@@ -8,6 +8,7 @@ import 'growing_button.dart';
 import 'number_field.dart';
 import 'problem_notice.dart';
 import 'schedule_text.dart';
+import 'surface.dart';
 import 'weekday_picker.dart';
 
 /// What to tell the person about each problem, and how to fix it.
@@ -247,9 +248,8 @@ class _Preview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final colors = theme.colorScheme;
-    return Container(
+    return Surface(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: colors.card, borderRadius: theme.radius),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

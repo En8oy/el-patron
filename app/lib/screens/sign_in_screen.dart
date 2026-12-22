@@ -13,6 +13,7 @@ import '../components/note.dart';
 import '../components/problem_notice.dart';
 import '../config.dart';
 import '../l10n/texts.dart';
+import '../theme/style_details.dart';
 
 enum _Step { signIn, create, code, forgot, newPassword }
 
@@ -521,7 +522,10 @@ class _Divider extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ShadTheme.of(context);
     final line = Expanded(
-      child: Container(height: 2, color: theme.colorScheme.border),
+      child: Container(
+        height: StyleScope.of(context).outline,
+        color: theme.colorScheme.border,
+      ),
     );
     return Row(
       spacing: 12,

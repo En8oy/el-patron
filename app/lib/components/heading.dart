@@ -1,11 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../theme/style_details.dart';
 import 'text_growth.dart';
-
-/// The width of "Languages" in font sizes, and a little more for the space that
-/// the page adds between letters, which does not grow with the text.
-const _longestWord = 7.4;
 
 /// The title of a part of a page. A [small] one is a level below.
 class Heading extends StatelessWidget {
@@ -30,7 +27,7 @@ class Heading extends StatelessWidget {
           textScaler: MediaQuery.textScalerOf(context).clamp(
             maxScaleFactor: growthIn(
               constraints.maxWidth,
-              longest: _longestWord * style.fontSize!,
+              longest: StyleScope.of(context).longestHeading * style.fontSize!,
             ),
           ),
         ),
