@@ -1,4 +1,5 @@
-// Writes the sounds of a supervision and of an alert to assets/sounds. Run it from `app`:
+// Writes the sounds of a supervision and of an alert to assets/sounds. Run it
+// from `app`:
 //
 //   dart run tool/make_sounds.dart
 //
@@ -7,7 +8,8 @@
 // a test checks that the committed files are what this writes.
 //
 // They aim at a gym timer with some character and never harsh: soft attacks,
-// a gentle decay, and a peak at 80% so that they never clip.
+// a gentle decay, and a peak at 80% so that they never clip. The one of an alert
+// is the exception: it insists, as an alarm clock does.
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';

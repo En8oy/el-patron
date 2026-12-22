@@ -480,6 +480,35 @@ void main() {
       });
     });
 
+    test('a late cut never silences the next alert', () {
+      final loading = <Completer<void>>[];
+      alerts = LinuxAlerts(
+        desktop,
+        launch: (monitor, content) async {
+          final process = _FakeProcess(monitor, content);
+          processes.add(process);
+          return process;
+        },
+        ring: () {
+          loading.add(Completer());
+          return loading.last.future;
+        },
+        hush: () async => hushes++,
+      );
+      covering((time, answer) {
+        processes.first.end(10);
+        time.flushMicrotasks();
+        unawaited(alerts.cover(_content(id: 'english')));
+        time.flushMicrotasks();
+        for (final each in loading) {
+          each.complete();
+        }
+        time.flushMicrotasks();
+        expect(loading, hasLength(2));
+        expect(hushes, 0);
+      });
+    });
+
     test('a sound that fails changes nothing', () {
       alerts = LinuxAlerts(
         desktop,
