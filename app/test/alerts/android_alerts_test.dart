@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -319,6 +320,49 @@ void main() {
       }
     });
 
+    scenario('an alert that was shown keeps its message, and the next one says '
+        'another', () {
+      play([
+        _entry('a', messages: ['x', 'y', 'z']),
+      ]);
+      start();
+      final shown = coming().first;
+      async.elapse(const Duration(minutes: 15));
+      for (var i = 0; i < 20; i++) {
+        android.lastContents['a'] = jsonEncode({
+          ...jsonDecode(shown.sent['content']! as String) as Map,
+          'message': 'y',
+        });
+        planner.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        async.elapse(_second);
+        final again = sent().singleWhere((a) => a.id == shown.id);
+        expect(again.content.message, 'y');
+        expect(coming().first.content.message, isNot('y'));
+      }
+      // It does not keep one in another language.
+      run(() => settings.setLanguage(AppLanguage.spanish));
+      async.elapse(_second);
+      final again = sent().singleWhere((a) => a.id == shown.id);
+      expect(again.content.message, isNot('y'));
+    });
+
+    scenario('one that is due and was not shown yet counts as said', () {
+      play([
+        _entry('a', messages: ['x', 'y', 'z']),
+      ]);
+      start();
+      async.elapse(const Duration(minutes: 15));
+      android.last['a'] = 'x';
+      for (var i = 0; i < 20; i++) {
+        planner.didChangeAppLifecycleState(AppLifecycleState.resumed);
+        async.elapse(_second);
+        final today = DateTime(2026, 12, 22, 8, 10);
+        final due = sent().singleWhere((a) => a.at == today);
+        expect(due.content.message, isNot('x'));
+        expect(coming().first.content.message, isNot(due.content.message));
+      }
+    });
+
     scenario('tells the entry to supervise, as it is now', () {
       play([_entry('a', supervision: _supervision)]);
       android.opened = 'e-a';
@@ -389,7 +433,9 @@ void main() {
     test('a last message that cannot be read counts as none', () async {
       android.last['a'] = 'x';
       android.lastContents['b'] = '{}';
-      expect(await alerts.lastMessages(), {'a': 'x'});
+      final last = await alerts.lastContents();
+      expect(last.keys, ['a']);
+      expect(last['a']!.message, 'x');
     });
 
     test('sends the local date and time, whatever the zone', () async {
@@ -412,6 +458,36 @@ void main() {
           ),
         ]);
         expect(android.lists.last.single.at, at);
+        expect(android.lists.last.single.second, isFalse);
+      }
+    });
+
+    // Only where the clock changes, as in one of the runs of GitHub Actions.
+    test('says which pass it is of an hour that repeats', () async {
+      final seen = <String>{};
+      final hours = [
+        for (var h = 0; h < 366 * 24; h++)
+          DateTime(2026, 6).add(Duration(hours: h)),
+      ];
+      await alerts.replaceAll([
+        for (final at in hours)
+          ScheduledAlert(
+            content: AlertContent(
+              id: 'a',
+              at: at,
+              title: 'a',
+              message: 'm',
+              canSnooze: true,
+              language: AppLanguage.english,
+              look: const Look(),
+              brightness: Brightness.light,
+            ),
+            style: AlertStyle.notification,
+          ),
+      ]);
+      for (final (i, sent) in android.lists.single.indexed) {
+        final wall = '${hours[i]}';
+        expect(sent.second, !seen.add(wall), reason: wall);
       }
     });
   });

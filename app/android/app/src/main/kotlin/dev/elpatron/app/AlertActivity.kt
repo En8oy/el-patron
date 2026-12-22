@@ -68,7 +68,6 @@ class AlertActivity : FlutterActivity() {
     override fun onStart() {
         super.onStart()
         isInView = true
-        AlarmScheduler.check(applicationContext) { seen() }
         appear()
     }
 
@@ -98,6 +97,7 @@ class AlertActivity : FlutterActivity() {
 
     /** Shows and sounds the alert that is on the screen now. */
     fun appear() {
+        AlarmScheduler.check(applicationContext) { seen() }
         val on = AlarmStore.read(applicationContext).onScreen ?: return close()
         // Its sound gives way to the one from here.
         AlertNotices.hideAlarm(applicationContext)

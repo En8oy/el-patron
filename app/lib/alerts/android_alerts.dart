@@ -75,6 +75,7 @@ class AndroidAlerts implements AlertPermissions {
             {
               'id': alert.content.id,
               'localMs': _localMs(alert.at),
+              'second': _isSecond(alert.at),
               'covers': alert.style == AlertStyle.fullScreen,
               'task': alert.taskId,
               'supervises': alert.supervisedEntryId,
@@ -88,20 +89,18 @@ class AndroidAlerts implements AlertPermissions {
   /// Nothing else sounds, and what is on the screen goes away.
   Future<void> clearAll() => _channel.invokeMethod('clearAll');
 
-  /// The last message that each task said, by its id.
-  Future<Map<String, String>> lastMessages() async {
-    final contents = await _channel.invokeMapMethod<String, String>(
-      'lastContents',
-    );
-    final messages = <String, String>{};
-    for (final MapEntry(key: task, value: content) in {...?contents}.entries) {
+  /// What each task showed the last time, by its id.
+  Future<Map<String, AlertContent>> lastContents() async {
+    final sent = await _channel.invokeMapMethod<String, String>('lastContents');
+    final contents = <String, AlertContent>{};
+    for (final MapEntry(key: task, value: content) in {...?sent}.entries) {
       try {
-        messages[task] = AlertContent.fromJson(content).message;
+        contents[task] = AlertContent.fromJson(content);
       } on FormatException {
-        // From another version: as if it had said nothing.
+        // From another version: as if it had shown nothing.
       }
     }
-    return messages;
+    return contents;
   }
 
   /// Shows [content] as an alarm, also if the app is closed meanwhile. Throws a
@@ -145,6 +144,12 @@ class AndroidAlerts implements AlertPermissions {
     at.minute,
     at.second,
   ).millisecondsSinceEpoch;
+
+  /// Whether the clock shows [at] for the second time, in an hour that it
+  /// repeats: a [DateTime] made of parts is the first one.
+  static bool _isSecond(DateTime at) => at.isAfter(
+    DateTime(at.year, at.month, at.day, at.hour, at.minute, at.second, 999),
+  );
 
   /// The names of the kinds of notifications, in the language of [content].
   static Map<String, String> _channels(AlertContent content) {
@@ -258,7 +263,7 @@ class AlertPlanner with WidgetsBindingObserver {
         _cleared = true;
         return;
       }
-      final last = await _alerts.lastMessages();
+      final last = await _alerts.lastContents();
       // Turning them off meanwhile brings another send.
       if (_stopped || !_source.on) return;
       _cleared = false;
@@ -270,24 +275,36 @@ class AlertPlanner with WidgetsBindingObserver {
     }
   }
 
-  /// What each alert shows at its own time. [last] has the last message of each
-  /// task.
-  List<ScheduledAlert> _plan(Map<String, String> last) {
+  /// What each alert shows at its own time. [last] has what each task showed
+  /// the last time.
+  List<ScheduledAlert> _plan(Map<String, AlertContent> last) {
     final now = _now();
     final alerts = _source.alertsAround(now);
-    final messages = {...last};
+    final messages = {
+      for (final MapEntry(:key, :value) in last.entries) key: value.message,
+    };
 
     ScheduledAlert scheduled(Alert alert) {
       final Alert(:at, :entry, :style, :reason) = alert;
       final task = reason == AlertReason.task ? entry.task : null;
-      final content = _source.contentAt(
+      final shown = last[task?.id];
+      var content = _source.contentAt(
         alert,
         at,
         canSnooze: style == AlertStyle.fullScreen,
         last: messages[task?.id],
       );
-      // The one that a past alert said is already in [last].
-      if (task != null && at.isAfter(now)) messages[task.id] = content.message;
+      if (shown?.id == alert.id && shown!.language == content.language) {
+        // It may come back.
+        content = content.saying(shown.message);
+      }
+      // Those that were shown before the last one, or never will be, do not
+      // count.
+      if (task != null &&
+          at.isAfter(now.subtract(lateLimit)) &&
+          (shown == null || at.isAfter(shown.at))) {
+        messages[task.id] = content.message;
+      }
       return ScheduledAlert(
         content: content,
         style: style,

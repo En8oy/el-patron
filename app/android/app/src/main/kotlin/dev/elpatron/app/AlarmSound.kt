@@ -2,6 +2,8 @@ package dev.elpatron.app
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaPlayer
 import android.os.Build
 import android.os.Handler
@@ -20,6 +22,9 @@ object AlarmSound {
 
     private val handler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
+
+    /** Gives back the sound of the others, which stops while this rings. */
+    private var giveBack: (() -> Unit)? = null
     private var vibrator: Vibrator? = null
 
     var isRinging = false
@@ -40,28 +45,52 @@ object AlarmSound {
         } catch (_: RuntimeException) {
             // It still sounds.
         }
-        player = try {
+        try {
             // Null when the phone has no alarm tone; it still vibrates.
-            MediaPlayer.create(
+            player = MediaPlayer.create(
                 context.applicationContext,
                 Settings.System.DEFAULT_ALARM_ALERT_URI,
                 null,
                 attributes,
                 0,
-            )?.apply {
+            )
+            player?.run {
+                takeSound(context)
                 isLooping = true
                 start()
             }
         } catch (_: RuntimeException) {
-            null
+            silence()
         }
+    }
+
+    private fun takeSound(context: Context) {
+        val manager = context.getSystemService(AudioManager::class.java)
+        val length = AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+        if (Build.VERSION.SDK_INT >= 26) {
+            val request =
+                AudioFocusRequest.Builder(length).setAudioAttributes(attributes).build()
+            manager.requestAudioFocus(request)
+            giveBack = { manager.abandonAudioFocusRequest(request) }
+        } else {
+            @Suppress("DEPRECATION")
+            manager.requestAudioFocus(null, AudioManager.STREAM_ALARM, length)
+            @Suppress("DEPRECATION")
+            giveBack = { manager.abandonAudioFocus(null) }
+        }
+    }
+
+    private fun silence() {
+        player?.release()
+        player = null
+        giveBack?.invoke()
+        giveBack = null
     }
 
     fun stop() {
         isRinging = false
         handler.removeCallbacksAndMessages(null)
-        player?.release()
-        player = null
+        silence()
         vibrator?.cancel()
         vibrator = null
     }

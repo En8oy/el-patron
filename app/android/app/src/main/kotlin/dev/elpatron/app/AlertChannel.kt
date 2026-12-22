@@ -12,7 +12,6 @@ import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import java.util.TimeZone
 
 /**
  * What android_alerts.dart asks of Android, and what the person touched to come
@@ -86,7 +85,7 @@ class AlertChannel(private val activity: Activity, messenger: BinaryMessenger) {
         val content = call.argument<String>("content")!!
         val delay = call.argument<Number>("delayMs")!!.toLong()
         // It works from memory too.
-        change(call) { now -> withTrial(content, now + delay, TimeZone.getDefault()) }
+        change(call) { now -> withTrial(content, now + delay) }
         result.success(null)
     }
 
@@ -98,6 +97,7 @@ class AlertChannel(private val activity: Activity, messenger: BinaryMessenger) {
         supervises = sent["supervises"] as String?,
         content = sent["content"] as String,
         later = (sent["later"] as List<*>).map { it as String },
+        second = sent["second"] as Boolean,
     )
 
     /** The names are those of AlertPermission in Dart. */

@@ -76,6 +76,8 @@ object AlarmStore {
                         .put("supervises", it.supervises)
                         .put("content", it.content)
                         .put("later", JSONArray(it.later))
+                        .put("second", it.second)
+                        .put("atMs", it.atMs)
                 },
             ),
         )
@@ -98,6 +100,7 @@ object AlarmStore {
                     .put("id", it.id)
                     .put("sinceMs", it.sinceMs)
                     .put("backAtMs", it.backAtMs)
+                    .put("tries", it.tries)
             },
         )
         .put("lastContents", JSONObject(state.lastContents))
@@ -115,6 +118,8 @@ object AlarmStore {
                     supervises = alert.stringOrNull("supervises"),
                     content = alert.getString("content"),
                     later = stringsIn(alert.getJSONArray("later")),
+                    second = alert.optBoolean("second"),
+                    atMs = alert.longOrNull("atMs"),
                 )
             }
         },
@@ -126,7 +131,12 @@ object AlarmStore {
         },
         waiting = stringsIn(json.getJSONArray("waiting")),
         onScreen = json.optJSONObject("onScreen")?.let {
-            OnScreen(it.getString("id"), it.getLong("sinceMs"), it.longOrNull("backAtMs"))
+            OnScreen(
+                it.getString("id"),
+                it.getLong("sinceMs"),
+                it.longOrNull("backAtMs"),
+                it.optInt("tries"),
+            )
         },
         lastContents = textsIn(json.getJSONObject("lastContents")),
         channels = textsIn(json.getJSONObject("channels")),

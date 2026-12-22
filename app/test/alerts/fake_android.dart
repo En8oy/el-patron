@@ -28,6 +28,7 @@ class SentAlert {
     );
   }
 
+  bool get second => sent['second']! as bool;
   bool get covers => sent['covers']! as bool;
   String? get task => sent['task'] as String?;
   String? get supervises => sent['supervises'] as String?;

@@ -6,10 +6,15 @@ import 'package:el_patron/alerts/alert_options.dart';
 import 'package:el_patron/alerts/android_alerts.dart';
 import 'package:el_patron/app.dart';
 import 'package:el_patron/data/database.dart';
+import 'package:el_patron/domain/task.dart';
+import 'package:el_patron/screens/home_screen.dart';
+import 'package:el_patron/screens/supervision_screen.dart';
 import 'package:el_patron/sync/sync_runner.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../account/fake_auth_api.dart';
+import '../components/harness.dart';
 
 const ana = Person(id: 'ana', email: 'ana@example.com');
 
@@ -113,3 +118,19 @@ ElPatronApp signedInApp(
   androidAlerts: androidAlerts,
   alertOptions: alertOptions,
 );
+
+/// Opens the supervision of [task] and takes it to its end, with the results on
+/// the screen.
+Future<void> finishSupervision(WidgetTester tester, Task task) async {
+  var elapsed = Duration.zero;
+  openSupervision(
+    tester.element(find.byType(HomeScreen)),
+    task,
+    elapsed: () => elapsed,
+  );
+  await tester.pumpAndSettle();
+  elapsed = const Duration(hours: 1);
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pumpAndSettle();
+  expect(find.text(textsIn('en').close), findsOneWidget);
+}

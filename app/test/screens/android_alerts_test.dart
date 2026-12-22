@@ -133,6 +133,31 @@ void main() {
     });
   }
 
+  testWidgets('a finished supervision gives way to the next one', (
+    tester,
+  ) async {
+    await open(tester);
+    await finishSupervision(tester, _entries.first.task);
+    await touch(tester, 'e-Ladder');
+    expect(find.byType(SupervisionScreen), findsOneWidget);
+    expect(find.text(textsIn('en').close), findsNothing);
+    // The new one runs: the end of the old one does not change that.
+    await touch(tester, '');
+    expect(find.byType(SupervisionScreen), findsOneWidget);
+    await closeApp(tester);
+  });
+
+  for (final entry in ['', 'e-Water']) {
+    testWidgets('"$entry" closes a finished supervision', (tester) async {
+      await open(tester);
+      await finishSupervision(tester, _entries.first.task);
+      await touch(tester, entry);
+      expect(find.byType(SupervisionScreen), findsNothing);
+      expectToday();
+      await closeApp(tester);
+    });
+  }
+
   testWidgets('signing out takes a trial that waits too', (tester) async {
     await open(tester);
     await goTo(tester, 'settings');

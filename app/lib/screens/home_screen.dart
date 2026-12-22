@@ -155,8 +155,8 @@ class _HomeScreenState extends State<HomeScreen> {
       unawaited(_openToday());
       return;
     }
-    // Android can ask for another one while one is open.
-    if (_planner != null && _isSupervising) return;
+    // The one that runs is left alone.
+    if (_isSupervising) return;
     // Before the next alert is shown: the screen is not there yet.
     _alerts?.supervising = true;
     openSupervision(context, task!);
@@ -173,7 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Closes what is over the sections, as far as each page lets it, and goes to
-  /// Today. A supervision is left alone.
+  /// Today. A supervision that runs is left alone.
   Future<void> _openToday() async {
     if (_isSupervising) return;
     final navigator = Navigator.of(context);

@@ -25,10 +25,20 @@ object AlarmScheduler {
         val now = System.currentTimeMillis()
         val zone = TimeZone.getDefault()
         val before = AlarmStore.read(context)
-        val due = before.change(now).due(now, zone, supervising)
+        val changed = before.change(now)
+        val due = changed.due(now, zone, supervising)
         val state = due.state
-        // Before anything is shown, so that nothing that fails there stops the
-        // next ones.
+        if (due.notices.isNotEmpty()) {
+            // They count as answered only once they are there: if the process
+            // dies before, they are still due when this alarm comes.
+            setAlarm(context, now + COMES_BACK)
+            AlarmStore.write(context, changed)
+            for (alert in due.notices) {
+                AlertNotices.show(context, state, alert.id, contentOf(state, alert, now, zone))
+            }
+        }
+        // Before the screen is covered, so that nothing that fails there stops
+        // the next ones.
         setAlarm(context, state.next(now, zone))
         val written = AlarmStore.write(context, state)
 
@@ -36,9 +46,6 @@ object AlarmScheduler {
             AlarmSound.stop()
             AlertNotices.hideAlarm(context)
             if (state.onScreen == null) AlertActivity.current?.close()
-        }
-        for (alert in due.notices) {
-            AlertNotices.show(context, state, alert.id, contentOf(state, alert, now, zone))
         }
         if (due.covers) cover(context, state, now)
         return written
@@ -57,12 +64,16 @@ object AlarmScheduler {
         AlertActivity.current?.takeIf { it.isInView }?.let { return it.appear() }
 
         val alert = state.alert(on.id) ?: return
-        AlertNotices.showAlarm(
-            context,
-            state,
-            contentOf(state, alert, now, TimeZone.getDefault()),
-            silent = AlarmSound.isRinging || AlarmSound.leftFor(on, now) == 0L,
-        )
+        // Trying again, one that is there goes on sounding. Only then: the one of
+        // the alert before may still be going away.
+        if (on.tries == 1 || !AlertNotices.isAlarmShown(context)) {
+            AlertNotices.showAlarm(
+                context,
+                state,
+                contentOf(state, alert, now, TimeZone.getDefault()),
+                silent = AlarmSound.isRinging || AlarmSound.leftFor(on, now) == 0L,
+            )
+        }
         // Otherwise the notification sounds until the alert opens.
         if (!AlertNotices.canNotify(context)) AlarmSound.ring(context, on)
         try {
@@ -84,7 +95,7 @@ object AlarmScheduler {
         } catch (_: JSONException) {
             JSONObject()
         }
-        val at = instantOf(alert.localMs, zone)
+        val at = alert.momentIn(zone)
         content.put("at", at)
         content.put("canSnooze", state.canSnooze(alert.id))
         alert.laterMessage(at, now)?.let { content.put("message", it) }

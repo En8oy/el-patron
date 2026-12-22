@@ -15,8 +15,11 @@ private const val REMEMBERED = 2 * DAY
 /** How long an alert waits on the screen for an answer. */
 private const val PATIENCE = 10 * MINUTE
 
-/** How long an alert that was left without an answer takes to come back. */
-private const val COMES_BACK = 5 * SECOND
+/** How long an alert takes to come back when it was left, or nobody saw it. */
+const val COMES_BACK = 5 * SECOND
+
+/** How many times it is put on the screen while Android does not show it. */
+private const val MOST_TRIES = 3
 
 /** The id of the trial of Settings, which leaves no trace. */
 const val TRIAL = "trial"
@@ -36,7 +39,13 @@ data class PlannedAlert(
     val content: String,
     /** What it says instead when it is late, for each minute. */
     val later: List<String>,
+    /** Whether it is the second time that the clock shows [localMs]. */
+    val second: Boolean = false,
+    /** Its moment, when it does not follow the clock. */
+    val atMs: Long? = null,
 ) {
+    fun momentIn(zone: TimeZone): Long = atMs ?: instantOf(localMs, zone, second)
+
     /** What it says at [now], if it is not its own message. */
     fun laterMessage(at: Long, now: Long): String? =
         later.getOrNull(((now - at) / MINUTE).coerceIn(0L, maxOf(0, later.size - 1).toLong()).toInt())
@@ -55,9 +64,14 @@ data class OnScreen(
     val id: String,
     /** When it appeared for the first time. */
     val sinceMs: Long,
-    /** When it comes back, once it was left without an answer. */
+    /** When it is put there again. Null while it is in view. */
     val backAtMs: Long? = null,
-)
+    /** How many times it was put there since it was last in view. */
+    val tries: Int = 0,
+) {
+    /** Put there at [now], which nobody knows yet if it was seen. */
+    fun shownAt(now: Long) = copy(backAtMs = now + COMES_BACK, tries = tries + 1)
+}
 
 /** What has to be shown at a moment, and what is left after it. */
 class Due(
@@ -113,13 +127,13 @@ data class AlarmState(
         if (onScreen?.id == id) copy(onScreen = onScreen.copy(sinceMs = now - PATIENCE)) else this
 
     /** The person left the one on the screen without answering it. */
-    fun left(now: Long): AlarmState = copy(onScreen = onScreen?.copy(backAtMs = now + COMES_BACK))
+    fun left(now: Long): AlarmState = back(now + COMES_BACK)
 
-    /** The one on the screen has to be put there again. */
-    fun back(now: Long): AlarmState = copy(onScreen = onScreen?.copy(backAtMs = now))
+    /** The one on the screen has to be put there again at [at]. */
+    fun back(at: Long): AlarmState = copy(onScreen = onScreen?.copy(backAtMs = at, tries = 0))
 
     /** The one on the screen is there, in view. */
-    fun seen(): AlarmState = copy(onScreen = onScreen?.copy(backAtMs = null))
+    fun seen(): AlarmState = copy(onScreen = onScreen?.copy(backAtMs = null, tries = 0))
 
     /**
      * The phone started again, or the app is another: nothing is on the screen
@@ -127,14 +141,17 @@ data class AlarmState(
      */
     fun restarted(now: Long): AlarmState = back(now).copy(waiting = emptyList())
 
-    /** Another plan. Nothing is kept of the alerts that are not in it. */
+    /**
+     * Another plan. What was answered stays also without its alert, which comes
+     * back when the person pauses and plays again.
+     */
     fun replace(plan: List<PlannedAlert>, now: Long): AlarmState {
         val all = plan + alerts.filter { it.id == TRIAL }
         val ids = all.mapTo(mutableSetOf()) { it.id }
         val tasks = all.mapNotNullTo(mutableSetOf()) { it.task }
         return copy(
             alerts = all,
-            answers = answers.filter { (id, answer) -> id in ids && now - answer.atMs <= REMEMBERED },
+            answers = answers.filterValues { now - it.atMs <= REMEMBERED },
             waiting = waiting.filter { it in ids },
             onScreen = onScreen?.takeIf { it.id in ids },
             lastContents = lastContents.filterKeys { it in tasks },
@@ -148,9 +165,8 @@ data class AlarmState(
     fun cleared() = AlarmState(answers = answers, channels = channels)
 
     /** With a trial at [at], in place of any other. */
-    fun withTrial(content: String, at: Long, zone: TimeZone): AlarmState = answer(TRIAL, at).run {
-        val trial =
-            PlannedAlert(TRIAL, at + zone.getOffset(at), true, null, null, content, emptyList())
+    fun withTrial(content: String, at: Long): AlarmState = answer(TRIAL, at).run {
+        val trial = PlannedAlert(TRIAL, 0, true, null, null, content, emptyList(), atMs = at)
         copy(alerts = alerts + trial)
     }
 
@@ -180,17 +196,19 @@ data class AlarmState(
                 on.id == TRIAL && now - on.sinceMs >= PATIENCE -> state = state.answer(TRIAL, now)
                 now - on.sinceMs >= PATIENCE || (comesBack && supervising) ->
                     alert(on.id)?.let(::notify)
-                comesBack -> {
-                    state = state.seen()
+                comesBack && on.tries < MOST_TRIES -> {
+                    state = state.copy(onScreen = on.shownAt(now))
                     covers = true
                 }
+                // Android does not let it. The notification is there.
+                comesBack -> state = state.seen()
             }
         }
 
         val late = state.alerts
             .mapNotNull { alert -> state.momentOf(alert, zone)?.let { alert to it } }
             .filter { (_, at) -> at <= now && now - at <= LATE_LIMIT }
-            .sortedBy { (alert, _) -> instantOf(alert.localMs, zone) }
+            .sortedBy { (alert, _) -> alert.momentIn(zone) }
         for ((alert, _) in late) {
             if (alert.id == state.onScreen?.id || alert.id in state.waiting) continue
             if (alert.covers) {
@@ -203,7 +221,7 @@ data class AlarmState(
 
         val first = state.waiting.firstOrNull()?.let(::alert)
         if (state.onScreen == null && first != null) {
-            state = state.without(first.id).showed(first).copy(onScreen = OnScreen(first.id, now))
+            state = state.without(first.id).showed(first).copy(onScreen = OnScreen(first.id, now).shownAt(now))
             covers = true
         }
         return Due(state, notices, covers)
@@ -218,7 +236,7 @@ data class AlarmState(
 
     /** Its time, or the end of its snooze. Null once it is done with. */
     private fun momentOf(alert: PlannedAlert, zone: TimeZone): Long? {
-        val answer = answers[alert.id] ?: return instantOf(alert.localMs, zone)
+        val answer = answers[alert.id] ?: return alert.momentIn(zone)
         return answer.untilMs
     }
 
@@ -235,16 +253,14 @@ data class AlarmState(
 
 /**
  * The moment when the clock shows [localMs], a date and time as if it was in
- * UTC. Like DateTime in Dart: of a time that the clock repeats, the first one,
- * and one that it skips is as much later as the clock moves.
+ * UTC. Like DateTime in Dart: of a time that the clock repeats, the first one
+ * without [second], and one that it skips is as much later as the clock moves.
  */
-fun instantOf(localMs: Long, zone: TimeZone): Long {
+fun instantOf(localMs: Long, zone: TimeZone, second: Boolean = false): Long {
     // A day is far from any offset, and no zone changes twice in two.
     val before = zone.getOffset(localMs - DAY)
     val after = zone.getOffset(localMs + DAY)
-    return if (zone.getOffset(localMs - before) != before && zone.getOffset(localMs - after) == after) {
-        localMs - after
-    } else {
-        localMs - before
-    }
+    val isBefore = zone.getOffset(localMs - before) == before
+    val isAfter = zone.getOffset(localMs - after) == after
+    return localMs - if (isAfter && (second || !isBefore)) after else before
 }

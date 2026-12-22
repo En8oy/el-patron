@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import org.json.JSONObject
@@ -31,6 +32,12 @@ object AlertNotices {
             AlertActivity.intent(context),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val swiped = PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.SWIPED),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         post(context, state, null, ALARM) {
             val builder = builder(context, if (silent) AGAIN_CHANNEL else ALARM_CHANNEL)
             if (Build.VERSION.SDK_INT < 26) {
@@ -47,8 +54,12 @@ object AlertNotices {
                 .setContentIntent(open)
                 .setFullScreenIntent(open, true)
                 .setOngoing(true)
+                // From Android 14 on it can be swiped away anyway.
+                .setDeleteIntent(swiped)
         }
     }
+
+    fun isAlarmShown(context: Context) = managerOf(context).activeNotifications.any { it.id == ALARM }
 
     fun hideAlarm(context: Context) = managerOf(context).cancel(ALARM)
 

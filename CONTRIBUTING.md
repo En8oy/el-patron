@@ -91,6 +91,17 @@ the migrations again. After changing `supabase/config.jsonc` or a template, stop
 the server and start it again. GitHub Actions runs these tests in
 `.github/workflows/server.yml`.
 
+## The alarms of Android
+
+`AlarmState.kt` decides when each alert appears on Android, and `flutter test`
+does not reach it. After changing it, run its checks from `app`, with the app
+built for Android once before, because they use the Kotlin compiler that Gradle
+downloads:
+
+```sh
+tool/alarm_rules/check.sh
+```
+
 ## Commit messages
 
 We follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):

@@ -91,6 +91,19 @@ class AlertContent {
   final Look look;
   final Brightness brightness;
 
+  /// The same, with another message.
+  AlertContent saying(String message) => AlertContent(
+    id: id,
+    at: at,
+    title: title,
+    aim: aim,
+    message: message,
+    canSnooze: canSnooze,
+    language: language,
+    look: look,
+    brightness: brightness,
+  );
+
   String toJson() => jsonEncode({
     'id': id,
     'at': at.millisecondsSinceEpoch,

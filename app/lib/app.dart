@@ -72,7 +72,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
   late final _settings = SettingsRepository(widget.database);
   var _opening = _Opening.running;
 
-  /// Whether a supervision is open.
+  /// Whether a supervision is running.
   final _supervising = ValueNotifier(false);
 
   /// Whether the first frame still waits for the look.
@@ -140,7 +140,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
                 : StyleScope(
                     details: detailsOf(look.style),
                     child: Supervising(
-                      open: _supervising,
+                      running: _supervising,
                       child: _app(look, language, appearance, account),
                     ),
                   ),

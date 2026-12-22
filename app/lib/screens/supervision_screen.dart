@@ -21,23 +21,37 @@ import 'supervision_run.dart';
 
 const _pageWidth = 640.0;
 
-void openSupervision(BuildContext context, Task task) => Navigator.push(
-  context,
-  MaterialPageRoute<void>(builder: (_) => SupervisionScreen(task: task)),
-);
+///
+/// It takes the place of one that is on top, which has to be finished.
+void openSupervision(
+  BuildContext context,
+  Task task, {
+  Duration Function()? elapsed,
+}) => Navigator.of(context)
+  ..popUntil((route) => route is! _SupervisionRoute)
+  ..push(
+    _SupervisionRoute(
+      builder: (_) => SupervisionScreen(task: task, elapsed: elapsed),
+    ),
+  );
 
-/// Tells the screens below it whether a supervision is [open], so that alerts
-/// only notify then.
+class _SupervisionRoute extends MaterialPageRoute<void> {
+  _SupervisionRoute({required super.builder});
+}
+
+/// Tells the screens below it whether a supervision is running, so that alerts
+/// only notify then. One that finished is not, also with its results open.
 class Supervising extends InheritedWidget {
-  const Supervising({super.key, required this.open, required super.child});
+  const Supervising({super.key, required this.running, required super.child});
 
-  final ValueNotifier<bool> open;
+  final ValueNotifier<bool> running;
 
   static ValueNotifier<bool>? of(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<Supervising>()?.open;
+      context.getInheritedWidgetOfExactType<Supervising>()?.running;
 
   @override
-  bool updateShouldNotify(Supervising oldWidget) => open != oldWidget.open;
+  bool updateShouldNotify(Supervising oldWidget) =>
+      running != oldWidget.running;
 }
 
 /// Leads the person through the parts and rests of a supervised [task].
@@ -56,6 +70,8 @@ class SupervisionScreen extends StatefulWidget {
 class _SupervisionScreenState extends State<SupervisionScreen>
     with WidgetsBindingObserver {
   SupervisionRun? _run;
+
+  /// Null once this one finished: another one may be running.
   ValueNotifier<bool>? _supervising;
 
   @override
@@ -80,7 +96,13 @@ class _SupervisionScreenState extends State<SupervisionScreen>
       device: DeviceScope.of(context),
       elapsed: widget.elapsed ?? () => watch.elapsed,
       texts: texts,
-    );
+    )..view.addListener(_tellFinished);
+  }
+
+  void _tellFinished() {
+    if (_run!.view.value.result == null) return;
+    _supervising?.value = false;
+    _supervising = null;
   }
 
   @override

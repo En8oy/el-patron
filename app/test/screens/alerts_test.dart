@@ -134,6 +134,36 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('once a supervision finished, alerts cover its results', (
+    tester,
+  ) async {
+    await open(tester);
+    await finishSupervision(tester, _entries.first.task);
+    await at(tester, 10);
+    expect(device.covered.single.title, 'Ladder');
+    await answer(tester, AlertAnswer.start);
+    expect(find.byType(SupervisionScreen), findsOneWidget);
+    expect(find.text('Close'), findsNothing);
+    // The new one runs.
+    await at(tester, 20);
+    expect(notified(), ['Water']);
+    await closeApp(tester);
+  });
+
+  testWidgets('starting a simple task closes a finished supervision', (
+    tester,
+  ) async {
+    await open(tester);
+    await at(tester, 10);
+    await answer(tester, AlertAnswer.skip);
+    await finishSupervision(tester, _entries.first.task);
+    await at(tester, 20);
+    await answer(tester, AlertAnswer.start);
+    expect(find.byType(SupervisionScreen), findsNothing);
+    expectToday();
+    await closeApp(tester);
+  });
+
   testWidgets('starting a simple task opens Today', (tester) async {
     await open(tester);
     await goTo(tester, 'library');

@@ -41,7 +41,7 @@ class AlertRunner {
 
   late final AlertSource _source;
 
-  /// Whether a supervision is open: everything only notifies then.
+  /// Whether a supervision is running: everything only notifies then.
   bool supervising = false;
 
   final _started = StreamController<Alert>.broadcast(sync: true);
