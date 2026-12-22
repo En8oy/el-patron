@@ -4,9 +4,10 @@ on:
   push:
     paths:
       - app/**
-      # The tests read the examples of these two.
+      # The tests read the examples of these two, and the limits of the last.
       - docs/routine-format.md
       - docs/superpowers/specs/2026-12-17-supervised-tasks-design.md
+      - supabase/migrations/20261222000003_write_limits.sql
       - .github/workflows/app.yml
   workflow_dispatch:
 

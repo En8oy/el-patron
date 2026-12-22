@@ -1,3 +1,6 @@
+import 'dart:collection';
+import 'dart:convert';
+
 import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
@@ -19,6 +22,12 @@ const _leaving = 'leaving';
 const _deleting = 'deleting';
 
 const _sameRow = MapEquality<String, Object?>();
+
+/// The most rows that the server takes in one request, and the most bytes of
+/// one field in UTF-8. The same as in
+/// supabase/migrations/20261222000003_write_limits.sql, which says why.
+const maxRowsPerPush = 5000;
+const maxFieldBytes = 1024 * 1024;
 
 /// The local side of the sync: gives the changes that wait to be sent and
 /// stores the downloaded ones. Its methods also work inside a transaction.
@@ -60,26 +69,47 @@ class SyncStore {
 
   /// The oldest batches that wait, whole, until there are [atLeast] rows or no
   /// more. Only has the tables with rows, so it is empty when nothing waits.
-  Future<SyncRows> nextToSend({int atLeast = 500}) => _db.transaction(() async {
-    final batches = await _db
-        .customSelect(
-          'SELECT batch, COUNT(*) AS size FROM pending_changes '
-          'GROUP BY batch ORDER BY batch',
-        )
-        .get();
-    var size = 0;
-    var last = 0;
-    for (final batch in batches) {
-      if (size >= atLeast) break;
-      size += batch.read<int>('size');
-      last = batch.read<int>('batch');
+  ///
+  /// It never has more than [atMost] rows: a batch that would pass it waits for
+  /// the next request, and only a batch that alone passes it is split. A row
+  /// with a field of more than [maxFieldBytes] is never given, and keeps
+  /// waiting: the server would refuse the whole request.
+  Future<SyncRows> nextToSend({
+    int atLeast = 500,
+    int atMost = maxRowsPerPush,
+    int maxFieldBytes = maxFieldBytes,
+  }) => _db.transaction(() async {
+    final byBatch = SplayTreeMap<int, List<(String, SyncRow)>>();
+    for (final table in syncedTables) {
+      for (final (batch, row) in await _waitingInBatches(table)) {
+        if (_fits(row, maxFieldBytes)) {
+          byBatch.putIfAbsent(batch, () => []).add((table, row));
+        }
+      }
     }
-    final rows = {
-      for (final table in syncedTables)
-        table: await _waiting(table, through: last),
+    final chosen = <(String, SyncRow)>[];
+    for (final rows in byBatch.values) {
+      if (chosen.length >= atLeast) break;
+      if (chosen.isNotEmpty && chosen.length + rows.length > atMost) break;
+      chosen.addAll(rows);
+    }
+    final rows = <String, List<SyncRow>>{
+      for (final table in syncedTables) table: [],
     };
+    for (final (table, row) in chosen.take(atMost)) {
+      rows[table]!.add(row);
+    }
     return rows..removeWhere((_, ofTable) => ofTable.isEmpty);
   });
+
+  /// Whether no field of [row] has more than [maxBytes] in UTF-8.
+  static bool _fits(SyncRow row, int maxBytes) => row.values.every(
+    (value) =>
+        value is! String ||
+        // No character takes more than three bytes for each unit.
+        value.length * 3 <= maxBytes ||
+        utf8.encode(value).length <= maxBytes,
+  );
 
   /// Stops listing the rows of [sent] that are still as they were sent.
   Future<void> markSent(SyncRows sent) => _db.transaction(() async {
@@ -143,7 +173,7 @@ class SyncStore {
         }
 
         for (final table in syncedTables) {
-          for (final row in await _waiting(table)) {
+          for (final (_, row) in await _waitingInBatches(table)) {
             if (!_moment(row['updated_at'])!.isAfter(now)) continue;
             await _write(table, {
               ...row,
@@ -204,17 +234,20 @@ class SyncStore {
     }
   }
 
-  /// The waiting rows of [table], of the batches up to [through] if given.
-  Future<List<SyncRow>> _waiting(String table, {int? through}) async {
+  /// The waiting rows of [table], with their batch, oldest first.
+  Future<List<(int, SyncRow)>> _waitingInBatches(String table) async {
     final rows = await _db
         .customSelect(
-          'SELECT t.* FROM $table t JOIN pending_changes p '
-          'ON p.table_name = ?1 AND p.row_id = t.id '
-          'WHERE ?2 IS NULL OR p.batch <= ?2 ORDER BY p.batch, t.id',
-          variables: [Variable<String>(table), Variable<int>(through)],
+          'SELECT t.*, p.batch AS pending_batch FROM $table t '
+          'JOIN pending_changes p ON p.table_name = ?1 AND p.row_id = t.id '
+          'ORDER BY p.batch, t.id',
+          variables: [Variable<String>(table)],
         )
         .get();
-    return [for (final row in rows) _toLocal(table, row.data)];
+    return [
+      for (final row in rows)
+        (row.read<int>('pending_batch'), _toLocal(table, row.data)),
+    ];
   }
 
   Future<Set<String>> _waitingIds(String table) async {

@@ -12,6 +12,21 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../sync/device.dart';
 import 'local_server.dart';
 
+/// Task [i] as the app sends it.
+Map<String, Object?> serverRow(int i) => {
+  'id': 't$i',
+  'updated_at': '2026-01-01T10:00:00.000Z',
+  'deleted_at': null,
+  'name': 't$i',
+  'type': 'other',
+  'closing': 'optionalNote',
+  'goal': null,
+  'messages': '[]',
+  'steps': '[]',
+  'usual_schedule_id': null,
+  'supervision': null,
+};
+
 void main() {
   late LocalServer server;
   setUpAll(() async => server = await LocalServer.find());
@@ -27,6 +42,59 @@ void main() {
   sameRowsOnBothDevices(twoDevices);
   mixesAreRepaired(twoDevices);
   firstSignInKeepsBoth(twoDevices);
+
+  group('the limits of a push', () {
+    test('a request over them is refused, and storing nothing', () async {
+      final person = await server.newPerson();
+      final api = SupabaseSyncApi(await person.signIn());
+      final rows = [for (var i = 0; i <= maxRowsPerPush; i++) serverRow(i)];
+      await expectLater(
+        api.push({'tasks': rows}),
+        throwsA(
+          isA<ServerFailure>().having(
+            (failure) => (failure.cause as PostgrestException).code,
+            'code',
+            '22023',
+          ),
+        ),
+      );
+      final long = {...serverRow(0), 'name': 'x' * (maxFieldBytes + 1)};
+      await expectLater(
+        api.push({
+          'tasks': [long],
+        }),
+        throwsA(isA<ServerFailure>()),
+      );
+      expect((await api.pull(0)).revision, 0);
+    });
+
+    test('a device sends more rows than one request takes', () async {
+      final (a, b) = await twoDevices();
+      await a.db.transaction(() async {
+        for (var i = 0; i <= maxRowsPerPush; i++) {
+          await a.tasks.save(task('t$i'));
+        }
+      });
+      await a.sync();
+      expect(await a.pending(), 0);
+      await b.sync();
+      expect(await b.count('tasks'), maxRowsPerPush + 1);
+    });
+
+    test(
+      'a row with a field over the limit waits, and the rest goes',
+      () async {
+        final (a, b) = await twoDevices();
+        await a.tasks.save(task('long', name: 'x' * (maxFieldBytes + 1)));
+        await a.tasks.save(task('short'));
+        await a.sync();
+        await b.sync();
+        expect(await a.pending(), 1);
+        expect(await b.count('tasks'), 1);
+        expect(await b.name('short'), 'short');
+      },
+    );
+  });
 
   test('a push whose answer was lost is repeated without harm', () async {
     final person = await server.newPerson();

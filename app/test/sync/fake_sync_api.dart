@@ -21,6 +21,11 @@ class FakeServer {
   SyncRow? row(String table, String id) => _rows[table]![id]?.row;
 
   SyncRows push(SyncRows changes) {
+    // As the server refuses a request over its limits, with 22023.
+    final count = changes.values.fold(0, (sum, rows) => sum + rows.length);
+    if (count > maxRowsPerPush) {
+      throw ServerFailure(StateError('too many rows in one request: $count'));
+    }
     final time = now().toUtc();
     final next = revision + 1;
     var stored = false;

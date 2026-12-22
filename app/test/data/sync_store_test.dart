@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:el_patron/data/database.dart';
@@ -354,6 +356,65 @@ void main() {
       expect(ids(second, 'tasks'), {'c'});
       await store.markSent(second);
       expect(await store.nextToSend(), isEmpty);
+    });
+
+    test('never gives more rows than the server takes', () async {
+      for (final id in ['a', 'b', 'c']) {
+        await tasks.save(task(id));
+      }
+      final first = await store.nextToSend(atLeast: 10, atMost: 2);
+      expect(ids(first, 'tasks'), {'a', 'b'});
+      await store.markSent(first);
+      expect(ids(await store.nextToSend(atMost: 2), 'tasks'), {'c'});
+    });
+
+    test(
+      'leaves for the next request a save that would pass the limit',
+      () async {
+        await tasks.save(task('a'));
+        await tasks.save(task('b', usual: evenings));
+        final first = await store.nextToSend(atLeast: 10, atMost: 2);
+        expect(ids(first, 'tasks'), {'a'});
+        expect(first.containsKey('schedules'), isFalse);
+        await store.markSent(first);
+        final second = await store.nextToSend(atLeast: 10, atMost: 2);
+        expect(ids(second, 'tasks'), {'b'});
+        expect(second['schedules'], hasLength(1));
+      },
+    );
+
+    test('splits only a save that alone passes the limit', () async {
+      await tasks.save(task('a', usual: evenings));
+      final first = await store.nextToSend(atMost: 1);
+      expect(first.values.expand((rows) => rows), hasLength(1));
+      await store.markSent(first);
+      final second = await store.nextToSend(atMost: 1);
+      expect(second.values.expand((rows) => rows), hasLength(1));
+      await store.markSent(second);
+      expect(await store.pending(), 0);
+    });
+
+    test(
+      'keeps waiting a row with a field larger than the server takes',
+      () async {
+        await tasks.save(task('long', name: 'é' * 30));
+        await tasks.save(task('short', name: 'short'));
+        // Thirty characters, but sixty bytes. No other field takes 50.
+        final sent = await store.nextToSend(maxFieldBytes: 50);
+        expect(ids(sent, 'tasks'), {'short'});
+        await store.markSent(sent);
+        expect(await store.nextToSend(maxFieldBytes: 50), isEmpty);
+        expect(await store.pending(), 1);
+        expect(ids(await store.nextToSend(), 'tasks'), {'long'});
+      },
+    );
+
+    test('has the limits of the server', () {
+      final server = File(
+        '../supabase/migrations/20261222000003_write_limits.sql',
+      ).readAsStringSync();
+      expect(server, contains('if v_rows > $maxRowsPerPush then'));
+      expect(server, contains(') > $maxFieldBytes'));
     });
 
     test('gives every column as the server takes it', () async {
