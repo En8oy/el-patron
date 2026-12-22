@@ -37,8 +37,14 @@ a normal notification, as the task says. An alert that nobody answers closes
 after 10 minutes and leaves a notification.
 
 - The app has to be open. While alerts are on, closing its window only hides it.
-  Opening the app again shows that same window.
-- With `--background` it starts without its window.
+  Opening the app again shows that same window. During a supervised task it first
+  asks whether to leave it.
+- **Start with the session**, in **Settings**, opens it without its window when
+  you log in. It needs a desktop that reads `~/.config/autostart`, as GNOME and
+  KDE Plasma do. In one that does not, such as Hyprland or Sway on their own, make
+  the desktop run the program with `--background`.
+- Without a service that shows notifications, such as `mako` or `dunst`, those of
+  the alerts are lost after 30 minutes. **Today** says so meanwhile.
 - The alert goes over everything in desktops with the `wlr-layer-shell` protocol,
   such as Hyprland, Sway and KDE Plasma on Wayland. In the others, such as GNOME,
   it is an ordinary window in full screen.
