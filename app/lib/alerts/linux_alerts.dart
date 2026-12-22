@@ -169,6 +169,9 @@ class LinuxAlerts implements AlertDevice {
 
   _Covering? _covering;
 
+  /// Whether a sound of the alert on the screen, or of the last one, failed.
+  var _soundFailed = false;
+
   /// Whether the app is about to end: nothing else is shown.
   var _quitting = false;
 
@@ -185,6 +188,7 @@ class LinuxAlerts implements AlertDevice {
     if (_quitting) return Completer<AlertAnswer>().future;
     if (_covering != null) throw StateError('an alert is on the screen');
     final covering = _covering = _Covering(content);
+    _soundFailed = false;
     covering.limit = Timer(_limit, () => _end(covering, AlertAnswer.timeout));
     covering.sound = _startSound();
     covering.changes = _desktop.monitorsChanged.listen(
@@ -198,8 +202,18 @@ class LinuxAlerts implements AlertDevice {
     return answer;
   }
 
+  /// [cover] for a trial, which also says whether its sound could play.
+  Future<bool> trial(AlertContent content) async {
+    await cover(content);
+    return !_soundFailed;
+  }
+
   Timer _startSound() {
-    void ring() => unawaited(_ring().catchError((_) {}));
+    void ring() => unawaited(
+      _ring().catchError((_) {
+        _soundFailed = true;
+      }),
+    );
     ring();
     var rings = 1;
     return Timer.periodic(_ringEvery, (timer) {

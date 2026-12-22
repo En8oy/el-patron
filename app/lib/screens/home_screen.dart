@@ -6,7 +6,9 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../account/account.dart';
 import '../alerts/alert_device.dart';
+import '../alerts/alert_options.dart';
 import '../alerts/alert_runner.dart';
+import '../components/alerts_section.dart';
 import '../components/screen_band.dart';
 import '../components/section_notices.dart';
 import '../components/text_growth.dart';
@@ -54,6 +56,7 @@ class HomeScreen extends StatefulWidget {
     required this.now,
     required this.emailCodes,
     this.alerts,
+    this.alertOptions = const AlertOptions(),
   });
 
   final Account account;
@@ -67,6 +70,9 @@ class HomeScreen extends StatefulWidget {
 
   /// Where alerts are shown; null where there are none.
   final AlertDevice? alerts;
+
+  /// What Settings offers about them.
+  final AlertOptions alertOptions;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -187,6 +193,23 @@ class _HomeScreenState extends State<HomeScreen> {
     _goTo(_Section.today);
   }
 
+  /// Today, which also says that alerts are off or can fail.
+  Widget _today() {
+    final today = TodayScreen(
+      tasks: widget.tasks,
+      routines: widget.routines,
+      now: widget.now,
+      onChooseRoutine: () => _goTo(_Section.routines),
+    );
+    if (widget.alerts == null) return today;
+    return AlertsNotices(
+      settings: widget.settings,
+      permissions: widget.alertOptions.permissions,
+      onOpenSettings: () => _goTo(_Section.settings),
+      child: today,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.widthOf(context) >= wideWindow;
@@ -218,12 +241,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       sizing: StackFit.expand,
                       index: _current.index,
                       children: [
-                        TodayScreen(
-                          tasks: widget.tasks,
-                          routines: widget.routines,
-                          now: widget.now,
-                          onChooseRoutine: () => _goTo(_Section.routines),
-                        ),
+                        _today(),
                         RoutinesScreen(
                           key: _routines,
                           tasks: widget.tasks,
@@ -241,6 +259,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           account: widget.account,
                           now: widget.now,
                           onSignInAgain: _signInAgain,
+                          alerts: widget.alerts == null
+                              ? null
+                              : widget.alertOptions,
                         ),
                       ],
                     ),

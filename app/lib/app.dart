@@ -6,6 +6,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'account/account.dart';
 import 'alerts/alert_device.dart';
+import 'alerts/alert_options.dart';
 import 'config.dart';
 import 'components/screen_band.dart';
 import 'components/setting_builder.dart';
@@ -35,6 +36,7 @@ class ElPatronApp extends StatefulWidget {
     this.now = DateTime.now,
     this.emailCodes = emailCodesEnabled,
     this.alerts,
+    this.alertOptions = const AlertOptions(),
   });
 
   final AppDatabase database;
@@ -49,6 +51,9 @@ class ElPatronApp extends StatefulWidget {
 
   /// Where alerts are shown; null where there are none.
   final AlertDevice? alerts;
+
+  /// What Settings offers about them.
+  final AlertOptions alertOptions;
 
   @override
   State<ElPatronApp> createState() => _ElPatronAppState();
@@ -185,6 +190,7 @@ class _ElPatronAppState extends State<ElPatronApp> {
         now: widget.now,
         emailCodes: widget.emailCodes,
         alerts: widget.alerts,
+        alertOptions: widget.alertOptions,
       ),
     },
   );

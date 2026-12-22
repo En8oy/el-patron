@@ -106,6 +106,23 @@ class AlertContent {
   });
 }
 
+/// What the trial of an alert shows, in the language of [texts].
+AlertContent trialContent({
+  required AppTexts texts,
+  required DateTime now,
+  required Look look,
+  required Brightness brightness,
+}) => AlertContent(
+  id: 'trial',
+  at: now,
+  title: texts.trialTitle,
+  message: texts.trialMessage,
+  canSnooze: false,
+  language: AppLanguage.values.singleWhere((l) => l.code == texts.localeName),
+  look: look,
+  brightness: brightness,
+);
+
 /// What [alert] shows at [now], in the language of [texts].
 ///
 /// A task says one of its messages at [random], or a line of El Patrón without

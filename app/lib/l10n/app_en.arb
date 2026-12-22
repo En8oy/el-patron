@@ -1282,7 +1282,7 @@
   },
   "alerts": "Alerts",
   "@alerts": {
-    "description": "The button and title of the list of how each task of a routine alerts"
+    "description": "The button and title of the list of how each task of a routine alerts, and the title of the part of Settings about alerts"
   },
   "alertStart": "Yes, patrón",
   "@alertStart": {
@@ -1321,5 +1321,100 @@
   "@stillHere": {
     "description": "The title of the notification of the first time that the window is closed and the app goes on"
   },
-  "stillHereDetail": "Your alerts arrive with the window closed. To quit, open the app and go to Settings."
+  "stillHereDetail": "Your alerts arrive with the window closed. To quit, open the app and go to Settings.",
+  "alertsOnThisDevice": "On this device",
+  "@alertsOnThisDevice": {
+    "description": "The label of the choice that turns alerts on or off"
+  },
+  "alertsOn": "On",
+  "@alertsOn": {
+    "description": "A choice: alerts are on"
+  },
+  "alertsOff": "Off",
+  "@alertsOff": {
+    "description": "A choice: alerts are off"
+  },
+  "alertsNotSaved": "Turning alerts on or off was not saved",
+  "tryAlert": "Try it in 10 seconds",
+  "@tryAlert": {
+    "description": "A button that shows a trial alert a little later"
+  },
+  "tryAlertComing": "It is coming…",
+  "@tryAlertComing": {
+    "description": "The same button while the trial alert has not appeared yet"
+  },
+  "trialTitle": "Trial alert",
+  "@trialTitle": {
+    "description": "The title of a trial alert"
+  },
+  "trialMessage": "This is only a trial. Answer it with any button.",
+  "@trialMessage": {
+    "description": "The message of a trial alert"
+  },
+  "alertAlreadyShowing": "An alert is already showing.",
+  "@alertAlreadyShowing": {
+    "description": "Why a trial could not be shown"
+  },
+  "trialSilent": "The sound could not play. Install gstreamer1.0-plugins-good (gst-plugins-good on Arch and CachyOS), then quit El Patrón and open it again.",
+  "@trialSilent": {
+    "description": "Linux: after a trial alert that made no sound. The names are those of the packages to install"
+  },
+  "startWithSession": "Start with the session",
+  "@startWithSession": {
+    "description": "Linux: the label of the choice to open the app when the person logs in to the computer"
+  },
+  "yes": "Yes",
+  "@yes": {
+    "description": "A choice"
+  },
+  "no": "No",
+  "@no": {
+    "description": "A choice"
+  },
+  "autostartNotSaved": "Starting with the session was not saved",
+  "appGoesOn": "El Patrón goes on when you close its window. Once you quit it, there are no alerts.",
+  "@appGoesOn": {
+    "description": "Linux: what closing and quitting do while alerts are on"
+  },
+  "quitApp": "Quit",
+  "@quitApp": {
+    "description": "Linux: a button that ends the app"
+  },
+  "permissionNotifications": "Notifications are not allowed.",
+  "@permissionNotifications": {
+    "description": "Android: a missing permission"
+  },
+  "permissionFullScreen": "Alerts are not allowed to cover the screen.",
+  "@permissionFullScreen": {
+    "description": "Android: a missing permission"
+  },
+  "permissionOverlay": "El Patrón is not allowed to show over other apps.",
+  "@permissionOverlay": {
+    "description": "Android: a missing permission"
+  },
+  "permissionBattery": "The battery saver can stop alerts.",
+  "@permissionBattery": {
+    "description": "Android: a missing permission"
+  },
+  "fixPermission": "Fix",
+  "@fixPermission": {
+    "description": "Android: a button that opens where a missing permission is allowed"
+  },
+  "permissionNotOpened": "The settings of the system did not open",
+  "xiaomiSteps": "On a Xiaomi, check also what no app can: autostart, battery without restrictions, lock screen and windows from the background.",
+  "@xiaomiSteps": {
+    "description": "Android: settings of Xiaomi phones that the person has to check by hand"
+  },
+  "alertsAreOff": "Alerts are off on this device.",
+  "@alertsAreOff": {
+    "description": "A notice in Today"
+  },
+  "alertsCanFail": "Alerts can fail: a permission is missing.",
+  "@alertsCanFail": {
+    "description": "A notice in Today"
+  },
+  "openSettings": "Open Settings",
+  "@openSettings": {
+    "description": "A button that goes to the Settings section"
+  }
 }

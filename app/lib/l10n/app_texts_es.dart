@@ -1878,4 +1878,90 @@ class AppTextsEs extends AppTexts {
   @override
   String get stillHereDetail =>
       'Tus alertas llegan con la ventana cerrada. Para salir, abre la app y ve a Ajustes.';
+
+  @override
+  String get alertsOnThisDevice => 'En este dispositivo';
+
+  @override
+  String get alertsOn => 'Encendidas';
+
+  @override
+  String get alertsOff => 'Apagadas';
+
+  @override
+  String get alertsNotSaved => 'No se guardó si las alertas están encendidas';
+
+  @override
+  String get tryAlert => 'Probar en 10 segundos';
+
+  @override
+  String get tryAlertComing => 'Ya viene…';
+
+  @override
+  String get trialTitle => 'Alerta de prueba';
+
+  @override
+  String get trialMessage =>
+      'Es solo una prueba. Contéstala con cualquier botón.';
+
+  @override
+  String get alertAlreadyShowing => 'Ya hay una alerta en pantalla.';
+
+  @override
+  String get trialSilent =>
+      'No se pudo reproducir el sonido. Instala gstreamer1.0-plugins-good (gst-plugins-good en Arch y CachyOS), sal por completo de El Patrón y vuelve a abrirlo.';
+
+  @override
+  String get startWithSession => 'Iniciar con la sesión';
+
+  @override
+  String get yes => 'Sí';
+
+  @override
+  String get no => 'No';
+
+  @override
+  String get autostartNotSaved => 'No se guardó el inicio con la sesión';
+
+  @override
+  String get appGoesOn =>
+      'El Patrón sigue cuando cierras su ventana. Si sales por completo, no hay alertas.';
+
+  @override
+  String get quitApp => 'Salir por completo';
+
+  @override
+  String get permissionNotifications =>
+      'Las notificaciones no están permitidas.';
+
+  @override
+  String get permissionFullScreen =>
+      'Las alertas no tienen permiso de cubrir la pantalla.';
+
+  @override
+  String get permissionOverlay =>
+      'El Patrón no tiene permiso de mostrarse sobre otras apps.';
+
+  @override
+  String get permissionBattery =>
+      'El ahorro de batería puede detener las alertas.';
+
+  @override
+  String get fixPermission => 'Arreglar';
+
+  @override
+  String get permissionNotOpened => 'No se abrieron los ajustes del sistema';
+
+  @override
+  String get xiaomiSteps =>
+      'En un Xiaomi, revisa también lo que ninguna app puede: inicio automático, batería sin restricciones, pantalla de bloqueo y ventanas en segundo plano.';
+
+  @override
+  String get alertsAreOff => 'Las alertas están apagadas en este dispositivo.';
+
+  @override
+  String get alertsCanFail => 'Las alertas pueden fallar: falta un permiso.';
+
+  @override
+  String get openSettings => 'Abrir Ajustes';
 }

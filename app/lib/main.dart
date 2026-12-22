@@ -5,10 +5,12 @@ import 'package:flutter/widgets.dart';
 import 'account/account.dart';
 import 'account/create_account.dart';
 import 'alerts/alert_app.dart';
+import 'alerts/alert_options.dart';
 import 'alerts/linux_alerts.dart';
 import 'app.dart';
 import 'data/database.dart';
 import 'data/settings_repository.dart';
+import 'device/autostart.dart';
 import 'device/linux_background.dart';
 import 'device/linux_desktop.dart';
 import 'device/supervision_device.dart';
@@ -23,19 +25,30 @@ Future<void> main(List<String> arguments) async {
   final database = AppDatabase();
   final account = await createAccount(database);
   final device = SystemDevice();
+  final linux = Platform.isLinux
+      ? _linuxAlerts(database, account, device)
+      : null;
   runApp(
     DeviceScope(
       device: device,
       child: ElPatronApp(
         database: database,
         account: account,
-        alerts: Platform.isLinux
-            ? _linuxAlerts(database, account, device)
-            : null,
+        alerts: linux,
+        alertOptions: linux == null ? const AlertOptions() : _options(linux),
       ),
     ),
   );
 }
+
+AlertOptions _options(LinuxAlerts alerts) => AlertOptions(
+  trial: alerts.trial,
+  autostart: Autostart(
+    Autostart.folderIn(Platform.environment),
+    Platform.resolvedExecutable,
+  ),
+  quit: alerts.quit,
+);
 
 LinuxAlerts _linuxAlerts(
   AppDatabase database,

@@ -2908,7 +2908,7 @@ abstract class AppTexts {
   /// **'Notification'**
   String get alertAsNotification;
 
-  /// The button and title of the list of how each task of a routine alerts
+  /// The button and title of the list of how each task of a routine alerts, and the title of the part of Settings about alerts
   ///
   /// In en, this message translates to:
   /// **'Alerts'**
@@ -2979,6 +2979,162 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Your alerts arrive with the window closed. To quit, open the app and go to Settings.'**
   String get stillHereDetail;
+
+  /// The label of the choice that turns alerts on or off
+  ///
+  /// In en, this message translates to:
+  /// **'On this device'**
+  String get alertsOnThisDevice;
+
+  /// A choice: alerts are on
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get alertsOn;
+
+  /// A choice: alerts are off
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get alertsOff;
+
+  /// No description provided for @alertsNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Turning alerts on or off was not saved'**
+  String get alertsNotSaved;
+
+  /// A button that shows a trial alert a little later
+  ///
+  /// In en, this message translates to:
+  /// **'Try it in 10 seconds'**
+  String get tryAlert;
+
+  /// The same button while the trial alert has not appeared yet
+  ///
+  /// In en, this message translates to:
+  /// **'It is coming…'**
+  String get tryAlertComing;
+
+  /// The title of a trial alert
+  ///
+  /// In en, this message translates to:
+  /// **'Trial alert'**
+  String get trialTitle;
+
+  /// The message of a trial alert
+  ///
+  /// In en, this message translates to:
+  /// **'This is only a trial. Answer it with any button.'**
+  String get trialMessage;
+
+  /// Why a trial could not be shown
+  ///
+  /// In en, this message translates to:
+  /// **'An alert is already showing.'**
+  String get alertAlreadyShowing;
+
+  /// Linux: after a trial alert that made no sound. The names are those of the packages to install
+  ///
+  /// In en, this message translates to:
+  /// **'The sound could not play. Install gstreamer1.0-plugins-good (gst-plugins-good on Arch and CachyOS), then quit El Patrón and open it again.'**
+  String get trialSilent;
+
+  /// Linux: the label of the choice to open the app when the person logs in to the computer
+  ///
+  /// In en, this message translates to:
+  /// **'Start with the session'**
+  String get startWithSession;
+
+  /// A choice
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get yes;
+
+  /// A choice
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get no;
+
+  /// No description provided for @autostartNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting with the session was not saved'**
+  String get autostartNotSaved;
+
+  /// Linux: what closing and quitting do while alerts are on
+  ///
+  /// In en, this message translates to:
+  /// **'El Patrón goes on when you close its window. Once you quit it, there are no alerts.'**
+  String get appGoesOn;
+
+  /// Linux: a button that ends the app
+  ///
+  /// In en, this message translates to:
+  /// **'Quit'**
+  String get quitApp;
+
+  /// Android: a missing permission
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are not allowed.'**
+  String get permissionNotifications;
+
+  /// Android: a missing permission
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts are not allowed to cover the screen.'**
+  String get permissionFullScreen;
+
+  /// Android: a missing permission
+  ///
+  /// In en, this message translates to:
+  /// **'El Patrón is not allowed to show over other apps.'**
+  String get permissionOverlay;
+
+  /// Android: a missing permission
+  ///
+  /// In en, this message translates to:
+  /// **'The battery saver can stop alerts.'**
+  String get permissionBattery;
+
+  /// Android: a button that opens where a missing permission is allowed
+  ///
+  /// In en, this message translates to:
+  /// **'Fix'**
+  String get fixPermission;
+
+  /// No description provided for @permissionNotOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'The settings of the system did not open'**
+  String get permissionNotOpened;
+
+  /// Android: settings of Xiaomi phones that the person has to check by hand
+  ///
+  /// In en, this message translates to:
+  /// **'On a Xiaomi, check also what no app can: autostart, battery without restrictions, lock screen and windows from the background.'**
+  String get xiaomiSteps;
+
+  /// A notice in Today
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts are off on this device.'**
+  String get alertsAreOff;
+
+  /// A notice in Today
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts can fail: a permission is missing.'**
+  String get alertsCanFail;
+
+  /// A button that goes to the Settings section
+  ///
+  /// In en, this message translates to:
+  /// **'Open Settings'**
+  String get openSettings;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

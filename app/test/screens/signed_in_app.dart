@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:el_patron/account/account.dart';
 import 'package:el_patron/alerts/alert_device.dart';
+import 'package:el_patron/alerts/alert_options.dart';
 import 'package:el_patron/app.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/sync/sync_runner.dart';
@@ -101,9 +102,11 @@ ElPatronApp signedInApp(
   DateTime Function() now = DateTime.now,
   Account? account,
   AlertDevice? alerts,
+  AlertOptions alertOptions = const AlertOptions(),
 }) => ElPatronApp(
   database: database,
   account: account ?? FakeAccount(),
   now: now,
   alerts: alerts,
+  alertOptions: alertOptions,
 );

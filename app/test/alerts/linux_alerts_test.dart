@@ -123,6 +123,51 @@ void main() {
     time.elapse(const Duration(seconds: 1));
   }
 
+  group('a trial', () {
+    /// Tries an alert that is answered at once, and whether it sounded.
+    bool? tried(FakeAsync time, LinuxAlerts alerts) {
+      bool? sounded;
+      unawaited(alerts.trial(_content()).then((s) => sounded = s));
+      time.flushMicrotasks();
+      processes.last.end(exitCodeOf(AlertAnswer.skip));
+      time.elapse(const Duration(seconds: 1));
+      return sounded;
+    }
+
+    test('says whether its sound could play, each time', () {
+      var broken = true;
+      final alerts = LinuxAlerts(
+        desktop,
+        launch: (monitor, content) async {
+          final process = _FakeProcess(monitor, content);
+          processes.add(process);
+          return process;
+        },
+        ring: () async {
+          if (broken) throw Exception('no plug-in');
+        },
+      );
+      fakeAsync((time) {
+        expect(tried(time, alerts), isFalse);
+        broken = false;
+        expect(tried(time, alerts), isTrue);
+      });
+    });
+
+    test('throws while another alert is on the screen', () {
+      covering((time, answer) {
+        Object? thrown;
+        unawaited(
+          alerts
+              .trial(_content(id: 'trial'))
+              .then<void>((_) {}, onError: (Object error) => thrown = error),
+        );
+        time.flushMicrotasks();
+        expect(thrown, isStateError);
+      });
+    });
+  });
+
   group('when the monitors change', () {
     test('one that goes away and comes back is covered again', () {
       covering((time, answer) {
