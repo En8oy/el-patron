@@ -25,8 +25,8 @@ the drawing of the boss belong to plan 1B. What else comes later is under
 ## Colors
 
 Screens never write a hex value. They read `ShadTheme.of(context).colorScheme`
-and, through the `PatronColors` extension, `band`, `bandForeground`, `bandLine`
-and `primaryText`.
+and, through the `PatronColors` extension, `band`, `bandForeground`, `bandHover`,
+`bandHoverForeground`, `bandRing`, `bandLine` and `primaryText`.
 
 These are the original colors, light and then dark. Comic, with them, is exactly
 this table.
@@ -114,7 +114,8 @@ the times of a supervision.
 
 - The shared pieces draw these: the band (`ScreenBand`), the filled card
   (`Surface`), the filled button (`GrowingButton`), the tag and the selected
-  choice or day. Stepped corners are on filled surfaces only: cards, notes,
+  choice or day. The bars in `home_screen.dart` draw the spot of the current
+  section. Stepped corners are on filled surfaces only: cards, notes,
   filled buttons and selected choices. Outlined controls of pixel art are square.
 - Glows are still, never animated.
 - Outlines are in the border color, on inputs, selects, outline buttons, choices
@@ -244,34 +245,45 @@ The bottom bar becomes a 240 wide side bar on the left. The content is capped at
 ## Accessibility
 
 - Text and its ground reach a contrast of at least 4.5:1, `primaryText` on the
-  ground and the card too, and borders and the focus ring 3:1 on the ground.
+  ground and the card too, and the label of a button on the band on its fill
+  under the pointer. Borders and the focus ring reach 3:1 on the ground, and the
+  ring of the buttons on the band 3:1 on the band.
   `app/test/theme/palette_test.dart` checks it for all 800 looks: 4 styles, 10
   main colors, 10 button colors, light and dark.
 - Touch targets are at least 44 by 44. Buttons side by side are 8 apart, days
   and the hour and minute of a time 5, and the days of the calendar touch.
 - Color never carries meaning alone: a color is named beside its spot, a
-  selected choice or day also shows a check, the next alert and those that passed also say so, and a problem also
-  shows an icon and text.
+  selected choice or day also shows a check, the next alert and those that
+  passed also say so, and a problem also shows an icon and text.
 - The focus ring is the one of `shadcn_ui`: 2px in the ring color, which is
   `primaryText`, 2px away from the control. It shows on buttons, rows, inputs,
   choices, days and selects. The days of the calendar have a fainter one.
+- The buttons on the band are outline buttons in the color of its text. Under
+  the pointer they turn inside out: that color fills them and the label takes
+  the one of the band (`bandHover`, `bandHoverForeground`). Their focus ring has
+  the color of the text on the band too (`bandRing`), since `ring` is made to
+  read on the ground and the card. Comic with its original colors is the
+  exception: under the pointer they are filled with the card color and keep
+  their label, and their ring is `ring`.
 - Layouts survive long names and 200% text: text wraps, never clips or
   truncates the only copy of a name; rows grow in height; in Today, the time and
   the mark of a row move above and below its name when the width runs out, and
   the rows of a routine say the time only in their detail; fixed heights are
   minimums. Titles and headings, the bars and the calendar stop growing
   earlier, because their words would break. The band, the dialogs and the
-  bottom bar stop at 140%, the side bar at 180% and the calendar at 130%; headings
-  have no limit of their own. Where the app's longest word, such as
+  bottom bar stop at 140%, the side bar at 180% and the calendar at 130%;
+  headings have no limit of their own. Where the app's longest word, such as
   "Biblioteca", would not fit, a title, a heading or the bottom bar stops at the
   size that fits. Each style says how wide its words are. On a 320 wide phone,
   comic stops at about 120% in the band, 165% in headings and 104% in the bar.
   The other title fonts are narrower, so their band reaches 140% and their
-  headings stop later, if at all; the bar stops near 105% in all. Only a long word in the name of a task or routine can
-  break. At 320 wide that includes names from the app's own bank, such as
-  "Estiramiento". Cancel and Save go below each other before a label breaks.
-  `app/test/screens/styles_test.dart` checks the screens in every style and both
-  languages, also at 200% text on a 320 wide phone.
+  headings stop later, if at all; the bar stops near 105% in all. Only a long
+  word in the name of a task or routine can break. At 320 wide that includes
+  names from the app's own bank, such as "Estiramiento". Cancel and Save go
+  below each other before a label breaks.
+  `app/test/screens/styles_test.dart` checks the main screens in every style and
+  both languages, also at 200% text on a 320 wide phone. A new screen is checked
+  there too, in every style.
 - The message of a failure closes by itself: after 5 seconds when it is short, and
   after a second for each word when it is longer. That time starts again when the
   person touches or scrolls it. Its close button is always visible and 44 by 44.
