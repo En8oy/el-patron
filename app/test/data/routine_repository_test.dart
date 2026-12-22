@@ -6,11 +6,13 @@ import 'package:el_patron/data/routine_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/domain/activation.dart';
 import 'package:el_patron/domain/routine.dart';
+import 'package:el_patron/domain/routine_format.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../domain/names_test.dart' show namesInOrder, shuffledNames;
+import '../domain/routine_format_test.dart' show guideExamples;
 
 const workdays = {1, 2, 3, 4, 5};
 const workHours = Window(ClockTime(8, 0), ClockTime(16, 0));
@@ -74,6 +76,14 @@ final withoutWork = Routine(
     RoutineEntry(id: 'e-english', task: english),
   ],
 );
+
+/// The routine of an example of the format page, new at every read.
+Routine example(int i) =>
+    (readRoutine(guideExamples[i]) as ReadRoutine).routine;
+
+/// The one with supervision, and the one with a week with a block.
+Routine supervised() => example(1);
+Routine week() => example(2);
 
 void main() {
   late AppDatabase db;
@@ -249,6 +259,66 @@ void main() {
       );
       expect((await read('r'))!.name, 'Renamed');
       expect(await db.select(db.routineEntries).get(), before);
+    });
+  });
+
+  group('adding', () {
+    test('adds a new routine with its tasks', () async {
+      for (final r in [week(), supervised()]) {
+        await routines.add(r);
+        expect(await read(r.id), r);
+      }
+    });
+
+    test('keeps the tasks of a block inside it', () async {
+      final r = week();
+      await routines.add(r);
+      final entries = (await read(r.id))!.entries;
+      final block = entries.singleWhere((e) => e.task.name == 'Work');
+      expect(
+        {
+          for (final e in entries)
+            if (e.blockEntryId == block.id) e.task.name,
+        },
+        {'Stretch', 'Send the report'},
+      );
+    });
+
+    test('adds the same file twice as two routines', () async {
+      final before = await tasks.watchAll().first;
+      final first = week();
+      final second = week();
+      await routines.add(first);
+      await routines.add(second);
+      expect(await routines.watchAll().first, hasLength(2));
+      expect(await tasks.watchAll().first, hasLength(before.length + 8));
+      Set<String> taskIds(Routine r) => {for (final e in r.entries) e.task.id};
+      expect(taskIds(first).intersection(taskIds(second)), isEmpty);
+    });
+
+    test('adds nothing when it fails halfway', () async {
+      final before = await tasks.watchAll().first;
+      await db.customStatement(
+        'CREATE TRIGGER fail BEFORE INSERT ON routine_entries '
+        "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+      );
+      await expectLater(routines.add(week()), throwsA(anything));
+      expect(await tasks.watchAll().first, before);
+      expect(await routines.watchAll().first, isEmpty);
+    });
+
+    test('changes nothing that was there', () async {
+      final old = task('Work');
+      final plan = Routine(
+        id: 'old',
+        name: 'My week',
+        entries: [RoutineEntry(id: 'e-old', task: old)],
+      );
+      await tasks.save(old);
+      await routines.save(plan);
+      await routines.add(week());
+      expect(await tasks.watchAll().first, contains(old));
+      expect(await read('old'), plan);
     });
   });
 
