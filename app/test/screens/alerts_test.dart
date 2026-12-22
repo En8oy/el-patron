@@ -150,6 +150,24 @@ void main() {
     await closeApp(tester);
   });
 
+  testWidgets('a supervision that starts while the one before goes away still '
+      'only notifies', (tester) async {
+    await open(tester);
+    await tapOn(tester, find.text('Start'));
+    await tapOn(tester, find.text('Leave'));
+    await tester.tap(find.text('Leave').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(SupervisionScreen), findsOneWidget);
+    await tester.tap(find.text('Start'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SupervisionScreen), findsOneWidget);
+    await at(tester, 20);
+    expect(notified(), ['Ladder', 'Water']);
+    expect(device.covered, isEmpty);
+    await closeApp(tester);
+  });
+
   testWidgets('starting a simple task closes a finished supervision', (
     tester,
   ) async {

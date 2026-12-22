@@ -21,6 +21,7 @@ import 'supervision_run.dart';
 
 const _pageWidth = 640.0;
 
+/// Opens the supervision of [task], which has to have one.
 ///
 /// It takes the place of one that is on top, which has to be finished.
 void openSupervision(
@@ -71,7 +72,7 @@ class _SupervisionScreenState extends State<SupervisionScreen>
     with WidgetsBindingObserver {
   SupervisionRun? _run;
 
-  /// Null once this one finished: another one may be running.
+  /// Null once this one ended: another one may be running.
   ValueNotifier<bool>? _supervising;
 
   @override
@@ -100,7 +101,10 @@ class _SupervisionScreenState extends State<SupervisionScreen>
   }
 
   void _tellFinished() {
-    if (_run!.view.value.result == null) return;
+    if (_run!.view.value.result != null) _tellEnded();
+  }
+
+  void _tellEnded() {
     _supervising?.value = false;
     _supervising = null;
   }
@@ -135,6 +139,8 @@ class _SupervisionScreenState extends State<SupervisionScreen>
       if (!mounted) return;
       if (!leaves) return run.stay();
       run.close();
+      // Not when this page is gone: another one may have started by then.
+      _tellEnded();
     }
     Navigator.pop(context);
   }
