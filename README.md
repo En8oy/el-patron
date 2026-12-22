@@ -19,9 +19,8 @@ characters.
   you first. Language and appearance stay on each device.
 - You can delete your account, with everything in it, from Settings.
 
-There is no hosted server yet: for now the app uses a Supabase that runs on your
-own PC. [Setting up the hosted project](docs/supabase-setup.md) lists what is
-missing.
+The app talks to the project's hosted Supabase.
+[Setting up the hosted project](docs/supabase-setup.md) says how it was set up.
 
 ## Run it from source
 
@@ -36,7 +35,19 @@ platform needs:
 - **Windows:** Visual Studio with the "Desktop development with C++" workload.
 - **Android:** the Android SDK and JDK 17, and a phone with USB debugging on.
 
-The local server also needs [Docker](https://docs.docker.com/get-started/get-docker/),
+Then, from the `app` folder:
+
+```sh
+flutter pub get
+flutter run -d linux
+```
+
+Use `-d windows`, or the id that `flutter devices` shows.
+
+### Against a local server
+
+To try changes to the server without touching the hosted one, run Supabase on
+your PC. It needs [Docker](https://docs.docker.com/get-started/get-docker/),
 running, and [Node.js](https://nodejs.org/), for `npx`. Start it from the root of
 the repository. The first time it downloads several images.
 
@@ -48,14 +59,11 @@ npx supabase@3.7.0 status    # shows the publishable key
 Then, from the `app` folder, with that key, which begins with `sb_publishable_`:
 
 ```sh
-flutter pub get
-flutter run -d linux --dart-define=SUPABASE_KEY=<publishable key>
+flutter run -d linux --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_KEY=<publishable key>
 ```
 
-Use `-d windows`, or the id that `flutter devices` shows. The app looks for the
-server at `http://127.0.0.1:54321`, and `--dart-define=SUPABASE_URL=...` gives it
-another address. On an Android phone or emulator that address is the device
-itself, so send its port to your PC first:
+On an Android phone or emulator that address is the device itself, so send its
+port to your PC first:
 
 ```sh
 adb reverse tcp:54321 tcp:54321
