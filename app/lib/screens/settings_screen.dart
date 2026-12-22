@@ -11,7 +11,9 @@ import '../components/single_write.dart';
 import '../data/settings_repository.dart';
 import '../domain/appearance.dart';
 import '../domain/language.dart';
+import '../domain/look.dart';
 import '../l10n/texts.dart';
+import '../theme/palette.dart';
 
 /// The choices kept on this device. Each one is saved at once.
 class SettingsScreen extends StatefulWidget {
@@ -49,6 +51,74 @@ class SettingsScreenState extends State<SettingsScreen> with SingleWrite {
     () => widget.settings.setAppearance(appearance),
   );
 
+  Future<void> _chooseStyle(PatronStyle style) =>
+      write(context.texts.styleNotSaved, () => widget.settings.setStyle(style));
+
+  Future<void> _chooseMainColor(PatronColor? color) => write(
+    context.texts.colorNotSaved,
+    () => widget.settings.setMainColor(color),
+  );
+
+  Future<void> _chooseAccentColor(PatronColor? color) => write(
+    context.texts.colorNotSaved,
+    () => widget.settings.setAccentColor(color),
+  );
+
+  /// The original color of the style, and each color with its spot.
+  List<Choice<PatronColor?>> _colorChoices(AppTexts texts) => [
+    Choice(null, texts.originalColor),
+    for (final color in PatronColor.values)
+      Choice(color, switch (color) {
+        PatronColor.red => texts.colorRed,
+        PatronColor.orange => texts.colorOrange,
+        PatronColor.yellow => texts.colorYellow,
+        PatronColor.green => texts.colorGreen,
+        PatronColor.turquoise => texts.colorTurquoise,
+        PatronColor.blue => texts.colorBlue,
+        PatronColor.purple => texts.colorPurple,
+        PatronColor.pink => texts.colorPink,
+        PatronColor.gray => texts.colorGray,
+      }, spot: swatchOf(color)),
+  ];
+
+  Widget _lookPickers(BuildContext context, Look look) {
+    final texts = context.texts;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 24,
+      children: [
+        ChoicePicker<PatronStyle>(
+          label: texts.style,
+          choices: [
+            for (final style in PatronStyle.values)
+              Choice(style, switch (style) {
+                PatronStyle.comic => texts.styleComic,
+                PatronStyle.pixel => texts.stylePixel,
+                PatronStyle.neon => texts.styleNeon,
+                PatronStyle.elegant => texts.styleElegant,
+              }),
+          ],
+          value: look.style,
+          onChanged: _chooseStyle,
+        ),
+        ChoicePicker<PatronColor?>(
+          key: const ValueKey('main color'),
+          label: texts.mainColor,
+          choices: _colorChoices(texts),
+          value: look.main,
+          onChanged: _chooseMainColor,
+        ),
+        ChoicePicker<PatronColor?>(
+          key: const ValueKey('button color'),
+          label: texts.buttonColor,
+          choices: _colorChoices(texts),
+          value: look.accent,
+          onChanged: _chooseAccentColor,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final texts = context.texts;
@@ -65,6 +135,13 @@ class SettingsScreenState extends State<SettingsScreen> with SingleWrite {
               account: widget.account,
               now: widget.now,
               onSignInAgain: widget.onSignInAgain,
+            ),
+            SettingBuilder(
+              watch: widget.settings.watchLook,
+              loading: const SizedBox.shrink(),
+              // Null when it cannot be read.
+              builder: (context, look) =>
+                  _lookPickers(context, look ?? const Look()),
             ),
             SettingBuilder(
               watch: widget.settings.watchLanguage,

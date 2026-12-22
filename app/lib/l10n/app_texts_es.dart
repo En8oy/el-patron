@@ -1607,7 +1607,7 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get signingOut =>
-      'Los datos de tu cuenta se borrarán de este dispositivo. Siguen en tu cuenta, y tus otros dispositivos siguen con la sesión abierta. El idioma y la apariencia se quedan.';
+      'Los datos de tu cuenta se borrarán de este dispositivo. Siguen en tu cuenta, y tus otros dispositivos siguen con la sesión abierta. El idioma, el estilo, los colores y la apariencia se quedan.';
 
   @override
   String changesWouldBeLost(int count) {
@@ -1682,4 +1682,61 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get saveAsNew => 'Guardar como nueva';
+
+  @override
+  String get style => 'Estilo';
+
+  @override
+  String get mainColor => 'Color principal';
+
+  @override
+  String get buttonColor => 'Color de los botones';
+
+  @override
+  String get styleComic => 'Cómic';
+
+  @override
+  String get stylePixel => 'Pixel art';
+
+  @override
+  String get styleNeon => 'Neón';
+
+  @override
+  String get styleElegant => 'Elegante';
+
+  @override
+  String get originalColor => 'Original';
+
+  @override
+  String get colorRed => 'Rojo';
+
+  @override
+  String get colorOrange => 'Naranja';
+
+  @override
+  String get colorYellow => 'Amarillo';
+
+  @override
+  String get colorGreen => 'Verde';
+
+  @override
+  String get colorTurquoise => 'Turquesa';
+
+  @override
+  String get colorBlue => 'Azul';
+
+  @override
+  String get colorPurple => 'Morado';
+
+  @override
+  String get colorPink => 'Rosa';
+
+  @override
+  String get colorGray => 'Gris';
+
+  @override
+  String get styleNotSaved => 'El estilo no se guardó';
+
+  @override
+  String get colorNotSaved => 'El color no se guardó';
 }

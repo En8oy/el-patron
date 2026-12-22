@@ -6,6 +6,7 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 import 'account/account.dart';
 import 'config.dart';
+import 'components/screen_band.dart';
 import 'components/setting_builder.dart';
 import 'data/database.dart';
 import 'data/routine_repository.dart';
@@ -13,11 +14,13 @@ import 'data/settings_repository.dart';
 import 'data/task_repository.dart';
 import 'domain/appearance.dart';
 import 'domain/language.dart';
+import 'domain/look.dart';
 import 'l10n/texts.dart';
 import 'screens/home_screen.dart';
 import 'screens/opening_failed_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'theme.dart';
+import 'theme/style_details.dart';
 
 /// The whole app: its theme, its navigation and the data it shows, which needs
 /// an account.
@@ -74,29 +77,50 @@ class _ElPatronAppState extends State<ElPatronApp> {
     unawaited(_openAccount());
   }
 
+  // The look first, so that the ground has it while the rest is read.
   @override
   Widget build(BuildContext context) => SettingBuilder(
-    watch: _settings.watchLanguage,
+    watch: _settings.watchLook,
     loading: const _Background(),
-    builder: (context, language) => SettingBuilder(
-      watch: _settings.watchAppearance,
-      loading: const _Background(),
-      builder: (context, appearance) => ValueListenableBuilder(
-        valueListenable: widget.account.state,
-        builder: (context, account, _) => _opening == _Opening.running
-            ? const _Background()
-            : _app(language, appearance, account),
-      ),
-    ),
+    builder: (context, chosen) {
+      // Null when it cannot be read.
+      final look = chosen ?? const Look();
+      final background = _Background(look);
+      return SettingBuilder(
+        watch: _settings.watchLanguage,
+        loading: background,
+        builder: (context, language) => SettingBuilder(
+          watch: _settings.watchAppearance,
+          loading: background,
+          builder: (context, appearance) => ValueListenableBuilder(
+            valueListenable: widget.account.state,
+            builder: (context, account, _) => _opening == _Opening.running
+                ? background
+                : _app(look, language, appearance, account),
+          ),
+        ),
+      );
+    },
   );
 
   Widget _app(
+    Look look,
+    AppLanguage? language,
+    Appearance? appearance,
+    AccountState account,
+  ) => StyleScope(
+    details: detailsOf(look.style),
+    child: _shadApp(look, language, appearance, account),
+  );
+
+  Widget _shadApp(
+    Look look,
     AppLanguage? language,
     Appearance? appearance,
     AccountState account,
   ) => ShadApp(
     // Another app when the person comes or goes, so that no page or dialog of
-    // the one before stays open.
+    // the one before stays open. The look does not change it: pages stay.
     key: ValueKey((_opening, account is SignedOut)),
     title: appName,
     themeMode: switch (appearance) {
@@ -104,8 +128,8 @@ class _ElPatronAppState extends State<ElPatronApp> {
       Appearance.light => ThemeMode.light,
       Appearance.dark => ThemeMode.dark,
     },
-    theme: patronTheme(Brightness.light),
-    darkTheme: patronTheme(Brightness.dark),
+    theme: patronTheme(Brightness.light, look),
+    darkTheme: patronTheme(Brightness.dark, look),
     // Null follows the system.
     locale: language == null ? null : Locale(language.code),
     // The first one is for systems in any other language.
@@ -113,6 +137,11 @@ class _ElPatronAppState extends State<ElPatronApp> {
       for (final language in AppLanguage.values) Locale(language.code),
     ],
     localizationsDelegates: const [AppTexts.delegate],
+    // Where no band is behind the status bar, its icons suit the ground.
+    builder: (context, child) => StatusBarIcons(
+      over: ShadTheme.of(context).colorScheme.background,
+      child: child!,
+    ),
     home: switch ((_opening, account)) {
       (_Opening.failed, _) => OpeningFailedScreen(onTryAgain: _tryAgain),
       (_, SignedOut()) => SignInScreen(
@@ -135,12 +164,19 @@ class _ElPatronAppState extends State<ElPatronApp> {
 
 /// Only the background, so that no text shows in the wrong language.
 class _Background extends StatelessWidget {
-  const _Background();
+  const _Background([this.look = const Look()]);
+
+  final Look look;
 
   @override
-  Widget build(BuildContext context) => ColoredBox(
-    color: patronTheme(MediaQuery.platformBrightnessOf(context))
-        .colorScheme
-        .background,
-  );
+  Widget build(BuildContext context) {
+    final color = patronTheme(
+      MediaQuery.platformBrightnessOf(context),
+      look,
+    ).colorScheme.background;
+    return StatusBarIcons(
+      over: color,
+      child: ColoredBox(color: color),
+    );
+  }
 }

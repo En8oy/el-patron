@@ -1160,7 +1160,7 @@
   "signOut": "Sign out",
   "deleteAccount": "Delete account",
   "signOutQuestion": "Sign out?",
-  "signingOut": "The data of your account will be deleted from this device. It stays in your account, and your other devices stay signed in. Language and appearance stay.",
+  "signingOut": "The data of your account will be deleted from this device. It stays in your account, and your other devices stay signed in. Language, style, colors and appearance stay.",
   "changesWouldBeLost": "{count, plural, =1{1 change could not be sent, and it would be lost.} other{{count} changes could not be sent, and they would be lost.}}",
   "@changesWouldBeLost": {
     "placeholders": {
@@ -1210,5 +1210,24 @@
       "routine": {"type": "String"}
     }
   },
-  "saveAsNew": "Save as new"
+  "saveAsNew": "Save as new",
+  "style": "Style",
+  "mainColor": "Main color",
+  "buttonColor": "Button color",
+  "styleComic": "Comic",
+  "stylePixel": "Pixel art",
+  "styleNeon": "Neon",
+  "styleElegant": "Elegant",
+  "originalColor": "Original",
+  "colorRed": "Red",
+  "colorOrange": "Orange",
+  "colorYellow": "Yellow",
+  "colorGreen": "Green",
+  "colorTurquoise": "Turquoise",
+  "colorBlue": "Blue",
+  "colorPurple": "Purple",
+  "colorPink": "Pink",
+  "colorGray": "Gray",
+  "styleNotSaved": "The style was not saved",
+  "colorNotSaved": "The color was not saved"
 }

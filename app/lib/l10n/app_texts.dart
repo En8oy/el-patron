@@ -2545,7 +2545,7 @@ abstract class AppTexts {
   /// No description provided for @signingOut.
   ///
   /// In en, this message translates to:
-  /// **'The data of your account will be deleted from this device. It stays in your account, and your other devices stay signed in. Language and appearance stay.'**
+  /// **'The data of your account will be deleted from this device. It stays in your account, and your other devices stay signed in. Language, style, colors and appearance stay.'**
   String get signingOut;
 
   /// No description provided for @changesWouldBeLost.
@@ -2643,6 +2643,120 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Save as new'**
   String get saveAsNew;
+
+  /// No description provided for @style.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get style;
+
+  /// No description provided for @mainColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Main color'**
+  String get mainColor;
+
+  /// No description provided for @buttonColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Button color'**
+  String get buttonColor;
+
+  /// No description provided for @styleComic.
+  ///
+  /// In en, this message translates to:
+  /// **'Comic'**
+  String get styleComic;
+
+  /// No description provided for @stylePixel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel art'**
+  String get stylePixel;
+
+  /// No description provided for @styleNeon.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon'**
+  String get styleNeon;
+
+  /// No description provided for @styleElegant.
+  ///
+  /// In en, this message translates to:
+  /// **'Elegant'**
+  String get styleElegant;
+
+  /// No description provided for @originalColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get originalColor;
+
+  /// No description provided for @colorRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get colorRed;
+
+  /// No description provided for @colorOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get colorOrange;
+
+  /// No description provided for @colorYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow'**
+  String get colorYellow;
+
+  /// No description provided for @colorGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get colorGreen;
+
+  /// No description provided for @colorTurquoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Turquoise'**
+  String get colorTurquoise;
+
+  /// No description provided for @colorBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get colorBlue;
+
+  /// No description provided for @colorPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get colorPurple;
+
+  /// No description provided for @colorPink.
+  ///
+  /// In en, this message translates to:
+  /// **'Pink'**
+  String get colorPink;
+
+  /// No description provided for @colorGray.
+  ///
+  /// In en, this message translates to:
+  /// **'Gray'**
+  String get colorGray;
+
+  /// No description provided for @styleNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The style was not saved'**
+  String get styleNotSaved;
+
+  /// No description provided for @colorNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The color was not saved'**
+  String get colorNotSaved;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

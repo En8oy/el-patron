@@ -8,7 +8,9 @@ import 'package:el_patron/components/heading.dart';
 import 'package:el_patron/components/screen_band.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/routine_repository.dart';
+import 'package:el_patron/data/settings_repository.dart';
 import 'package:el_patron/data/task_repository.dart';
+import 'package:el_patron/domain/look.dart';
 import 'package:el_patron/domain/routine.dart';
 import 'package:el_patron/domain/schedule.dart';
 import 'package:el_patron/domain/task.dart';
@@ -323,6 +325,50 @@ void main() {
       },
     );
   });
+
+  // Looks whose band and ground take different icons.
+  for (final (mode, look, overBand, overGround) in const [
+    (
+      Brightness.light,
+      Look(style: PatronStyle.pixel),
+      Brightness.light,
+      Brightness.dark,
+    ),
+    (
+      Brightness.dark,
+      Look(main: PatronColor.yellow),
+      Brightness.dark,
+      Brightness.light,
+    ),
+  ]) {
+    testWholeApp('the status bar icons suit what is behind them in $mode', (
+      tester,
+    ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = mode;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      tester.view.padding = const FakeViewPadding(top: 32);
+      final settings = SettingsRepository(db);
+      await tester.runAsync(() => settings.setStyle(look.style));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => settings.setMainColor(look.main));
+      await tester.pumpAndSettle();
+      Brightness? icons() => SystemChrome.latestStyle?.statusBarIconBrightness;
+
+      await goTo(tester, 'Settings');
+      expect(icons(), overBand);
+      final page = find.descendant(
+        of: find.byType(SettingsScreen),
+        matching: find.byType(SingleChildScrollView),
+      );
+      await tester.drag(page, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      expect(tester.getBottomLeft(find.byType(ScreenBand)).dy, lessThan(0));
+      expect(icons(), overGround);
+      await tester.drag(page, const Offset(0, 600));
+      await tester.pumpAndSettle();
+      expect(icons(), overBand);
+    });
+  }
 
   testWidgets('says so when the database cannot be opened', (tester) async {
     setView(tester);

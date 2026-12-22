@@ -102,18 +102,8 @@ class ScreenBand extends StatelessWidget {
           onPressed: action.onPressed,
         ),
     ];
-    final icons = contrast(_black, band) >= contrast(_white, band)
-        ? Brightness.dark
-        : Brightness.light;
-    return AnnotatedRegion(
-      // Only the status bar, which the band is behind.
-      value: SystemUiOverlayStyle(
-        statusBarIconBrightness: icons,
-        // The same for iOS, which asks for the brightness of the bar.
-        statusBarBrightness: icons == Brightness.dark
-            ? Brightness.light
-            : Brightness.dark,
-      ),
+    return StatusBarIcons(
+      over: band,
       child: CustomPaint(
         foregroundPainter: switch (details.bandEdge) {
           BandEdge.squares => _SquaresPainter(band),
@@ -157,6 +147,33 @@ class ScreenBand extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Gives the status bar icons that read [over] a color, where [child] is behind
+/// it. The innermost one there wins.
+class StatusBarIcons extends StatelessWidget {
+  const StatusBarIcons({super.key, required this.over, required this.child});
+
+  final Color over;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final icons = contrast(_black, over) >= contrast(_white, over)
+        ? Brightness.dark
+        : Brightness.light;
+    return AnnotatedRegion(
+      // Only the status bar.
+      value: SystemUiOverlayStyle(
+        statusBarIconBrightness: icons,
+        // The same for iOS, which asks for the brightness of the bar.
+        statusBarBrightness: icons == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
+      child: child,
     );
   }
 }

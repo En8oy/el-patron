@@ -2,15 +2,19 @@ import 'package:collection/collection.dart';
 
 import '../domain/appearance.dart';
 import '../domain/language.dart';
+import '../domain/look.dart';
 import 'database.dart';
 
 const _language = 'language';
 const _appearance = 'appearance';
+const _style = 'style';
+const _mainColor = 'main_color';
+const _accentColor = 'accent_color';
 
 /// The choices kept on this device, which are never synced.
 ///
-/// Each one is null while it follows the system. A value that this version does
-/// not know counts as none.
+/// A value that this version does not know counts as none. The language and the
+/// appearance are null while they follow the system.
 class SettingsRepository {
   SettingsRepository(this._db);
 
@@ -30,6 +34,37 @@ class SettingsRepository {
   /// Null goes back to following the system.
   Future<void> setAppearance(Appearance? appearance) =>
       _set(_appearance, appearance?.code);
+
+  /// Emits only when the look changes.
+  Stream<Look> watchLook() =>
+      (_db.select(_db.deviceSettings)
+            ..where((s) => s.key.isIn([_style, _mainColor, _accentColor])))
+          .watch()
+          .map((rows) {
+            final codes = {for (final row in rows) row.key: row.value};
+            PatronColor? color(String key) => PatronColor.values
+                .firstWhereOrNull((c) => c.code == codes[key]);
+            return Look(
+              style:
+                  PatronStyle.values.firstWhereOrNull(
+                    (s) => s.code == codes[_style],
+                  ) ??
+                  PatronStyle.comic,
+              main: color(_mainColor),
+              accent: color(_accentColor),
+            );
+          })
+          .distinct();
+
+  Future<void> setStyle(PatronStyle style) => _set(_style, style.code);
+
+  /// Null goes back to the color of the style.
+  Future<void> setMainColor(PatronColor? color) =>
+      _set(_mainColor, color?.code);
+
+  /// Null goes back to the color of the style.
+  Future<void> setAccentColor(PatronColor? color) =>
+      _set(_accentColor, color?.code);
 
   Stream<String?> _watch(String key) => (_db.select(
     _db.deviceSettings,

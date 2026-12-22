@@ -1,15 +1,30 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show LazyDatabase, TableUpdate;
+import 'package:drift/drift.dart'
+    show
+        LazyDatabase,
+        QueryExecutor,
+        QueryInterceptor,
+        ApplyInterceptor,
+        TableUpdate;
 import 'package:drift/native.dart';
+import 'package:el_patron/account/account.dart';
+import 'package:el_patron/components/account_section.dart';
 import 'package:el_patron/components/choice_picker.dart';
+import 'package:el_patron/components/screen_band.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/settings_repository.dart';
 import 'package:el_patron/domain/appearance.dart';
 import 'package:el_patron/domain/language.dart';
+import 'package:el_patron/domain/look.dart';
+import 'package:el_patron/screens/library_screen.dart';
+import 'package:el_patron/screens/sign_in_screen.dart';
 import 'package:el_patron/theme.dart';
+import 'package:el_patron/theme/palette.dart';
+import 'package:el_patron/theme/style_details.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../components/harness.dart';
@@ -23,11 +38,41 @@ const spanish = Locale('es', 'MX');
 /// A language the app will never speak.
 const unknown = Locale('xx');
 
+/// Keeps the reads of the language waiting until [answer].
+class _SlowLanguage extends QueryInterceptor {
+  final _gate = Completer<void>();
+
+  /// Whether the language has been read for.
+  bool asked = false;
+
+  void answer() {
+    if (!_gate.isCompleted) _gate.complete();
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    if (args.contains('language')) {
+      asked = true;
+      await _gate.future;
+    }
+    return executor.runSelect(statement, args);
+  }
+}
+
 /// The item of the navigation bar for the section with this key name.
 Finder item(String section) => find.byKey(ValueKey('go to $section'));
 
 void main() {
-  setUpAll(loadTitleFont);
+  setUpAll(() async {
+    for (final style in PatronStyle.values) {
+      await loadTitleFont(style);
+      await loadBodyFont(style);
+    }
+  });
 
   late AppDatabase db;
   late SettingsRepository settings;
@@ -39,8 +84,8 @@ void main() {
   tearDown(() => db.close());
 
   /// Opens the app on [db].
-  Future<void> open(WidgetTester tester) async {
-    await tester.pumpWidget(signedInApp(db));
+  Future<void> open(WidgetTester tester, {Account? account}) async {
+    await tester.pumpWidget(signedInApp(db, account: account));
     await tester.pumpAndSettle();
   }
 
@@ -310,5 +355,283 @@ void main() {
         semantics.dispose();
       },
     );
+  }
+
+  const chosen = Look(
+    style: PatronStyle.pixel,
+    main: PatronColor.purple,
+    accent: PatronColor.yellow,
+  );
+
+  const mainColor = ValueKey('main color');
+  const buttonColor = ValueKey('button color');
+  final styles = find.byType(ChoicePicker<PatronStyle>);
+
+  /// The option called [name] of the [picker].
+  Finder optionIn(Finder picker, String name) =>
+      find.descendant(of: picker, matching: find.text(name));
+
+  /// The names of the chosen options of the three pickers of the look.
+  List<String> chosenLook(WidgetTester tester) => [
+    for (final picker in [
+      styles,
+      find.byKey(mainColor),
+      find.byKey(buttonColor),
+    ])
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.descendant(
+                of: picker,
+                matching: find.byWidgetPredicate(
+                  (widget) => widget is ShadToggle && widget.value,
+                ),
+              ),
+              matching: find.byType(Text),
+            ),
+          )
+          .data!,
+  ];
+
+  Future<void> pick(WidgetTester tester, Finder picker, String name) =>
+      tapOn(tester, optionIn(picker, name));
+
+  Future<void> save(WidgetTester tester, Look look) async {
+    // One at a time: the queries of an open app, which the next write waits
+    // for, only run while frames are pumped.
+    for (final write in [
+      () => settings.setStyle(look.style),
+      () => settings.setMainColor(look.main),
+      () => settings.setAccentColor(look.accent),
+    ]) {
+      await tester.runAsync(write);
+      await tester.pumpAndSettle();
+    }
+  }
+
+  /// The app around [inside] has the colors, the fonts and the shapes of [look].
+  void expectLook(
+    WidgetTester tester,
+    Look look, {
+    Brightness mode = Brightness.light,
+    Finder? inside,
+  }) {
+    final context = tester.element(inside ?? item('settings'));
+    final theme = ShadTheme.of(context);
+    final expected = patronTheme(mode, look);
+    expect(theme.colorScheme.background, expected.colorScheme.background);
+    expect(theme.colorScheme.band, expected.colorScheme.band);
+    expect(theme.colorScheme.primary, expected.colorScheme.primary);
+    expect(theme.textTheme.h1.fontFamily, expected.textTheme.h1.fontFamily);
+    expect(StyleScope.of(context), detailsOf(look.style));
+  }
+
+  testSettings('the look is chosen between the account and the language', (
+    tester,
+  ) async {
+    await open(tester);
+    await tapOn(tester, item('settings'));
+    final places = [
+      for (final finder in [
+        find.byType(AccountSection),
+        find.text('Style'),
+        find.text('Main color'),
+        find.text('Button color'),
+        find.text('Language'),
+      ])
+        tester.getTopLeft(finder).dy,
+    ];
+    expect(places, [...places]..sort());
+    expect(chosenLook(tester), ['Comic', 'Original', 'Original']);
+    expectLook(tester, const Look());
+  });
+
+  testSettings('choosing a look changes the app at once and stays', (
+    tester,
+  ) async {
+    await open(tester);
+    await tapOn(tester, item('settings'));
+    await pick(tester, styles, 'Pixel art');
+    expectLook(tester, const Look(style: PatronStyle.pixel));
+    await pick(tester, find.byKey(mainColor), 'Purple');
+    expectLook(
+      tester,
+      const Look(style: PatronStyle.pixel, main: PatronColor.purple),
+    );
+    await pick(tester, find.byKey(buttonColor), 'Yellow');
+    expectLook(tester, chosen);
+    expect(chosenLook(tester), ['Pixel art', 'Purple', 'Yellow']);
+
+    await close(tester);
+    await open(tester);
+    await tapOn(tester, item('settings'));
+    expectLook(tester, chosen);
+    expect(chosenLook(tester), ['Pixel art', 'Purple', 'Yellow']);
+
+    await tapOn(tester, find.text('Dark'));
+    expectLook(tester, chosen, mode: Brightness.dark);
+    expect(chosenLook(tester), ['Pixel art', 'Purple', 'Yellow']);
+  });
+
+  testSettings('the original colors can be chosen again', (tester) async {
+    await save(tester, chosen);
+    await open(tester);
+    await tapOn(tester, item('settings'));
+    await pick(tester, find.byKey(mainColor), 'Original');
+    expectLook(
+      tester,
+      const Look(style: PatronStyle.pixel, accent: PatronColor.yellow),
+    );
+    await pick(tester, find.byKey(buttonColor), 'Original');
+    expectLook(tester, const Look(style: PatronStyle.pixel));
+    expect(chosenLook(tester), ['Pixel art', 'Original', 'Original']);
+  });
+
+  testSettings('each color has a spot of it, with an outline', (tester) async {
+    await save(tester, const Look(accent: PatronColor.green));
+    await open(tester);
+    await tapOn(tester, item('settings'));
+    final colors = ShadTheme.of(tester.element(item('settings'))).colorScheme;
+    for (final (key, selected) in [
+      (mainColor, null),
+      (buttonColor, PatronColor.green),
+    ]) {
+      final picker = find.byKey(key);
+      final spots = find.descendant(
+        of: picker,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Container &&
+              widget.decoration is BoxDecoration &&
+              (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+        ),
+      );
+      expect(spots, findsNWidgets(PatronColor.values.length));
+      for (final (index, color) in PatronColor.values.indexed) {
+        final spot = spots.at(index);
+        final decoration =
+            tester.widget<Container>(spot).decoration! as BoxDecoration;
+        expect(decoration.color, swatchOf(color), reason: color.name);
+        expect(
+          decoration.border!.top.color,
+          color == selected ? colors.primaryForeground : colors.foreground,
+          reason: color.name,
+        );
+        expect(tester.getSize(spot), const Size(16, 16));
+      }
+    }
+  });
+
+  testSettings('says so when the look is not saved', (tester) async {
+    await open(tester);
+    await tapOn(tester, item('settings'));
+    await tester.runAsync(
+      () => db.customStatement(
+        'CREATE TRIGGER full BEFORE INSERT ON device_settings '
+        "BEGIN SELECT RAISE(FAIL, 'disk full'); END",
+      ),
+    );
+    for (final (picker, name, message) in [
+      (styles, 'Neon', 'The style was not saved'),
+      (find.byKey(mainColor), 'Red', 'The color was not saved'),
+      (find.byKey(buttonColor), 'Blue', 'The color was not saved'),
+    ]) {
+      await pick(tester, picker, name);
+      expect(find.text(message), findsOneWidget);
+      expect(chosenLook(tester), ['Comic', 'Original', 'Original']);
+      expectLook(tester, const Look());
+      await tester.pumpAndSettle(const Duration(seconds: 10));
+    }
+  });
+
+  testSettings(
+    'a form keeps what was typed when the look changes',
+    size: desktop,
+    (tester) async {
+      await open(tester);
+      await tapOn(tester, item('library'));
+      await tapOn(tester, find.text('Create a task'));
+      await type(tester, 'Name', 'Guitarra');
+      await save(tester, chosen);
+      expectLook(tester, chosen, inside: item('library'));
+      expect(find.byType(LibraryScreen), findsOneWidget);
+      final name = find.text('Guitarra');
+      expect(name, findsOneWidget);
+      expect(tester.widget<EditableText>(name).focusNode.hasFocus, isTrue);
+    },
+  );
+
+  testSettings('shows no other ground while it starts', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    // The language is read after the look, so that frames are drawn between.
+    final language = _SlowLanguage();
+    await tester.runAsync(() async {
+      await db.close();
+      db = AppDatabase(NativeDatabase.memory().interceptWith(language));
+      await SettingsRepository(db).setStyle(PatronStyle.neon);
+    });
+    final neon = patronTheme(
+      Brightness.dark,
+      const Look(style: PatronStyle.neon),
+    ).colorScheme.background;
+
+    await tester.pumpWidget(signedInApp(db));
+    var waited = 0;
+    for (var frame = 0; frame < 100; frame++) {
+      // Asked for, the language tells that the look has been read.
+      final read = language.asked;
+      if (find.byType(ShadApp).evaluate().isEmpty) {
+        expect(find.byType(Text), findsNothing);
+        expect(find.byType(ScreenBand), findsNothing);
+        if (read) {
+          waited++;
+          expect(
+            tester.widget<ColoredBox>(find.byType(ColoredBox)).color,
+            neon,
+          );
+        }
+      } else {
+        for (final scaffold in tester.widgetList<Scaffold>(
+          find.byType(Scaffold),
+        )) {
+          expect(scaffold.backgroundColor, neon);
+        }
+        if (find.byType(ScreenBand).evaluate().isNotEmpty) break;
+      }
+      if (waited == 3) language.answer();
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+    expect(waited, greaterThanOrEqualTo(3));
+    expect(find.byType(ScreenBand), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
+  testSettings('the sign-in screen has the chosen look', (tester) async {
+    await save(tester, chosen);
+    await open(tester, account: FakeAccount(state: const SignedOut()));
+    expectLook(tester, chosen, inside: find.byType(SignInScreen));
+  });
+
+  for (final (size, textScale, system) in inEveryLanguage([
+    (const Size(320, 568), 2.0),
+  ])) {
+    for (final style in PatronStyle.values) {
+      testSettings(
+        'the look can be chosen at ${size.width} px and $textScale text in '
+        '$system with ${style.name}',
+        system: [system],
+        size: size,
+        textScale: textScale,
+        (tester) async {
+          final semantics = tester.ensureSemantics();
+          await save(tester, Look(style: style));
+          await open(tester);
+          await tapOn(tester, item('settings'));
+          await expectFits(tester);
+          semantics.dispose();
+        },
+      );
+    }
   }
 }
