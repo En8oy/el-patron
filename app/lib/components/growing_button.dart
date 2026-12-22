@@ -44,20 +44,30 @@ class GrowingButton extends StatelessWidget {
     final theme = ShadTheme.of(context);
     final details = StyleScope.of(context);
     final primary = theme.colorScheme.primary;
+    final fill = switch (variant) {
+      ShadButtonVariant.primary => primary,
+      ShadButtonVariant.destructive => theme.colorScheme.destructive,
+      _ => null,
+    };
+    final strip = fill == null ? 0.0 : details.buttonStrip;
     final button = ConstrainedBox(
       constraints: BoxConstraints(minHeight: large ? 54 : 44),
       child: ControlFill(
-        color: switch (variant) {
-          ShadButtonVariant.primary => primary,
-          ShadButtonVariant.destructive => theme.colorScheme.destructive,
-          _ => null,
-        },
+        color: fill,
         hasStrip: true,
         builder: (context, clear) => ShadButton.raw(
           variant: variant,
           size: large ? ShadButtonSize.lg : null,
           // Zero drops the fixed height of the theme.
           height: 0,
+          // A label that wraps would reach the strip. Above too, so that it
+          // stays centered.
+          padding: strip == 0
+              ? null
+              : EdgeInsets.symmetric(
+                  horizontal: large ? 24 : 16,
+                  vertical: strip + 2,
+                ),
           backgroundColor: clear,
           hoverBackgroundColor: clear,
           foregroundColor: color,

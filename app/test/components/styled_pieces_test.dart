@@ -504,6 +504,45 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    for (final variant in [
+      ShadButtonVariant.primary,
+      ShadButtonVariant.destructive,
+    ]) {
+      testWidgets('keeps a wrapped label off the strip, ${variant.name}', (
+        tester,
+      ) async {
+        const label = 'Start the supervision of this task';
+        Future<(Rect, Rect)> wrapped(Look look) async {
+          await show(
+            tester,
+            SizedBox(
+              width: 140,
+              child: GrowingButton(
+                label: label,
+                variant: variant,
+                fills: true,
+                onPressed: nothing,
+              ),
+            ),
+            look: look,
+          );
+          return (
+            tester.getRect(find.byType(ShadButton)),
+            tester.getRect(find.text(label)),
+          );
+        }
+
+        final (button, text) = await wrapped(pixel);
+        expect(text.height, greaterThan(44), reason: 'it wraps');
+        expect(text.bottom, lessThan(button.bottom - details.buttonStrip));
+        expect(text.top - button.top, button.bottom - text.bottom);
+
+        // Without a strip, the label takes all the height, as it always has.
+        final (plain, drawn) = await wrapped(const Look());
+        expect(drawn.height, plain.height);
+      });
+    }
+
     testWidgets('reports a tap when it is on', (tester) async {
       var taps = 0;
       await show(tester, button(onPressed: () => taps++), look: pixel);
