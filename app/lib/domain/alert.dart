@@ -16,6 +16,9 @@ const _snooze = Duration(minutes: 5);
 const _maxSnoozes = 2;
 const _remembered = Duration(days: 2);
 
+/// The farthest a [DateTime] can be from the epoch.
+const _maxMilliseconds = 8640000000000000;
+
 /// Something to tell the person at a moment.
 class Alert {
   const Alert({
@@ -129,8 +132,15 @@ class AlertLog {
 
   /// The log written by [toJson]; an empty one when [text] is not one.
   factory AlertLog.fromJson(String text) {
-    DateTime moment(int milliseconds) =>
-        DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    DateTime moment(Object? milliseconds) {
+      if (milliseconds is! int ||
+          milliseconds < -_maxMilliseconds ||
+          milliseconds > _maxMilliseconds) {
+        throw const FormatException();
+      }
+      return DateTime.fromMillisecondsSinceEpoch(milliseconds);
+    }
+
     try {
       final json = jsonDecode(text);
       if (json is! Map<String, dynamic>) return const AlertLog();
@@ -140,10 +150,7 @@ class AlertLog {
             {'at': final int at, 'snoozes': final int snoozes} => _Answer(
               at: moment(at),
               snoozes: snoozes,
-              until: switch (value['until']) {
-                final int until => moment(until),
-                _ => null,
-              },
+              until: value.containsKey('until') ? moment(value['until']) : null,
             ),
             _ => throw const FormatException(),
           },
@@ -177,8 +184,13 @@ class AlertLog {
         )
       : this;
 
-  /// Each alert can be snoozed twice.
-  bool canSnooze(String id) => _snoozes(id) < _maxSnoozes;
+  /// Each alert can be snoozed twice, and not once it is done with: a late
+  /// press must not bring it back.
+  bool canSnooze(String id) {
+    final answer = _answers[id];
+    return answer == null ||
+        (answer.until != null && answer.snoozes < _maxSnoozes);
+  }
 
   /// A log without what was answered more than 2 days before [now].
   AlertLog withoutOld(DateTime now) => AlertLog._({

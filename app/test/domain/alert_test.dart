@@ -239,6 +239,17 @@ void main() {
       );
       expect(alerts.map((a) => a.id).toSet(), hasLength(alerts.length));
       expect(alerts.where((a) => a.entry.id == 'b'), hasLength(1));
+      final ofA = alerts.where((a) => a.entry.id == 'a');
+      expect(ofA.where((a) => a.reason == task).map((a) => a.at), [
+        DateTime(2027, 11, 7, 2, 30),
+        DateTime(2027, 11, 7, 3, 30),
+      ]);
+      final warnings = ofA.where((a) => a.reason == reminder);
+      // Where the clock goes back from 2:00 to 1:00 that night.
+      final repeats =
+          DateTime(2027, 11, 7).timeZoneOffset == const Duration(hours: -4) &&
+          DateTime(2027, 11, 7, 12).timeZoneOffset == const Duration(hours: -5);
+      expect(warnings, hasLength(repeats ? 1 : 2));
     });
   });
 
@@ -290,6 +301,16 @@ void main() {
       expect(twice.snooze(a, day(21, 9, 12)), same(twice));
       expect(due(twice, day(21, 9, 10)), ['b']);
       expect(due(twice, day(21, 9, 11)), ['a', 'b']);
+    });
+
+    test('does not bring an answered alert back with a snooze', () {
+      for (final log in [
+        const AlertLog().answer(a, nine),
+        const AlertLog().snooze(a, nine).answer(a, day(21, 9, 5)),
+      ]) {
+        expect(log.canSnooze(a), isFalse);
+        expect(log.snooze(a, day(21, 9, 6)), same(log));
+      }
     });
 
     test('counts the late limit from the end of the snooze', () {
@@ -344,6 +365,12 @@ void main() {
         jsonEncode({a: 1}),
         jsonEncode({
           a: {'at': 'nine', 'snoozes': 0},
+        }),
+        jsonEncode({
+          a: {'at': 9000000000000000000, 'snoozes': 0},
+        }),
+        jsonEncode({
+          a: {'at': 1, 'snoozes': 1, 'until': 'bad'},
         }),
       ]) {
         final log = AlertLog.fromJson(broken);
