@@ -106,10 +106,15 @@ class ReadRoutine extends ReadResult {
 }
 
 class NotRead extends ReadResult {
-  const NotRead(this.problems);
+  const NotRead(this.problems, {this._total});
 
   /// The first 100 at most.
   final List<FormatProblem> problems;
+
+  final int? _total;
+
+  /// How many there are in all, also those that [problems] leaves out.
+  int get total => _total ?? problems.length;
 }
 
 sealed class WriteResult {

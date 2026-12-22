@@ -302,7 +302,10 @@ void main() {
         'CREATE TRIGGER fail BEFORE INSERT ON routine_entries '
         "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
       );
-      await expectLater(routines.add(week()), throwsA(anything));
+      await expectLater(
+        routines.add(week()),
+        throwsA(predicate((error) => '$error'.contains('disk full'))),
+      );
       expect(await tasks.watchAll().first, before);
       expect(await routines.watchAll().first, isEmpty);
     });

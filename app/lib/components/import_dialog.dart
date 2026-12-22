@@ -53,14 +53,14 @@ Future<bool> askImport(
 }
 
 /// Says why a file cannot be imported.
-Future<void> showNotRead(BuildContext context, List<FormatProblem> problems) {
+Future<void> showNotRead(BuildContext context, NotRead result) {
   final texts = context.texts;
-  final more = problems.length - _shownProblems;
+  final more = result.total - _shownProblems;
   return showAppDialog<void>(
     context,
     title: texts.fileNotUsable,
     message: [
-      for (final problem in problems.take(_shownProblems))
+      for (final problem in result.problems.take(_shownProblems))
         switch (problem.issue) {
           // About the whole file: a place would not help.
           FormatIssue.notJson ||

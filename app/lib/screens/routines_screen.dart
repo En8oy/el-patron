@@ -56,6 +56,9 @@ class RoutinesScreenState extends State<RoutinesScreen>
   @override
   DateTime Function() get now => widget.now;
 
+  /// The routines of the person, as last listed.
+  List<Routine> _latest = const [];
+
   void _open(String id) {
     if (isBusy || !mounted) return;
     Navigator.push(
@@ -86,8 +89,8 @@ class RoutinesScreenState extends State<RoutinesScreen>
     if (id != null) _open(id);
   }
 
-  /// Reads a routine from a file. [others] are those the person already has.
-  Future<void> _import(List<Routine> others) async {
+  /// Reads a routine from a file.
+  Future<void> _import() async {
     final result = await write(context.texts.fileNotOpened, () async {
       final file = await widget.chooseFile();
       return file == null ? null : await readRoutineFile(file);
@@ -95,21 +98,21 @@ class RoutinesScreenState extends State<RoutinesScreen>
     if (!mounted) return;
     switch (result) {
       case ReadRoutine(:final routine):
-        await _add(routine, others);
-      case NotRead(:final problems):
-        await showNotRead(context, problems);
+        await _add(routine);
+      case final NotRead refused:
+        await showNotRead(context, refused);
       case null:
     }
   }
 
   /// Saves [routine], read from a file, if the person wants it.
-  Future<void> _add(Routine routine, List<Routine> others) async {
+  Future<void> _add(Routine routine) async {
     final id = await write(context.texts.routineNotImported, () async {
       String plain(Routine routine) => routine.name.trim().toLowerCase();
       final wanted = await askImport(
         context,
         routine,
-        nameTaken: others.any((other) => plain(other) == plain(routine)),
+        nameTaken: _latest.any((other) => plain(other) == plain(routine)),
       );
       if (!wanted) return null;
       await widget.routines.add(routine);
@@ -174,6 +177,7 @@ class RoutinesScreenState extends State<RoutinesScreen>
           );
         }
         final (:now, :routines, history: _, :playing) = data;
+        _latest = routines;
         if (routines.isEmpty) {
           return _page(
             EmptyState(
@@ -185,7 +189,7 @@ class RoutinesScreenState extends State<RoutinesScreen>
                 label: context.texts.importRoutine,
                 icon: LucideIcons.upload,
                 large: true,
-                onPressed: () => _import(routines),
+                onPressed: _import,
               ),
             ),
           );
@@ -213,7 +217,7 @@ class RoutinesScreenState extends State<RoutinesScreen>
             (
               label: context.texts.importRoutine,
               icon: LucideIcons.upload,
-              onPressed: () => _import(routines),
+              onPressed: _import,
             ),
             (
               label: context.texts.newRoutine,

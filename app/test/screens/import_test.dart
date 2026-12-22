@@ -173,6 +173,28 @@ void main() {
     },
   );
 
+  late Completer<XFile?> open;
+  testImport(
+    'sees a name taken while the chooser was open',
+    saved: ['Other'],
+    choose: () => (open = Completer<XFile?>()).future,
+    (tester) async {
+      await tapOn(tester, find.text('Import'));
+      await tester.runAsync(
+        () => routines.save(
+          const Routine(id: 'synced', name: 'My week', entries: []),
+        ),
+      );
+      await tester.pumpAndSettle();
+      open.complete(fileOf(guideExamples[2]));
+      await tester.pumpAndSettle();
+      expect(
+        says('You already have a routine with this name.'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testImport(
     'lists the first 5 problems and counts the rest',
     choose: () async => fileOf(sevenProblems),
@@ -209,19 +231,30 @@ void main() {
     );
   }
 
+  testImport(
+    'counts every problem beyond the 100 that are kept',
+    choose: () async => fileOf(
+      routineText('Broken', List.filled(150, const <String, Object>{})),
+    ),
+    (tester) async {
+      await tapOn(tester, find.text('Import'));
+      expect(says('And 145 more problems.'), findsOneWidget);
+    },
+  );
+
   var chosen = 0;
   testImport(
     'says when the file cannot be opened',
     choose: () async {
       if (chosen++ == 0) throw PlatformException(code: 'unreadable');
-      return null;
+      return myWeek();
     },
     (tester) async {
       await tapOn(tester, find.text('Import'));
       expect(find.text('The file could not be opened'), findsOneWidget);
       await tester.pumpAndSettle(const Duration(seconds: 10));
       await tapOn(tester, find.text('Import'));
-      expect(chosen, 2);
+      expect(inDialog('Import "My week"?'), findsOneWidget);
     },
   );
 
@@ -284,6 +317,11 @@ void main() {
         await expectReachableControls(tester);
         await tapOn(tester, inDialog(t.close));
         expect(find.byType(ShadDialog), findsNothing);
+
+        files = 0;
+        await tapOn(tester, find.text(t.importRoutine));
+        await tapOn(tester, inDialog(t.importRoutine));
+        expect(find.byType(RoutineScreen), findsOneWidget);
         semantics.dispose();
       },
     );

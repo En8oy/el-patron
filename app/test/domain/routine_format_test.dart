@@ -421,6 +421,13 @@ void main() {
       expect(problems.first, 'tasks: tooMany');
     });
 
+    test('keeps 100 problems and tells how many there are', () {
+      final text = jsonEncode(file(List.filled(150, {})));
+      final result = readRoutine(text) as NotRead;
+      expect(result.problems, hasLength(100));
+      expect(result.total, 150);
+    });
+
     test('that is hostile is refused without an exception', () {
       final deep = '{"name":"A","tasks":[' * 40000;
       expect(

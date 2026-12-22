@@ -21,7 +21,7 @@ class _Reader {
     }
     final name = file == null ? null : _file(file);
     return _problems.count > 0
-        ? NotRead(_problems.kept)
+        ? NotRead(_problems.kept, total: _problems.count)
         : ReadRoutine(_routine(name!));
   }
 
