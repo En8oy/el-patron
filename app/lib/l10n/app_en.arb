@@ -1445,5 +1445,17 @@
   "@renewTitle": {
     "description": "Android: a notification when the app was not opened for 12 days"
   },
-  "renewMessage": "Open El Patrón and they go on."
+  "renewMessage": "Open El Patrón and they go on.",
+  "stepOf": "Step {step} of {count}",
+  "@stepOf": {
+    "description": "Screen readers read it: where the person is in the introduction",
+    "placeholders": {
+      "step": {"type": "int"},
+      "count": {"type": "int"}
+    }
+  },
+  "skipSteps": "Skip",
+  "@skipSteps": {
+    "description": "A button that goes from the introduction to the account"
+  }
 }

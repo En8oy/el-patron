@@ -1978,4 +1978,12 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get renewMessage => 'Open El Patrón and they go on.';
+
+  @override
+  String stepOf(int step, int count) {
+    return 'Step $step of $count';
+  }
+
+  @override
+  String get skipSteps => 'Skip';
 }

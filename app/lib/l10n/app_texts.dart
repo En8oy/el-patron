@@ -3183,6 +3183,18 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Open El Patrón and they go on.'**
   String get renewMessage;
+
+  /// Screen readers read it: where the person is in the introduction
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of {count}'**
+  String stepOf(int step, int count);
+
+  /// A button that goes from the introduction to the account
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get skipSteps;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

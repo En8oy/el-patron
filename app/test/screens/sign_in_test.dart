@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:el_patron/account/account.dart';
 import 'package:el_patron/app.dart';
+import 'package:el_patron/components/boss.dart';
 import 'package:el_patron/components/problem_notice.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/sync_store.dart';
@@ -130,6 +131,13 @@ void main() {
     await type(tester, 'Password', 'password');
     await tapText(tester, 'Create account');
   }
+
+  testSignIn('shows the boss, and keeps its fields', (tester) async {
+    expect(find.byType(Boss), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(field('Email'), findsOneWidget);
+    expect(field('Password'), findsOneWidget);
+  });
 
   group('the whole path in Spanish', () {
     testSignIn('creating an account', locale: spanish, (tester) async {

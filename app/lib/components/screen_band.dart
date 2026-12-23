@@ -33,6 +33,7 @@ class ScreenBand extends StatelessWidget {
     this.subtitle,
     this.actions = const [],
     this.onBack,
+    this.above = const [],
     this.maxWidth = maxContentWidth,
   });
 
@@ -50,6 +51,9 @@ class ScreenBand extends StatelessWidget {
 
   /// Shows a back button. Leave it out when the screen has another way back.
   final VoidCallback? onBack;
+
+  /// What goes above the title, from side to side.
+  final List<Widget> above;
 
   final double maxWidth;
 
@@ -133,6 +137,8 @@ class ScreenBand extends StatelessWidget {
                   22 + details.bandExtraPadding,
                 ),
                 child: Column(
+                  // For a band made higher than what it has.
+                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 12,
                   children: [
@@ -142,6 +148,7 @@ class ScreenBand extends StatelessWidget {
                         icon: LucideIcons.arrowLeft,
                         onPressed: onBack!,
                       ),
+                    ...above,
                     if (status == null) ...[
                       _beside(heading, buttons),
                       ?about,

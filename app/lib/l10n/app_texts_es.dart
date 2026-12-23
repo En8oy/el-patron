@@ -1990,4 +1990,12 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get renewMessage => 'Abre El Patrón y siguen llegando.';
+
+  @override
+  String stepOf(int step, int count) {
+    return 'Paso $step de $count';
+  }
+
+  @override
+  String get skipSteps => 'Saltar';
 }

@@ -524,5 +524,7 @@
   "alertsAgainChannel": "Alertas que regresan, sin sonido",
   "noticesChannel": "Alertas como notificación",
   "renewTitle": "Tus alertas se acaban en 2 días",
-  "renewMessage": "Abre El Patrón y siguen llegando."
+  "renewMessage": "Abre El Patrón y siguen llegando.",
+  "stepOf": "Paso {step} de {count}",
+  "skipSteps": "Saltar"
 }
