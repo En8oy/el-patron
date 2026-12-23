@@ -98,7 +98,20 @@ void main() {
       await open(tester, size: size);
       expect(tester.getRect(footer), place);
     });
+  }
 
+  testWidgets('says the subtitle beside the boss without a content', (
+    tester,
+  ) async {
+    await open(tester, size: _wide, contents: 0);
+    expect(tester.getRect(boss).right, lessThan(600));
+    expect(
+      tester.getRect(find.text('What he says about it.')).left,
+      greaterThan(600),
+    );
+  });
+
+  for (final size in [_small, _phone]) {
     testWidgets('gives the band the whole of $size without a content', (
       tester,
     ) async {
@@ -116,7 +129,7 @@ void main() {
       final skip = tester.getRect(find.text('Skip'));
       expect(skip.top, lessThan(80));
       await open(tester, size: size);
-      expect(tester.getRect(find.text('Skip')).top, skip.top);
+      expect(tester.getRect(find.text('Skip')), skip);
     }
   });
 

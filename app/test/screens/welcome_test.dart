@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:el_patron/account/account.dart';
 import 'package:el_patron/alerts/alert_options.dart';
 import 'package:el_patron/app.dart';
 import 'package:el_patron/components/device_setup.dart';
+import 'package:el_patron/components/problem_notice.dart';
 import 'package:el_patron/components/step_progress.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/settings_repository.dart';
@@ -125,6 +128,97 @@ void main() {
     expect(await seen(tester), isTrue);
     await tapOn(tester, find.text(t.back));
     expectStep(tester, 2, 4);
+  });
+
+  for (final (name, size) in [
+    ('a phone', const Size(390, 844)),
+    ('a wide window', const Size(1200, 800)),
+  ]) {
+    testWelcome('the buttons stay in place and focused on $name', (
+      tester,
+    ) async {
+      setView(tester, size: size);
+      await open(tester);
+      final nextButton = find.text(t.next);
+      final skip = find.text(t.skipSteps);
+      final places = (tester.getRect(nextButton), tester.getRect(skip));
+      final focus = Focus.of(tester.element(nextButton))..requestFocus();
+      await tester.pump();
+      await next(tester);
+      expect((tester.getRect(nextButton), tester.getRect(skip)), places);
+      expect(focus.hasFocus, isTrue);
+      await next(tester);
+      expect((tester.getRect(nextButton), tester.getRect(skip)), places);
+    });
+  }
+
+  testWelcome('turning a large phone keeps what was allowed', (tester) async {
+    final permissions = FakePermissions()..lacking = [AlertPermission.battery];
+    options = AlertOptions(permissions: permissions);
+    setView(tester, size: const Size(412, 915));
+    await open(tester);
+    await next(tester);
+    await next(tester);
+    permissions.lacking = [];
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.text(t.allowed), findsOneWidget);
+    tester.view.physicalSize = const Size(915, 412);
+    await tester.pumpAndSettle();
+    expect(find.text(t.allowed), findsOneWidget);
+    tester.view.physicalSize = const Size(412, 915);
+    await tester.pumpAndSettle();
+    expect(find.text(t.allowed), findsOneWidget);
+  });
+
+  testWelcome('turning a large phone keeps the field being typed', (
+    tester,
+  ) async {
+    setView(tester, size: const Size(412, 915));
+    await open(tester);
+    await tapOn(tester, find.text(t.skipSteps));
+    await type(tester, t.email, 'ana@');
+    expect(hasFocus(tester, t.email), isTrue);
+    tester.view.physicalSize = const Size(915, 412);
+    await tester.pumpAndSettle();
+    expect(textIn(tester, t.email), 'ana@');
+    expect(hasFocus(tester, t.email), isTrue);
+    // The keyboard is still up.
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
+  testWelcome('back waits for the answer of the sign-in', (tester) async {
+    final auth = FakeAuthApi(FakeAccounts(), FakeSessionFile())
+      ..answer = Completer();
+    await tester.pumpWidget(
+      testApp(
+        home: WelcomeScreen(
+          settings: SettingsRepository(db),
+          options: options,
+          auth: auth,
+          now: DateTime.now,
+          emailCodes: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text(t.skipSteps));
+    await type(tester, t.email, 'ana@example.com');
+    await type(tester, t.password, 'wrong');
+    await tapOn(tester, find.text(t.signIn));
+    await tapOn(tester, find.text(t.back));
+    expect(signIn, findsOneWidget);
+    auth.answer!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(ProblemNotice), findsOneWidget);
+    await tapOn(tester, find.text(t.back));
+    expect(signIn, findsNothing);
   });
 
   testWelcome('has three steps without a device to set up', (tester) async {

@@ -15,7 +15,7 @@ const _lowWindow = 640.0;
 /// A page where El Patrón, on the band, says the [title], and a short column of
 /// [children] that goes with it: below on a phone, beside in a wide window. For
 /// what is shown before the sections of the app.
-class BossPage extends StatelessWidget {
+class BossPage extends StatefulWidget {
   const BossPage({
     super.key,
     this.scrollKey,
@@ -54,45 +54,68 @@ class BossPage extends StatelessWidget {
   /// Stays at the bottom while the rest scrolls.
   final Widget? footer;
 
-  /// Without any, the band takes their place.
+  /// Without any, the band takes their place on a phone, and the [subtitle] does
+  /// in a wide window.
   final List<Widget> children;
+
+  @override
+  State<BossPage> createState() => _BossPageState();
+}
+
+class _BossPageState extends State<BossPage> {
+  /// Takes the children from one layout to the other as they are when the
+  /// window changes, as when a phone is turned.
+  final _content = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
     final window = MediaQuery.sizeOf(context);
     final wide = window.width >= wideWindow;
+    final theme = ShadTheme.of(context);
     final band = _band(context, wide: wide, low: window.height < _lowWindow);
     final column = SafeArea(
       top: wide,
-      bottom: footer == null,
+      bottom: widget.footer == null,
       child: PageColumn(
         maxWidth: narrowPageWidth,
         padding: const EdgeInsets.all(24),
         child: Column(
+          key: _content,
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 16,
-          children: children,
+          children: [
+            if (_saysBeside(wide))
+              Text(
+                widget.subtitle!,
+                style: theme.textTheme.h3.copyWith(
+                  color: theme.colorScheme.foreground,
+                ),
+              ),
+            ...widget.children,
+          ],
         ),
       ),
     );
     return Scaffold(
-      backgroundColor: ShadTheme.of(context).colorScheme.background,
-      body: children.isEmpty
-          ? _aboveFooter(_AsHigh(key: scrollKey, child: band))
+      backgroundColor: theme.colorScheme.background,
+      body: widget.children.isEmpty && !wide
+          ? _aboveFooter(_AsHigh(key: widget.scrollKey, child: band))
           : wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: _AsHigh(child: band)),
                 Expanded(
-                  child: _aboveFooter(_AsHigh(key: scrollKey, child: column)),
+                  child: _aboveFooter(
+                    _AsHigh(key: widget.scrollKey, child: column),
+                  ),
                 ),
               ],
             )
           : _aboveFooter(
               SingleChildScrollView(
-                key: scrollKey,
+                key: widget.scrollKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [band, column],
@@ -102,7 +125,11 @@ class BossPage extends StatelessWidget {
     );
   }
 
-  Widget _aboveFooter(Widget child) => footer == null
+  /// Whether the subtitle takes the place of the children, beside the band.
+  bool _saysBeside(bool wide) =>
+      wide && widget.children.isEmpty && widget.subtitle != null;
+
+  Widget _aboveFooter(Widget child) => widget.footer == null
       ? child
       : Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,7 +141,7 @@ class BossPage extends StatelessWidget {
               child: PageColumn(
                 maxWidth: narrowPageWidth,
                 padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                child: footer!,
+                child: widget.footer!,
               ),
             ),
             Expanded(child: child),
@@ -123,19 +150,22 @@ class BossPage extends StatelessWidget {
 
   Widget _band(BuildContext context, {required bool wide, required bool low}) {
     final texts = context.texts;
-    final shown = low ? null : pose;
+    final shown = low ? null : widget.pose;
     final size = switch ((low, shown)) {
       (true, _) => 96.0,
       (_, null) => wide ? 240.0 : 120.0,
       _ when wide => 320.0,
-      _ => children.isEmpty ? 240.0 : 180.0,
+      _ => widget.children.isEmpty ? 240.0 : 180.0,
     };
     return ScreenBand(
-      title: title,
-      isName: isName,
-      subtitle: subtitle,
+      title: widget.title,
+      isName: widget.isName,
+      subtitle: _saysBeside(wide) ? null : widget.subtitle,
       maxWidth: narrowPageWidth,
-      top: onBack == null && onSkip == null && progress == null
+      top:
+          widget.onBack == null &&
+              widget.onSkip == null &&
+              widget.progress == null
           ? null
           : Wrap(
               alignment: WrapAlignment.spaceBetween,
@@ -143,19 +173,23 @@ class BossPage extends StatelessWidget {
               spacing: 16,
               runSpacing: 12,
               children: [
-                if (onBack != null)
+                if (widget.onBack != null)
                   GrowingButton(
                     label: texts.back,
                     icon: LucideIcons.arrowLeft,
-                    onPressed: onBack,
+                    onPressed: widget.onBack,
                   ),
-                if (progress case final progress?) StepProgress(progress),
-                if (onSkip != null)
-                  GrowingButton(label: texts.skipSteps, onPressed: onSkip),
+                if (widget.progress case final progress?)
+                  StepProgress(progress),
+                if (widget.onSkip != null)
+                  GrowingButton(
+                    label: texts.skipSteps,
+                    onPressed: widget.onSkip,
+                  ),
               ],
             ),
       picture: Center(
-        child: Boss(temper, pose: shown, size: size, onBand: true),
+        child: Boss(widget.temper, pose: shown, size: size, onBand: true),
       ),
     );
   }

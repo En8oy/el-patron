@@ -372,7 +372,8 @@ class _SignInScreenState extends State<SignInScreen> {
     };
     final onBack = _inBrowser
         ? null
-        : _before.isEmpty
+        // In the introduction it waits for the answer, like the back of the system.
+        : _before.isEmpty && widget.progress == null
         ? widget.onBack
         : _back;
     return PopScope(
