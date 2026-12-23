@@ -1549,5 +1549,9 @@
   "welcomeDeviceTitle": "Let me do my job",
   "@welcomeDeviceTitle": {
     "description": "The step of the introduction with the permissions, or with starting with the session"
+  },
+  "whyStartWithSession": "So that I can tell you things from the moment you turn on the PC.",
+  "@whyStartWithSession": {
+    "description": "El Patrón says why he wants to start with the session"
   }
 }

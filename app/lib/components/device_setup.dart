@@ -111,13 +111,19 @@ class _DeviceSetupState extends State<DeviceSetup>
           // No app can check them.
           Note(texts.xiaomiSteps),
         ],
-        if (widget.options.autostart != null)
+        if (widget.options.autostart != null) ...[
+          Text(
+            texts.whyStartWithSession,
+            style: ShadTheme.of(context).textTheme.p
+                .copyWith(color: ShadTheme.of(context).colorScheme.foreground),
+          ),
           ChoicePicker<bool?>(
             label: texts.startWithSession,
             choices: [Choice(true, texts.yes), Choice(false, texts.no)],
             value: _startsWithSession,
             onChanged: (on) => _startWithSession(on!),
           ),
+        ],
       ],
     );
   }

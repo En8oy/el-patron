@@ -27,6 +27,7 @@ class BossPage extends StatelessWidget {
     this.subtitle,
     this.onBack,
     this.onSkip,
+    this.footer,
     required this.children,
   });
 
@@ -49,6 +50,11 @@ class BossPage extends StatelessWidget {
   final String? subtitle;
   final VoidCallback? onBack;
   final VoidCallback? onSkip;
+
+  /// Stays at the bottom while the rest scrolls.
+  final Widget? footer;
+
+  /// Without any, the band takes their place.
   final List<Widget> children;
 
   @override
@@ -58,6 +64,7 @@ class BossPage extends StatelessWidget {
     final band = _band(context, wide: wide, low: window.height < _lowWindow);
     final column = SafeArea(
       top: wide,
+      bottom: footer == null,
       child: PageColumn(
         maxWidth: narrowPageWidth,
         padding: const EdgeInsets.all(24),
@@ -71,25 +78,48 @@ class BossPage extends StatelessWidget {
     );
     return Scaffold(
       backgroundColor: ShadTheme.of(context).colorScheme.background,
-      body: wide
+      body: children.isEmpty
+          ? _aboveFooter(_AsHigh(key: scrollKey, child: band))
+          : wide
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: _AsHigh(child: band)),
                 Expanded(
-                  child: _AsHigh(key: scrollKey, child: column),
+                  child: _aboveFooter(_AsHigh(key: scrollKey, child: column)),
                 ),
               ],
             )
-          : SingleChildScrollView(
-              key: scrollKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [band, column],
+          : _aboveFooter(
+              SingleChildScrollView(
+                key: scrollKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [band, column],
+                ),
               ),
             ),
     );
   }
+
+  Widget _aboveFooter(Widget child) => footer == null
+      ? child
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          // What hangs from the band is painted over the footer.
+          verticalDirection: VerticalDirection.up,
+          children: [
+            SafeArea(
+              top: false,
+              child: PageColumn(
+                maxWidth: narrowPageWidth,
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+                child: footer!,
+              ),
+            ),
+            Expanded(child: child),
+          ],
+        );
 
   Widget _band(BuildContext context, {required bool wide, required bool low}) {
     final texts = context.texts;
@@ -97,39 +127,36 @@ class BossPage extends StatelessWidget {
     final size = switch ((low, shown)) {
       (true, _) => 96.0,
       (_, null) => wide ? 240.0 : 120.0,
-      _ => wide ? 320.0 : 180.0,
+      _ when wide => 320.0,
+      _ => children.isEmpty ? 240.0 : 180.0,
     };
     return ScreenBand(
       title: title,
       isName: isName,
       subtitle: subtitle,
       maxWidth: narrowPageWidth,
-      above: [
-        if (onBack != null || onSkip != null)
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (onBack != null)
-                GrowingButton(
-                  label: texts.back,
-                  icon: LucideIcons.arrowLeft,
-                  onPressed: onBack,
-                ),
-              if (onSkip != null)
-                GrowingButton(label: texts.skipSteps, onPressed: onSkip),
-            ],
-          ),
-        if (progress case final progress?)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: StepProgress(progress),
-          ),
-        Center(
-          child: Boss(temper, pose: shown, size: size, onBand: true),
-        ),
-      ],
+      top: onBack == null && onSkip == null && progress == null
+          ? null
+          : Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 12,
+              children: [
+                if (onBack != null)
+                  GrowingButton(
+                    label: texts.back,
+                    icon: LucideIcons.arrowLeft,
+                    onPressed: onBack,
+                  ),
+                if (progress case final progress?) StepProgress(progress),
+                if (onSkip != null)
+                  GrowingButton(label: texts.skipSteps, onPressed: onSkip),
+              ],
+            ),
+      picture: Center(
+        child: Boss(temper, pose: shown, size: size, onBand: true),
+      ),
     );
   }
 }

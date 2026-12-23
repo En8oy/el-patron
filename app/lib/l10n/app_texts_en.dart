@@ -2061,4 +2061,8 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get welcomeDeviceTitle => 'Let me do my job';
+
+  @override
+  String get whyStartWithSession =>
+      'So that I can tell you things from the moment you turn on the PC.';
 }

@@ -3333,6 +3333,12 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Let me do my job'**
   String get welcomeDeviceTitle;
+
+  /// El Patrón says why he wants to start with the session
+  ///
+  /// In en, this message translates to:
+  /// **'So that I can tell you things from the moment you turn on the PC.'**
+  String get whyStartWithSession;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

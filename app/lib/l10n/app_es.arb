@@ -549,5 +549,6 @@
   "welcomeAlerts": "Te aviso cuando toca, aunque estés en otra cosa.",
   "welcomePlan": "Ves el plan de tu día, tarea por tarea.",
   "welcomeSupervision": "Te superviso mientras la haces. Sin parpadear.",
-  "welcomeDeviceTitle": "Déjame hacer mi trabajo"
+  "welcomeDeviceTitle": "Déjame hacer mi trabajo",
+  "whyStartWithSession": "Para avisarte desde que prendes la PC."
 }

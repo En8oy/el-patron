@@ -121,6 +121,7 @@ void main() {
     await open(tester, AlertOptions(autostart: autostart));
     expect(find.text(t.xiaomiSteps), findsNothing);
     expect(find.text(t.nothingToAllow), findsNothing);
+    expect(find.text(t.whyStartWithSession), findsOneWidget);
     await tapOn(tester, find.text(t.yes));
     expect(autostart.on, isTrue);
     final yes = find.ancestor(

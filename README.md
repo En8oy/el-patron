@@ -19,6 +19,9 @@ only Google and signing in to an account that already exists. A build with
 `--dart-define=EMAIL_CODES=true` offers both, once the project sends those
 emails: [steps 5 and 6 of the setup](docs/supabase-setup.md#5-set-up-your-own-email-service).
 
+- The first time on a device, El Patrón introduces himself before the sign-in, and
+  offers what the alerts need there: the permissions on Android, and starting with
+  the session on Linux. You can skip it: **Settings** has the same.
 - Only the first sign-in on a device needs internet. After it the app works with
   or without it, and sends your changes when it can.
 - Signing out deletes the tasks and routines from that device, after sending to

@@ -2071,4 +2071,7 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get welcomeDeviceTitle => 'Déjame hacer mi trabajo';
+
+  @override
+  String get whyStartWithSession => 'Para avisarte desde que prendes la PC.';
 }

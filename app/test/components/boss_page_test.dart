@@ -1,6 +1,7 @@
 import 'package:el_patron/components/boss.dart';
 import 'package:el_patron/components/boss_page.dart';
 import 'package:el_patron/components/growing_button.dart';
+import 'package:el_patron/components/screen_band.dart';
 import 'package:el_patron/domain/look.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -22,6 +23,7 @@ void main() {
     PatronStyle style = PatronStyle.comic,
     VoidCallback? onBack,
     VoidCallback? onSkip,
+    int contents = 1,
   }) async {
     setView(tester, size: size, textScale: textScale);
     await tester.pumpWidget(
@@ -36,8 +38,14 @@ void main() {
           subtitle: 'What he says about it.',
           onBack: onBack ?? () {},
           onSkip: onSkip ?? () {},
+          footer: GrowingButton(label: 'Go on', large: true, onPressed: () {}),
           children: [
-            GrowingButton(label: 'The content', fills: true, onPressed: () {}),
+            for (var i = 0; i < contents; i++)
+              GrowingButton(
+                label: i == 0 ? 'The content' : 'More $i',
+                fills: true,
+                onPressed: () {},
+              ),
           ],
         ),
       ),
@@ -78,6 +86,38 @@ void main() {
     await open(tester, locale: const Locale('es'));
     expect(find.bySemanticsLabel('Paso 2 de 4'), findsOneWidget);
     semantics.dispose();
+  });
+
+  for (final size in [_small, _phone, _wide]) {
+    testWidgets('keeps the footer at the bottom of $size', (tester) async {
+      final footer = find.text('Go on');
+      await open(tester, size: size, contents: 30);
+      expect(footer.hitTestable(), findsOneWidget);
+      final place = tester.getRect(footer);
+      expect(place.bottom, greaterThan(size.height - 60));
+      await open(tester, size: size);
+      expect(tester.getRect(footer), place);
+    });
+
+    testWidgets('gives the band the whole of $size without a content', (
+      tester,
+    ) async {
+      await open(tester, size: size, contents: 0);
+      final band = tester.getRect(find.byType(ScreenBand));
+      expect(band.width, size.width);
+      expect(band.bottom, greaterThan(size.height - 120));
+      expect(tester.getRect(boss).center.dx, size.width / 2);
+    });
+  }
+
+  testWidgets('keeps the way out in the same place', (tester) async {
+    for (final size in [_phone, _wide]) {
+      await open(tester, size: size, contents: 0);
+      final skip = tester.getRect(find.text('Skip'));
+      expect(skip.top, lessThan(80));
+      await open(tester, size: size);
+      expect(tester.getRect(find.text('Skip')).top, skip.top);
+    }
   });
 
   testWidgets('goes back and skips', (tester) async {

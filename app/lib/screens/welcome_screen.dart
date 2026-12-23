@@ -136,6 +136,30 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         title: title,
         subtitle: _step == _Step.boss ? texts.welcomeWhy : null,
         onSkip: () => _goTo(_Step.account),
+        footer: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            // Keeps the other one at the end.
+            if (isFirst)
+              const SizedBox.shrink()
+            else
+              GrowingButton(
+                label: texts.back,
+                icon: LucideIcons.arrowLeft,
+                large: true,
+                onPressed: _back,
+              ),
+            GrowingButton(
+              label: texts.next,
+              variant: ShadButtonVariant.primary,
+              large: true,
+              onPressed: _next,
+            ),
+          ],
+        ),
         children: [
           if (_step == _Step.work) ...[
             _Line(LucideIcons.listChecks, texts.welcomeRoutine),
@@ -145,27 +169,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             _Line(LucideIcons.eye, texts.welcomeSupervision),
           ],
           if (_step == _Step.device) DeviceSetup(options: widget.options),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              if (!isFirst)
-                GrowingButton(
-                  label: texts.back,
-                  icon: LucideIcons.arrowLeft,
-                  large: true,
-                  onPressed: _back,
-                ),
-              GrowingButton(
-                label: texts.next,
-                variant: ShadButtonVariant.primary,
-                large: true,
-                onPressed: _next,
-              ),
-            ],
-          ),
         ],
       ),
     );
