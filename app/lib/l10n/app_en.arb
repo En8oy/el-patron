@@ -1513,5 +1513,41 @@
   "whyExactAlarms": "So that I am on time, not more or less.",
   "@whyExactAlarms": {
     "description": "El Patrón says why he needs exact alarms"
+  },
+  "next": "Next",
+  "@next": {
+    "description": "A button that goes to the next step of the introduction"
+  },
+  "welcomeTitle": "I am El Patrón",
+  "@welcomeTitle": {
+    "description": "The first step of the introduction"
+  },
+  "welcomeWhy": "You say what you want to achieve. I make sure you do not forget it.",
+  "@welcomeWhy": {
+    "description": "El Patrón introduces himself"
+  },
+  "welcomeWorkTitle": "How we work",
+  "@welcomeWorkTitle": {
+    "description": "The second step of the introduction: what the app does"
+  },
+  "welcomeRoutine": "You build your routine: which tasks, and at what time.",
+  "@welcomeRoutine": {
+    "description": "What the app does"
+  },
+  "welcomeAlerts": "I tell you when it is time, even if you are busy with something else.",
+  "@welcomeAlerts": {
+    "description": "What the app does, where it alerts"
+  },
+  "welcomePlan": "You see the plan of your day, task by task.",
+  "@welcomePlan": {
+    "description": "What the app does, where it does not alert yet"
+  },
+  "welcomeSupervision": "I watch you while you do it. Without blinking.",
+  "@welcomeSupervision": {
+    "description": "What the app does"
+  },
+  "welcomeDeviceTitle": "Let me do my job",
+  "@welcomeDeviceTitle": {
+    "description": "The step of the introduction with the permissions, or with starting with the session"
   }
 }

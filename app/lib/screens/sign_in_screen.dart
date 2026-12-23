@@ -48,7 +48,8 @@ class SignInScreen extends StatefulWidget {
   /// other account is offered.
   final String? email;
 
-  /// Null when this is not the last step of the introduction.
+  /// Null when this is not the last step of the introduction. In it, the back of
+  /// the system calls [onBack] too.
   final Progress? progress;
 
   /// Leaves the first step.
@@ -208,7 +209,8 @@ class _SignInScreenState extends State<SignInScreen> {
 
   void _back() {
     if (_inBrowser) return _cancelGoogle();
-    if (_busy || _before.isEmpty) return;
+    if (_busy) return;
+    if (_before.isEmpty) return widget.onBack?.call();
     setState(() {
       _step = _before.removeLast();
       _problem = null;
@@ -374,7 +376,7 @@ class _SignInScreenState extends State<SignInScreen> {
         ? widget.onBack
         : _back;
     return PopScope(
-      canPop: _before.isEmpty && !_inBrowser,
+      canPop: _before.isEmpty && !_inBrowser && widget.progress == null,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },

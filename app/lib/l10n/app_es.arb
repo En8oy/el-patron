@@ -540,5 +540,14 @@
   "allowBattery": "Batería sin límites",
   "whyBattery": "Para que el ahorro de energía no me duerma.",
   "allowExactAlarms": "Alarmas a la hora exacta",
-  "whyExactAlarms": "Para llegar puntual, no más o menos."
+  "whyExactAlarms": "Para llegar puntual, no más o menos.",
+  "next": "Siguiente",
+  "welcomeTitle": "Soy El Patrón",
+  "welcomeWhy": "Tú dices qué quieres lograr. Yo me encargo de que no se te olvide.",
+  "welcomeWorkTitle": "Así le hacemos",
+  "welcomeRoutine": "Armas tu rutina: qué tareas y a qué hora.",
+  "welcomeAlerts": "Te aviso cuando toca, aunque estés en otra cosa.",
+  "welcomePlan": "Ves el plan de tu día, tarea por tarea.",
+  "welcomeSupervision": "Te superviso mientras la haces. Sin parpadear.",
+  "welcomeDeviceTitle": "Déjame hacer mi trabajo"
 }

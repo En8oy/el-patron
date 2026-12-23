@@ -95,7 +95,9 @@ void main() {
           final routines = RoutineRepository(db, now: now);
           await routines.save(_week);
           await routines.play(_week.id);
-          await SettingsRepository(db).setStyle(style);
+          final settings = SettingsRepository(db);
+          await settings.setStyle(style);
+          await settings.setOnboardingSeen();
         });
         final t = textsIn('$locale');
         final names = [_week.name, for (final e in _week.entries) e.task.name];

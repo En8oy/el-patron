@@ -2030,4 +2030,35 @@ class AppTextsEn extends AppTexts {
 
   @override
   String get whyExactAlarms => 'So that I am on time, not more or less.';
+
+  @override
+  String get next => 'Next';
+
+  @override
+  String get welcomeTitle => 'I am El Patrón';
+
+  @override
+  String get welcomeWhy =>
+      'You say what you want to achieve. I make sure you do not forget it.';
+
+  @override
+  String get welcomeWorkTitle => 'How we work';
+
+  @override
+  String get welcomeRoutine =>
+      'You build your routine: which tasks, and at what time.';
+
+  @override
+  String get welcomeAlerts =>
+      'I tell you when it is time, even if you are busy with something else.';
+
+  @override
+  String get welcomePlan => 'You see the plan of your day, task by task.';
+
+  @override
+  String get welcomeSupervision =>
+      'I watch you while you do it. Without blinking.';
+
+  @override
+  String get welcomeDeviceTitle => 'Let me do my job';
 }

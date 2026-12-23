@@ -7,6 +7,7 @@ import 'package:el_patron/app.dart';
 import 'package:el_patron/components/boss.dart';
 import 'package:el_patron/components/problem_notice.dart';
 import 'package:el_patron/data/database.dart';
+import 'package:el_patron/data/settings_repository.dart';
 import 'package:el_patron/data/sync_store.dart';
 import 'package:el_patron/data/task_repository.dart';
 import 'package:el_patron/screens/home_screen.dart';
@@ -77,7 +78,10 @@ void main() {
       store,
       SyncRunner(store, FakeSyncApi(FakeServer())),
     );
-    await tester.runAsync(() async => before?.call());
+    await tester.runAsync(() async {
+      await SettingsRepository(db).setOnboardingSeen();
+      await before?.call();
+    });
     await tester.pumpWidget(
       ElPatronApp(
         database: db,
@@ -765,6 +769,7 @@ void main() {
     setView(tester);
     final opened = Completer<void>();
     db = AppDatabase(NativeDatabase.memory());
+    await tester.runAsync(SettingsRepository(db).setOnboardingSeen);
     final slow = _SlowAccount(opened.future);
     await tester.pumpWidget(ElPatronApp(database: db, account: slow));
     await tester.pumpAndSettle();

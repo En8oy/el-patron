@@ -22,7 +22,7 @@ import 'domain/look.dart';
 import 'l10n/texts.dart';
 import 'screens/home_screen.dart';
 import 'screens/opening_failed_screen.dart';
-import 'screens/sign_in_screen.dart';
+import 'screens/welcome_screen.dart';
 import 'screens/supervision_screen.dart' show Supervising;
 import 'theme.dart';
 import 'theme/palette.dart';
@@ -130,6 +130,9 @@ class _ElPatronAppState extends State<ElPatronApp> {
     if (opening == _Opening.done && widget.account.state.value is SignedOut) {
       // A sign-out that was cut short may have left some.
       widget.androidAlerts?.clearAll().ignore();
+    } else if (opening == _Opening.done) {
+      // Whoever has an account here knows the app, also after signing out.
+      _settings.setOnboardingSeen().ignore();
     }
     if (mounted) setState(() => _opening = opening);
   }
@@ -205,7 +208,9 @@ class _ElPatronAppState extends State<ElPatronApp> {
     ),
     home: switch ((_opening, account)) {
       (_Opening.failed, _) => OpeningFailedScreen(onTryAgain: _tryAgain),
-      (_, SignedOut()) => SignInScreen(
+      (_, SignedOut()) => WelcomeScreen(
+        settings: _settings,
+        options: widget.alertOptions,
         auth: widget.account.auth,
         now: widget.now,
         emailCodes: widget.emailCodes,
