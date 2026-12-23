@@ -3183,6 +3183,162 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Open El Patrón and they go on.'**
   String get renewMessage;
+
+  /// Screen readers read it: where the person is in the introduction
+  ///
+  /// In en, this message translates to:
+  /// **'Step {step} of {count}'**
+  String stepOf(int step, int count);
+
+  /// A button that goes from the introduction to the account
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get skipSteps;
+
+  /// A button that asks the system for a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get allow;
+
+  /// Beside a permission that was given
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get allowed;
+
+  /// In the introduction, when no permission is missing
+  ///
+  /// In en, this message translates to:
+  /// **'All set here.'**
+  String get nothingToAllow;
+
+  /// El Patrón says it, in the introduction
+  ///
+  /// In en, this message translates to:
+  /// **'I could not check the permissions. You will find them later in Settings.'**
+  String get permissionsNotRead;
+
+  /// The name of a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get allowNotifications;
+
+  /// El Patrón says why he needs notifications
+  ///
+  /// In en, this message translates to:
+  /// **'So that I can tell you on time.'**
+  String get whyNotifications;
+
+  /// The name of a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Cover the screen'**
+  String get allowFullScreen;
+
+  /// El Patrón says why he needs to cover the screen
+  ///
+  /// In en, this message translates to:
+  /// **'So that you cannot pretend you did not see it.'**
+  String get whyFullScreen;
+
+  /// The name of a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Show over other apps'**
+  String get allowOverlay;
+
+  /// El Patrón says why he needs to show over other apps
+  ///
+  /// In en, this message translates to:
+  /// **'So that I show up even when you are busy with something else.'**
+  String get whyOverlay;
+
+  /// The name of a permission: that saving battery does not stop the app
+  ///
+  /// In en, this message translates to:
+  /// **'Battery without limits'**
+  String get allowBattery;
+
+  /// El Patrón says why saving battery must not stop him
+  ///
+  /// In en, this message translates to:
+  /// **'So that saving battery does not put me to sleep.'**
+  String get whyBattery;
+
+  /// The name of a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Alarms at the exact time'**
+  String get allowExactAlarms;
+
+  /// El Patrón says why he needs exact alarms
+  ///
+  /// In en, this message translates to:
+  /// **'So that I am on time, not more or less.'**
+  String get whyExactAlarms;
+
+  /// A button that goes to the next step of the introduction
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get next;
+
+  /// The first step of the introduction
+  ///
+  /// In en, this message translates to:
+  /// **'I am El Patrón'**
+  String get welcomeTitle;
+
+  /// El Patrón introduces himself
+  ///
+  /// In en, this message translates to:
+  /// **'You say what you want to achieve. I make sure you do not forget it.'**
+  String get welcomeWhy;
+
+  /// The second step of the introduction: what the app does
+  ///
+  /// In en, this message translates to:
+  /// **'How we work'**
+  String get welcomeWorkTitle;
+
+  /// What the app does
+  ///
+  /// In en, this message translates to:
+  /// **'You build your routine: which tasks, and at what time.'**
+  String get welcomeRoutine;
+
+  /// What the app does, where it alerts
+  ///
+  /// In en, this message translates to:
+  /// **'I tell you when it is time, even if you are busy with something else.'**
+  String get welcomeAlerts;
+
+  /// What the app does, where it does not alert yet
+  ///
+  /// In en, this message translates to:
+  /// **'You see the plan of your day, task by task.'**
+  String get welcomePlan;
+
+  /// What the app does
+  ///
+  /// In en, this message translates to:
+  /// **'I watch you while you do it. Without blinking.'**
+  String get welcomeSupervision;
+
+  /// The step of the introduction with the permissions, or with starting with the session
+  ///
+  /// In en, this message translates to:
+  /// **'Let me do my job'**
+  String get welcomeDeviceTitle;
+
+  /// El Patrón says why he wants to start with the session
+  ///
+  /// In en, this message translates to:
+  /// **'So that I can tell you things from the moment you turn on the PC.'**
+  String get whyStartWithSession;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

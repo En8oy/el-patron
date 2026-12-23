@@ -13,7 +13,13 @@ export 'boss_face.dart' show BossPose, BossTemper;
 /// His brow, his lid and his pupil move when his [temper] changes. He is only a
 /// drawing: what he means is always written beside him.
 class Boss extends StatelessWidget {
-  const Boss(this.temper, {super.key, this.pose, required this.size});
+  const Boss(
+    this.temper, {
+    super.key,
+    this.pose,
+    required this.size,
+    this.onBand = false,
+  });
 
   final BossTemper temper;
 
@@ -23,12 +29,16 @@ class Boss extends StatelessWidget {
   /// The width and the height.
   final double size;
 
+  /// Whether he stands on the band, in its colors.
+  final bool onBand;
+
   @override
   Widget build(BuildContext context) => _Drawing(
     temper: temper,
     pose: pose,
     size: Size.square(size),
     box: pose == null ? bossFaceBox : bossBodyBox,
+    onBand: onBand,
   );
 }
 

@@ -627,6 +627,7 @@ void main() {
 
   testSettings('the sign-in screen has the chosen look', (tester) async {
     await save(tester, chosen);
+    await tester.runAsync(settings.setOnboardingSeen);
     await open(tester, account: FakeAccount(state: const SignedOut()));
     expectLook(tester, chosen, inside: find.byType(SignInScreen));
   });

@@ -15,6 +15,7 @@ const _accentColor = 'accent_color';
 const _alertsOn = 'alerts_on';
 const _alertLog = 'alert_log';
 const _closingTold = 'closing_told';
+const _onboardingSeen = 'onboarding_seen';
 
 /// The choices kept on this device, which are never synced.
 ///
@@ -89,6 +90,12 @@ class SettingsRepository {
       await _select(_closingTold).getSingleOrNull() != null;
 
   Future<void> setClosingTold() => _set(_closingTold, 'true');
+
+  /// Whether the app was introduced on this device, or needs no introduction.
+  Future<bool> onboardingSeen() async =>
+      await _select(_onboardingSeen).getSingleOrNull() != null;
+
+  Future<void> setOnboardingSeen() => _set(_onboardingSeen, 'true');
 
   Stream<String?> _watch(String key) =>
       _select(key).watchSingleOrNull().map((r) => r?.value);

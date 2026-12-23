@@ -1990,4 +1990,88 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get renewMessage => 'Abre El Patrón y siguen llegando.';
+
+  @override
+  String stepOf(int step, int count) {
+    return 'Paso $step de $count';
+  }
+
+  @override
+  String get skipSteps => 'Saltar';
+
+  @override
+  String get allow => 'Permitir';
+
+  @override
+  String get allowed => 'Listo';
+
+  @override
+  String get nothingToAllow => 'Todo listo por aquí.';
+
+  @override
+  String get permissionsNotRead =>
+      'No pude revisar los permisos. Los encuentras después en Ajustes.';
+
+  @override
+  String get allowNotifications => 'Notificaciones';
+
+  @override
+  String get whyNotifications => 'Para avisarte a la hora.';
+
+  @override
+  String get allowFullScreen => 'Cubrir la pantalla';
+
+  @override
+  String get whyFullScreen => 'Para que no puedas hacerte el que no vio.';
+
+  @override
+  String get allowOverlay => 'Mostrarse sobre otras apps';
+
+  @override
+  String get whyOverlay => 'Para aparecer aunque estés en otra cosa.';
+
+  @override
+  String get allowBattery => 'Batería sin límites';
+
+  @override
+  String get whyBattery => 'Para que el ahorro de energía no me duerma.';
+
+  @override
+  String get allowExactAlarms => 'Alarmas a la hora exacta';
+
+  @override
+  String get whyExactAlarms => 'Para llegar puntual, no más o menos.';
+
+  @override
+  String get next => 'Siguiente';
+
+  @override
+  String get welcomeTitle => 'Soy El Patrón';
+
+  @override
+  String get welcomeWhy =>
+      'Tú dices qué quieres lograr. Yo me encargo de que no se te olvide.';
+
+  @override
+  String get welcomeWorkTitle => 'Así le hacemos';
+
+  @override
+  String get welcomeRoutine => 'Armas tu rutina: qué tareas y a qué hora.';
+
+  @override
+  String get welcomeAlerts =>
+      'Te aviso cuando toca, aunque estés en otra cosa.';
+
+  @override
+  String get welcomePlan => 'Ves el plan de tu día, tarea por tarea.';
+
+  @override
+  String get welcomeSupervision =>
+      'Te superviso mientras la haces. Sin parpadear.';
+
+  @override
+  String get welcomeDeviceTitle => 'Déjame hacer mi trabajo';
+
+  @override
+  String get whyStartWithSession => 'Para avisarte desde que prendes la PC.';
 }

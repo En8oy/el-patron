@@ -7,10 +7,12 @@ import '../account/account.dart';
 import '../components/account_fields.dart';
 import '../components/account_problem.dart';
 import '../components/another_code.dart';
+import '../components/boss.dart';
+import '../components/boss_page.dart';
 import '../components/growing_button.dart';
-import '../components/narrow_page.dart';
 import '../components/note.dart';
 import '../components/problem_notice.dart';
+import '../components/step_progress.dart';
 import '../config.dart';
 import '../l10n/texts.dart';
 import '../theme/style_details.dart';
@@ -30,6 +32,7 @@ class SignInScreen extends StatefulWidget {
     required this.now,
     required this.emailCodes,
     this.email,
+    this.progress,
     this.onBack,
   });
 
@@ -44,6 +47,10 @@ class SignInScreen extends StatefulWidget {
   /// The email of the account that owns the data, to sign in again. Then no
   /// other account is offered.
   final String? email;
+
+  /// Null when this is not the last step of the introduction. In it, the back of
+  /// the system calls [onBack] too.
+  final Progress? progress;
 
   /// Leaves the first step.
   final VoidCallback? onBack;
@@ -202,7 +209,8 @@ class _SignInScreenState extends State<SignInScreen> {
 
   void _back() {
     if (_inBrowser) return _cancelGoogle();
-    if (_busy || _before.isEmpty) return;
+    if (_busy) return;
+    if (_before.isEmpty) return widget.onBack?.call();
     setState(() {
       _step = _before.removeLast();
       _problem = null;
@@ -358,13 +366,18 @@ class _SignInScreenState extends State<SignInScreen> {
         texts.newPasswordHint(_codeEmail),
       ),
     };
+    final (temper, pose) = switch (_step) {
+      _Step.signIn || _Step.create => (BossTemper.watching, BossPose.hips),
+      _ => (BossTemper.suspicious, null),
+    };
     final onBack = _inBrowser
         ? null
-        : _before.isEmpty
+        // In the introduction it waits for the answer, like the back of the system.
+        : _before.isEmpty && widget.progress == null
         ? widget.onBack
         : _back;
     return PopScope(
-      canPop: _before.isEmpty && !_inBrowser,
+      canPop: _before.isEmpty && !_inBrowser && widget.progress == null,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
@@ -372,9 +385,12 @@ class _SignInScreenState extends State<SignInScreen> {
         // One for each step. What was not accepted is not offered to be saved.
         key: ValueKey((_step, _inBrowser)),
         onDisposeAction: AutofillContextAction.cancel,
-        child: NarrowPage(
+        child: BossPage(
           // Each step begins at its top.
           scrollKey: ValueKey((_step, _inBrowser)),
+          progress: widget.progress,
+          temper: temper,
+          pose: pose,
           title: title,
           isName: _step == _Step.signIn,
           subtitle: _inBrowser ? null : subtitle,

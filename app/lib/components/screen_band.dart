@@ -33,6 +33,8 @@ class ScreenBand extends StatelessWidget {
     this.subtitle,
     this.actions = const [],
     this.onBack,
+    this.top,
+    this.picture,
     this.maxWidth = maxContentWidth,
   });
 
@@ -50,6 +52,13 @@ class ScreenBand extends StatelessWidget {
 
   /// Shows a back button. Leave it out when the screen has another way back.
   final VoidCallback? onBack;
+
+  /// Stays at the top of a band made higher than what it has, while the rest is
+  /// in the middle.
+  final Widget? top;
+
+  /// Goes above the title.
+  final Widget? picture;
 
   final double maxWidth;
 
@@ -109,6 +118,26 @@ class ScreenBand extends StatelessWidget {
           onPressed: action.onPressed,
         ),
     ];
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        if (onBack != null)
+          GrowingButton(
+            label: context.texts.back,
+            icon: LucideIcons.arrowLeft,
+            onPressed: onBack!,
+          ),
+        ?picture,
+        if (status == null) ...[
+          _beside(heading, buttons),
+          ?about,
+        ] else ...[
+          heading,
+          _beside(about!, buttons),
+        ],
+      ],
+    );
     return StatusBarIcons(
       over: band,
       child: CustomPaint(
@@ -132,25 +161,7 @@ class ScreenBand extends StatelessWidget {
                   24,
                   22 + details.bandExtraPadding,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 12,
-                  children: [
-                    if (onBack != null)
-                      GrowingButton(
-                        label: context.texts.back,
-                        icon: LucideIcons.arrowLeft,
-                        onPressed: onBack!,
-                      ),
-                    if (status == null) ...[
-                      _beside(heading, buttons),
-                      ?about,
-                    ] else ...[
-                      heading,
-                      _beside(about!, buttons),
-                    ],
-                  ],
-                ),
+                child: top == null ? content : _below(top!, content),
               ),
             ),
           ),
@@ -159,6 +170,17 @@ class ScreenBand extends StatelessWidget {
     );
   }
 }
+
+/// The [content] of a band, in the middle of what [top] leaves.
+Widget _below(Widget top, Widget content) => Column(
+  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  crossAxisAlignment: CrossAxisAlignment.stretch,
+  children: [
+    top,
+    Padding(padding: const EdgeInsets.only(top: 12), child: content),
+    const SizedBox.shrink(),
+  ],
+);
 
 /// Gives the status bar icons that read [over] a color, where [child] is behind
 /// it. The innermost one there wins.

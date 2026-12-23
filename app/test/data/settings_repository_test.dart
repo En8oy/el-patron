@@ -81,6 +81,12 @@ void main() {
     expect(await settings.watchAppearance().first, Appearance.dark);
   });
 
+  test('remembers that the onboarding was seen', () async {
+    expect(await settings.onboardingSeen(), isFalse);
+    await settings.setOnboardingSeen();
+    expect(await SettingsRepository(db).onboardingSeen(), isTrue);
+  });
+
   group('the look', () {
     Future<Look> read() => SettingsRepository(db).watchLook().first;
 

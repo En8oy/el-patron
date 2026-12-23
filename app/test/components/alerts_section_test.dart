@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:el_patron/account/account.dart';
@@ -11,7 +10,6 @@ import 'package:el_patron/components/growing_button.dart';
 import 'package:el_patron/components/section_notices.dart';
 import 'package:el_patron/data/database.dart';
 import 'package:el_patron/data/settings_repository.dart';
-import 'package:el_patron/device/autostart.dart';
 import 'package:el_patron/domain/appearance.dart';
 import 'package:el_patron/domain/language.dart';
 import 'package:el_patron/domain/look.dart';
@@ -26,44 +24,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../alerts/fake_alert_device.dart';
+import '../alerts/fake_alert_options.dart';
 import '../screens/signed_in_app.dart';
 import 'harness.dart';
-
-/// Whether it starts with the session, kept here instead of in a file.
-class _FakeAutostart implements Autostart {
-  bool on = false;
-
-  /// Whether the file cannot be written.
-  bool broken = false;
-
-  @override
-  Future<bool> get isOn async => on;
-
-  @override
-  Future<void> repair() async {}
-
-  @override
-  Future<void> turnOn() => _write(true);
-
-  @override
-  Future<void> turnOff() => _write(false);
-
-  Future<void> _write(bool value) async {
-    if (broken) throw const FileSystemException('read only');
-    on = value;
-  }
-}
-
-class _FakePermissions implements AlertPermissions {
-  var lacking = <AlertPermission>[];
-  final opened = <AlertPermission>[];
-
-  @override
-  Future<List<AlertPermission>> missing() async => [...lacking];
-
-  @override
-  Future<void> open(AlertPermission p) async => opened.add(p);
-}
 
 /// Settings whose alerts are read when the test says.
 class _UnreadSettings implements SettingsRepository {
@@ -98,8 +61,8 @@ void main() {
   late SettingsRepository settings;
   late FakeAlertDevice device;
   late FakeAccount account;
-  late _FakeAutostart autostart;
-  late _FakePermissions permissions;
+  late FakeAutostart autostart;
+  late FakePermissions permissions;
   late ValueNotifier<bool> cannotNotify;
   late int quits;
 
@@ -111,8 +74,8 @@ void main() {
     settings = SettingsRepository(db);
     device = FakeAlertDevice();
     account = FakeAccount();
-    autostart = _FakeAutostart();
-    permissions = _FakePermissions();
+    autostart = FakeAutostart();
+    permissions = FakePermissions();
     cannotNotify = ValueNotifier(false);
     quits = 0;
     sounds = true;
