@@ -3195,6 +3195,90 @@ abstract class AppTexts {
   /// In en, this message translates to:
   /// **'Skip'**
   String get skipSteps;
+
+  /// A button that asks the system for a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get allow;
+
+  /// Beside a permission that was given
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get allowed;
+
+  /// In the introduction, when no permission is missing
+  ///
+  /// In en, this message translates to:
+  /// **'All set here.'**
+  String get nothingToAllow;
+
+  /// El Patrón says it, in the introduction
+  ///
+  /// In en, this message translates to:
+  /// **'I could not check the permissions. You will find them later in Settings.'**
+  String get permissionsNotRead;
+
+  /// The name of a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get allowNotifications;
+
+  /// El Patrón says why he needs notifications
+  ///
+  /// In en, this message translates to:
+  /// **'So that I can tell you on time.'**
+  String get whyNotifications;
+
+  /// The name of a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Cover the screen'**
+  String get allowFullScreen;
+
+  /// El Patrón says why he needs to cover the screen
+  ///
+  /// In en, this message translates to:
+  /// **'So that you cannot pretend you did not see it.'**
+  String get whyFullScreen;
+
+  /// The name of a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Show over other apps'**
+  String get allowOverlay;
+
+  /// El Patrón says why he needs to show over other apps
+  ///
+  /// In en, this message translates to:
+  /// **'So that I show up even when you are busy with something else.'**
+  String get whyOverlay;
+
+  /// The name of a permission: that saving battery does not stop the app
+  ///
+  /// In en, this message translates to:
+  /// **'Battery without limits'**
+  String get allowBattery;
+
+  /// El Patrón says why saving battery must not stop him
+  ///
+  /// In en, this message translates to:
+  /// **'So that saving battery does not put me to sleep.'**
+  String get whyBattery;
+
+  /// The name of a permission
+  ///
+  /// In en, this message translates to:
+  /// **'Alarms at the exact time'**
+  String get allowExactAlarms;
+
+  /// El Patrón says why he needs exact alarms
+  ///
+  /// In en, this message translates to:
+  /// **'So that I am on time, not more or less.'**
+  String get whyExactAlarms;
 }
 
 class _AppTextsDelegate extends LocalizationsDelegate<AppTexts> {

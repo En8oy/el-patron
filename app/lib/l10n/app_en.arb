@@ -1457,5 +1457,61 @@
   "skipSteps": "Skip",
   "@skipSteps": {
     "description": "A button that goes from the introduction to the account"
+  },
+  "allow": "Allow",
+  "@allow": {
+    "description": "A button that asks the system for a permission"
+  },
+  "allowed": "Done",
+  "@allowed": {
+    "description": "Beside a permission that was given"
+  },
+  "nothingToAllow": "All set here.",
+  "@nothingToAllow": {
+    "description": "In the introduction, when no permission is missing"
+  },
+  "permissionsNotRead": "I could not check the permissions. You will find them later in Settings.",
+  "@permissionsNotRead": {
+    "description": "El Patrón says it, in the introduction"
+  },
+  "allowNotifications": "Notifications",
+  "@allowNotifications": {
+    "description": "The name of a permission"
+  },
+  "whyNotifications": "So that I can tell you on time.",
+  "@whyNotifications": {
+    "description": "El Patrón says why he needs notifications"
+  },
+  "allowFullScreen": "Cover the screen",
+  "@allowFullScreen": {
+    "description": "The name of a permission"
+  },
+  "whyFullScreen": "So that you cannot pretend you did not see it.",
+  "@whyFullScreen": {
+    "description": "El Patrón says why he needs to cover the screen"
+  },
+  "allowOverlay": "Show over other apps",
+  "@allowOverlay": {
+    "description": "The name of a permission"
+  },
+  "whyOverlay": "So that I show up even when you are busy with something else.",
+  "@whyOverlay": {
+    "description": "El Patrón says why he needs to show over other apps"
+  },
+  "allowBattery": "Battery without limits",
+  "@allowBattery": {
+    "description": "The name of a permission: that saving battery does not stop the app"
+  },
+  "whyBattery": "So that saving battery does not put me to sleep.",
+  "@whyBattery": {
+    "description": "El Patrón says why saving battery must not stop him"
+  },
+  "allowExactAlarms": "Alarms at the exact time",
+  "@allowExactAlarms": {
+    "description": "The name of a permission"
+  },
+  "whyExactAlarms": "So that I am on time, not more or less.",
+  "@whyExactAlarms": {
+    "description": "El Patrón says why he needs exact alarms"
   }
 }

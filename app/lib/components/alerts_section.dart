@@ -15,44 +15,10 @@ import 'growing_button.dart';
 import 'heading.dart';
 import 'note.dart';
 import 'problem_notice.dart';
+import 'reads_when_shown.dart';
 import 'section_notices.dart';
 import 'setting_builder.dart';
 import 'single_write.dart';
-
-/// Reads again what nobody tells about: each time this appears, and when the
-/// app comes back to the front with it in view.
-mixin _ReadsWhenShown<T extends StatefulWidget>
-    on State<T>, WidgetsBindingObserver {
-  var _inView = false;
-
-  void read();
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // The sections out of view are built too.
-    final inView = Visibility.of(context);
-    if (inView && !_inView) read();
-    _inView = inView;
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _inView) read();
-  }
-}
 
 /// The permissions that are missing, or null when they cannot be read.
 Future<List<AlertPermission>?> _missingIn(AlertPermissions? permissions) async {
@@ -82,7 +48,7 @@ class AlertsSection extends StatefulWidget {
 
 /// [isBusy] while it saves a choice.
 class AlertsSectionState extends State<AlertsSection>
-    with WidgetsBindingObserver, SingleWrite, _ReadsWhenShown {
+    with WidgetsBindingObserver, SingleWrite, ReadsWhenShown {
   /// Null until it is read.
   bool? _startsWithSession;
 
@@ -353,7 +319,7 @@ class AlertsNotices extends StatefulWidget {
 }
 
 class _AlertsNoticesState extends State<AlertsNotices>
-    with WidgetsBindingObserver, _ReadsWhenShown {
+    with WidgetsBindingObserver, ReadsWhenShown {
   late final StreamSubscription<bool> _changes;
 
   /// Whether the choice was read, or failed to be: nothing is said before.

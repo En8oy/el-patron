@@ -1998,4 +1998,47 @@ class AppTextsEs extends AppTexts {
 
   @override
   String get skipSteps => 'Saltar';
+
+  @override
+  String get allow => 'Permitir';
+
+  @override
+  String get allowed => 'Listo';
+
+  @override
+  String get nothingToAllow => 'Todo listo por aquí.';
+
+  @override
+  String get permissionsNotRead =>
+      'No pude revisar los permisos. Los encuentras después en Ajustes.';
+
+  @override
+  String get allowNotifications => 'Notificaciones';
+
+  @override
+  String get whyNotifications => 'Para avisarte a la hora.';
+
+  @override
+  String get allowFullScreen => 'Cubrir la pantalla';
+
+  @override
+  String get whyFullScreen => 'Para que no puedas hacerte el que no vio.';
+
+  @override
+  String get allowOverlay => 'Mostrarse sobre otras apps';
+
+  @override
+  String get whyOverlay => 'Para aparecer aunque estés en otra cosa.';
+
+  @override
+  String get allowBattery => 'Batería sin límites';
+
+  @override
+  String get whyBattery => 'Para que el ahorro de energía no me duerma.';
+
+  @override
+  String get allowExactAlarms => 'Alarmas a la hora exacta';
+
+  @override
+  String get whyExactAlarms => 'Para llegar puntual, no más o menos.';
 }

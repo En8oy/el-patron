@@ -526,5 +526,19 @@
   "renewTitle": "Tus alertas se acaban en 2 días",
   "renewMessage": "Abre El Patrón y siguen llegando.",
   "stepOf": "Paso {step} de {count}",
-  "skipSteps": "Saltar"
+  "skipSteps": "Saltar",
+  "allow": "Permitir",
+  "allowed": "Listo",
+  "nothingToAllow": "Todo listo por aquí.",
+  "permissionsNotRead": "No pude revisar los permisos. Los encuentras después en Ajustes.",
+  "allowNotifications": "Notificaciones",
+  "whyNotifications": "Para avisarte a la hora.",
+  "allowFullScreen": "Cubrir la pantalla",
+  "whyFullScreen": "Para que no puedas hacerte el que no vio.",
+  "allowOverlay": "Mostrarse sobre otras apps",
+  "whyOverlay": "Para aparecer aunque estés en otra cosa.",
+  "allowBattery": "Batería sin límites",
+  "whyBattery": "Para que el ahorro de energía no me duerma.",
+  "allowExactAlarms": "Alarmas a la hora exacta",
+  "whyExactAlarms": "Para llegar puntual, no más o menos."
 }
