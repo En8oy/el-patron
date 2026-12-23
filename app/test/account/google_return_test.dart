@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
@@ -98,7 +99,7 @@ void main() {
       final client = HttpClient();
       try {
         final response = await (await client.getUrl(address)).close();
-        final body = await response.transform(systemEncoding.decoder).join();
+        final body = await response.transform(utf8.decoder).join();
         return (
           status: response.statusCode,
           body: body,
