@@ -99,3 +99,9 @@ jobs:
 
       # Signed with the debug key that Gradle makes.
       - run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: el-patron-android
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
