@@ -1,5 +1,6 @@
 import { AccessLost } from "./google.ts";
 import type { Deps } from "./index.ts";
+import { runDue } from "./reading.ts";
 import {
   accountId,
   calendarId,
@@ -99,8 +100,9 @@ export async function finish(
     return refuse(409, "no_access");
   }
   const account = await accountId(sub);
-  const access = await encrypt(refreshToken, key);
+  let access;
   try {
+    access = await encrypt(refreshToken, key);
     await store.calendarConnected(person, account, sub, email, access);
   } catch (error) {
     await giveBack(deps, sub, refreshToken);
@@ -112,6 +114,8 @@ export async function finish(
     // It is connected, and the task tries the list again.
     logError("the list of a new account", error);
   }
+  // Calendars that were chosen before are due, and nothing else says so until the task.
+  deps.background(runDue(deps, { user: person }));
   return Response.json({ accountId: account });
 }
 

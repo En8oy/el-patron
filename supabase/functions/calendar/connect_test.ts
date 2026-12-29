@@ -44,10 +44,12 @@ async function accept(
   };
 }
 
+/** Connects, and waits for the reading that goes on after it. */
 async function connect(server: Server, person: string) {
   const given = await accept(server, person);
   const answer = await post(server, person, "finish", given);
   assertEquals(answer.status, 200);
+  await server.settled();
   return (await answer.json()).accountId as string;
 }
 
@@ -184,9 +186,6 @@ Deno.test("finishing stores the access encrypted, and lists the calendars", asyn
   const opened = await decrypt(access, server.deps.key);
   assert(await server.deps.google.accessToken(opened));
   assertEquals(server.fake.revoked, []);
-  assert(
-    !server.fake.requests.some(({ url }) => url.pathname.includes("/events")),
-  );
 });
 
 Deno.test("what Google calls the email does not matter", async () => {
@@ -316,6 +315,53 @@ Deno.test("the account stays connected if its calendars cannot be listed", async
   }
 });
 
+Deno.test("finishing answers, and then reads what is due of that person", async () => {
+  const server = start();
+  const { store, fake, settled } = server;
+  await connect(server, "bob");
+  const given = await accept(server, "ana");
+  for (const watch of store.watches) watch.dueAt = store.now;
+  let answered = false;
+  let go = () => {};
+  const wait = new Promise<void>((resolve) => go = resolve);
+  fake.instead = async (url) => {
+    if (!url.pathname.endsWith("/events")) return undefined;
+    await wait;
+    assert(answered);
+    return undefined;
+  };
+  fake.requests.length = 0;
+  store.calls.length = 0;
+  const answer = await post(server, "ana", "finish", given);
+  assertEquals(answer.status, 200);
+  answered = true;
+  go();
+  await settled();
+  assertEquals(
+    store.watches.filter(({ dueAt }) => dueAt && dueAt > store.now)
+      .map(({ user, calendar }) => [user, calendar]),
+    [["ana", store.connected[1].calendars[0].id]],
+  );
+  // What is of everyone is left to the task.
+  assertEquals(store.calls.includes("calendarAccountsToList"), false);
+  assertEquals(store.calls.includes("calendarToUndo"), false);
+});
+
+Deno.test("an access that could not be encrypted is taken back", async () => {
+  const server = start();
+  const given = await accept(server, "ana");
+  server.deps.key = btoa("short");
+  await logged(async () =>
+    await assertRefused(
+      await post(server, "ana", "finish", given),
+      500,
+      "failed",
+    )
+  );
+  assertEquals(server.fake.revoked.length, 1);
+  assertEquals(server.store.connected, []);
+});
+
 Deno.test("connecting again replaces the access", async () => {
   const server = start();
   await connect(server, "ana");
@@ -375,6 +421,7 @@ Deno.test("an access that is lost is marked, and the others go on", async () => 
   const other = { ...account, sub: "5678" };
   const given = await accept(server, "ana", undefined, other);
   await post(server, "ana", "finish", given);
+  await server.settled();
   await deps.google.revoke(await decrypt(store.connected[0].access, deps.key));
   other.calendars = [];
 
@@ -392,6 +439,7 @@ Deno.test("a list that fails is said, and the others go on", async () => {
   const other = { ...account, sub: "5678" };
   const given = await accept(server, "ana", undefined, other);
   await post(server, "ana", "finish", given);
+  await server.settled();
   account.calendars = other.calendars = [];
   let asked = 0;
   fake.instead = (url) =>
@@ -450,6 +498,7 @@ Deno.test("no answer and no log has a secret", async () => {
     const last = await accept(server, "ana");
     await keep(await post(server, "ana", "finish", last));
     secrets.push(last.code);
+    await server.settled();
   });
   assertEquals(lines.length > 3, true);
   for (const text of [...answers, ...lines]) {

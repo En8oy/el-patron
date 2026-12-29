@@ -2,7 +2,7 @@ import { logError, refreshList, refuse } from "./connect.ts";
 import { AccessLost, NoPush } from "./google.ts";
 import type { Deps } from "./index.ts";
 import { decrypt, hash, randomToken, sameSecret } from "./secrets.ts";
-import type { ClaimedCalendar, Undo } from "./store.ts";
+import type { Channel, ClaimedCalendar, Undo } from "./store.ts";
 
 const day = 24 * 60 * 60 * 1000;
 /** How long it goes on claiming. The runtime stops a worker at 150 seconds. */
@@ -30,21 +30,25 @@ export async function noticed(deps: Deps, request: Request): Promise<Response> {
 export async function ticked(deps: Deps, request: Request): Promise<Response> {
   const key = request.headers.get("x-calendar-key") ?? "";
   if (!await sameSecret(key, deps.tickKey)) return refuse(401, "no_key");
-  deps.background(runDue(deps));
+  deps.background(runTask(deps));
   return new Response();
 }
 
 /**
- * Reads the calendars that are due, of everyone or of one person, and then does
- * what is left for everyone: the lists of a day ago and the undos. It never
+ * Reads the calendars that are due, of everyone or of one person. It never
  * throws: what fails is logged, and tried again another time.
  */
 export async function runDue(
   deps: Deps,
   { user }: { user?: string } = {},
 ): Promise<void> {
-  const { store } = deps;
   await attempt("reading what is due", () => readDue(deps, user));
+}
+
+/** Reads what is due, lists the accounts of a day ago and does the undos. It never throws either. */
+export async function runTask(deps: Deps): Promise<void> {
+  const { store } = deps;
+  await runDue(deps);
   await attempt("listing the accounts", async () => {
     const accounts = await store.calendarAccountsToList(batch);
     await each(
@@ -166,22 +170,42 @@ async function openChannel(
   );
 }
 
+/**
+ * An access is taken back even if a channel could not be stopped: it expires.
+ * If there is no access to take back, that channel is left for the next time.
+ */
 async function undo(
   deps: Deps,
   { id, access, channels, revoke }: Undo,
 ): Promise<void> {
-  const { store, google, key } = deps;
   try {
-    const token = channels.length > 0 ? await newToken(deps, access) : "";
-    for (const channel of channels) {
-      await google.stop(token, channel.id, channel.resourceId);
-    }
-    if (revoke) await google.revoke(await decrypt(access, key));
+    await stopChannels(deps, access, channels);
   } catch (error) {
-    // Without the access there is nothing to take back. The channels expire.
-    if (!(error instanceof AccessLost)) throw error;
+    if (!revoke) throw error;
+    // Without the access there is no way to stop it.
+    if (!(error instanceof AccessLost)) logError("stopping a channel", error);
   }
-  await store.calendarUndone(id);
+  if (revoke) await deps.google.revoke(await decrypt(access, deps.key));
+  await deps.store.calendarUndone(id);
+}
+
+/** Tries them all, and then throws if one could not be stopped. */
+async function stopChannels(
+  deps: Deps,
+  access: string,
+  channels: Channel[],
+): Promise<void> {
+  if (channels.length === 0) return;
+  const token = await newToken(deps, access);
+  const errors: unknown[] = [];
+  for (const { id, resourceId } of channels) {
+    try {
+      await deps.google.stop(token, id, resourceId);
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length > 0) throw errors[0];
 }
 
 async function newToken({ google, key }: Deps, access: string) {

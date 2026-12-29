@@ -83,12 +83,26 @@ function toBase64Url(bytes: Uint8Array): string {
     .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 }
 
+/** Whether a text is 32 bytes in base64. */
+export function isKey(text: string): boolean {
+  try {
+    return fromBase64Url(text).length === 32;
+  } catch {
+    return false;
+  }
+}
+
 async function aesKey(key: string): Promise<CryptoKey> {
-  const bytes = fromBase64Url(key);
   // Web Crypto would also take a shorter key, for a weaker encryption.
-  if (bytes.length !== 32) throw new Error("The key must have 32 bytes");
-  return await crypto.subtle.importKey("raw", bytes, "AES-GCM", false, [
-    "encrypt",
-    "decrypt",
-  ]);
+  if (!isKey(key)) throw new Error("The key must have 32 bytes");
+  return await crypto.subtle.importKey(
+    "raw",
+    fromBase64Url(key),
+    "AES-GCM",
+    false,
+    [
+      "encrypt",
+      "decrypt",
+    ],
+  );
 }

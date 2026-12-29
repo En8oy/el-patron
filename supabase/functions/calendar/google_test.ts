@@ -291,6 +291,8 @@ Deno.test("an event of all day has both days included", async () => {
     day("back", "2026-12-30", "2026-12-01"),
     day("none", "2026-12-30"),
     day("wrong", "2026-12-30", "tomorrow"),
+    day("month", "2027-01-31", "2027-02-01"),
+    day("leap", "2028-02-28", "2028-03-01"),
   );
   assertEquals(events.map((e) => [e.id, e.first_day, e.last_day]), [
     ["cal:one", "2026-12-30", "2026-12-30"],
@@ -299,6 +301,8 @@ Deno.test("an event of all day has both days included", async () => {
     ["cal:back", "2026-12-30", "2026-12-30"],
     ["cal:none", "2026-12-30", "2026-12-30"],
     ["cal:wrong", "2026-12-30", "2026-12-30"],
+    ["cal:month", "2027-01-31", "2027-01-31"],
+    ["cal:leap", "2028-02-28", "2028-02-29"],
   ]);
   for (const e of events) {
     assertEquals([e.all_day, e.starts_at, e.ends_at], [1, null, null]);
@@ -312,10 +316,11 @@ Deno.test("an event without a usable end has no duration", async () => {
     { id: "none", start },
     { id: "back", start, end: { dateTime: "2026-12-30T09:00:00-06:00" } },
     { id: "wrong", start, end: { dateTime: "later" } },
+    { id: "far", start, end: { dateTime: "9999-12-31T23:00:00-05:00" } },
   );
   assertEquals(
     events.map((e) => [e.starts_at, e.ends_at]),
-    Array(4).fill(["2026-12-30T16:00:00.000Z", null]),
+    Array(5).fill(["2026-12-30T16:00:00.000Z", null]),
   );
 });
 
@@ -335,6 +340,13 @@ Deno.test("an event without a usable start is left out, and the others stay", as
       start: { date: "2027-02-30" },
       end: { date: "2027-03-02" },
     },
+    // In UTC, the years 0 and 10000, which the database does not take.
+    {
+      id: "old",
+      start: { dateTime: "0001-01-01T00:00:00+05:00" },
+      end: hours.end,
+    },
+    { id: "far", start: { dateTime: "9999-12-31T23:00:00-05:00" } },
     { id: "good", ...hours },
   );
   assertEquals(events.map(({ id }) => id), ["cal:good"]);
@@ -353,6 +365,43 @@ Deno.test("names and places are cut to what the database takes", async () => {
   assertEquals(long.name, "😀".repeat(1000));
   assertEquals(long.place, "p\ufffd" + "x".repeat(998));
   assertEquals(empty.name, null);
+});
+
+Deno.test("a list with an item without an id is an incomplete answer", async () => {
+  const all = start();
+  const { token } = await connect(all);
+  for (const item of [{ ...hours }, { id: 7, ...hours }, null]) {
+    all.fake.instead = () =>
+      Response.json({ items: [{ id: "good", ...hours }, item] });
+    await assertRejects(
+      () => all.google.events(token, all.main.id, "cal", from, to),
+      Error,
+      "incomplete answer to events",
+    );
+    await assertRejects(
+      () => all.google.calendars(token),
+      Error,
+      "incomplete answer to calendars",
+    );
+  }
+});
+
+Deno.test("a name or a place that is not a text is none", async () => {
+  const [event] = await stored({
+    id: "e",
+    summary: 7,
+    location: { room: 2 },
+    ...hours,
+  });
+  assertEquals([event.name, event.place], [null, null]);
+
+  const all = start();
+  const { token } = await connect(all);
+  all.fake.instead = () =>
+    Response.json({
+      items: [{ id: "c", summaryOverride: 7, summary: "Work" }],
+    });
+  assertEquals((await all.google.calendars(token))[0].name, "Work");
 });
 
 Deno.test("what the person does not attend is left out", async () => {

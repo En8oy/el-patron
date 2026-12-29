@@ -14,6 +14,7 @@ import {
 } from "./connect.ts";
 import { Google } from "./google.ts";
 import { noticed, ticked } from "./reading.ts";
+import { isKey } from "./secrets.ts";
 import { type Store, supabaseStore } from "./store.ts";
 
 export type Deps = {
@@ -124,7 +125,8 @@ export function personOf(client: SupabaseClient): Deps["person"] {
   return async (request) => {
     const [, token] =
       request.headers.get("authorization")?.match(/^Bearer (\S+)$/i) ?? [];
-    if (!token) return null;
+    // The keys of the project start so. Auth would fail with one, as if it were down.
+    if (!token || token.startsWith("sb_")) return null;
     const { data, error } = await client.auth.getUser(token);
     if (!error) return data.user.id;
     // Auth gives 403 to a token that is not good. The rest is that it failed.
@@ -135,8 +137,23 @@ export function personOf(client: SupabaseClient): Deps["person"] {
 
 /** The key that passes over the rules of access: the new one or, without it, the old one. */
 export function secretKey(env: Env): string {
-  const keys = JSON.parse(env.get("SUPABASE_SECRET_KEYS") || "{}");
-  return keys.default ?? needed(env, "SUPABASE_SERVICE_ROLE_KEY");
+  let keys;
+  try {
+    keys = JSON.parse(env.get("SUPABASE_SECRET_KEYS") || "{}");
+  } catch {
+    // The error of JSON.parse would show the text.
+    throw new Error("SUPABASE_SECRET_KEYS is not JSON");
+  }
+  return keys?.default ?? needed(env, "SUPABASE_SERVICE_ROLE_KEY");
+}
+
+/** The key that encrypts the access. A wrong one would only be noticed when someone connects. */
+export function accessKey(env: Env): string {
+  const key = needed(env, "CALENDAR_ACCESS_KEY");
+  if (!isKey(key)) {
+    throw new Error("CALENDAR_ACCESS_KEY is not 32 bytes in base64");
+  }
+  return key;
 }
 
 function needed(env: Env, name: string): string {
@@ -157,7 +174,7 @@ function depsFrom(env: Env): Deps {
       clientSecret: needed(env, "GOOGLE_CLIENT_SECRET"),
     }),
     person: personOf(client),
-    key: needed(env, "CALENDAR_ACCESS_KEY"),
+    key: accessKey(env),
     tickKey: needed(env, "CALENDAR_TICK_KEY"),
     publicUrl: env.get("CALENDAR_PUBLIC_URL") || `${url}/functions/v1/calendar`,
     now: () => new Date(),

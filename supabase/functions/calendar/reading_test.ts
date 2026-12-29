@@ -3,7 +3,7 @@ import { logged, publicUrl, start } from "./fake_deps.ts";
 import { type FakeAccount, refusal } from "./fake_google.ts";
 import { Google } from "./google.ts";
 import { handle } from "./index.ts";
-import { runDue } from "./reading.ts";
+import { runDue, runTask } from "./reading.ts";
 import {
   accountId,
   calendarId,
@@ -257,6 +257,22 @@ Deno.test("the task needs its key", async () => {
   assert(store.watch("ana", main)!.channel);
 });
 
+Deno.test("only the task lists the accounts and undoes", async () => {
+  const { server, store, settled } = await begin();
+  await runDue(server.deps);
+  store.calls.length = 0;
+  assertEquals((await notice(server)).status, 200);
+  await settled();
+  assertEquals(calls(server, "calendarStoreEvents"), 1);
+  assertEquals(calls(server, "calendarAccountsToList"), 0);
+  assertEquals(calls(server, "calendarToUndo"), 0);
+
+  assertEquals((await tick(server, "tick-key")).status, 200);
+  await settled();
+  assertEquals(calls(server, "calendarAccountsToList"), 1);
+  assertEquals(calls(server, "calendarToUndo"), 1);
+});
+
 Deno.test("every page is stored, and a failure in the second stores nothing", async () => {
   const { server, store, fake, account, main } = await begin();
   account.calendars[0].events = [event("a", 1), event("b", 2), event("c", 3)];
@@ -405,17 +421,17 @@ Deno.test("a notice during a reading makes a second one", async () => {
 
 Deno.test("a channel is replaced a day before it expires, and the old one stopped once", async () => {
   const { server, store, fake, main } = await begin();
-  await runDue(server.deps);
+  await runTask(server.deps);
   const old = store.watch("ana", main)!.channel!;
 
   old.expiresAt = new Date(store.now.getTime() + 30 * minute + day);
   store.now = new Date(store.now.getTime() + 30 * minute);
-  await runDue(server.deps);
+  await runTask(server.deps);
   assertEquals(store.watch("ana", main)!.channel, old);
 
   store.now = new Date(store.now.getTime() + 30 * minute);
   fake.requests.length = 0;
-  await runDue(server.deps);
+  await runTask(server.deps);
   const { id } = store.watch("ana", main)!.channel!;
   assertNotEquals(id, old.id);
   assertEquals([...fake.channels.keys()], [id]);
@@ -526,7 +542,7 @@ Deno.test("after 100 seconds it claims no more, but does the rest", async () => 
       }
       return undefined;
     };
-    await runDue(server.deps);
+    await runTask(server.deps);
     assertEquals(calls(server, "calendarClaim"), claims);
     assertEquals(calls(server, "calendarStoreEvents"), 1);
     assertEquals(calls(server, "calendarAccountsToList"), 1);
@@ -548,10 +564,10 @@ Deno.test("with a person, only their calendars are read", async () => {
 Deno.test("the lists of a day ago are read again", async () => {
   const { server, store, account, accountId } = await begin();
   account.calendars.push({ id: "new", summary: "New", events: [] });
-  await runDue(server.deps);
+  await runTask(server.deps);
   assertEquals(store.connected[0].calendars.length, 2);
   store.now = new Date(store.now.getTime() + day + 1);
-  await runDue(server.deps);
+  await runTask(server.deps);
   assertEquals(store.connected[0].calendars.length, 3);
   assert(store.watch("ana", await calendarId(accountId, "new")));
 });
@@ -571,19 +587,19 @@ Deno.test("a list that fails, or an access that is lost, does not stop the other
     failed = true;
     return refusal(500, "backendError");
   };
-  const lines = await logged(() => runDue(deps));
+  const lines = await logged(() => runTask(deps));
   assertEquals(lines.length, 1);
   assertEquals(store.connected.map(({ lost }) => lost), [true, false, false]);
-  await runDue(deps);
+  await runTask(deps);
   assertEquals(store.connected[2].calendars.length, 1);
 });
 
 Deno.test("disconnecting stops the channels, and then takes the access back", async () => {
   const { server, store, fake, accountId } = await begin();
-  await runDue(server.deps);
+  await runTask(server.deps);
   await store.calendarDisconnect("ana", accountId);
   fake.requests.length = 0;
-  await runDue(server.deps);
+  await runTask(server.deps);
   assertEquals(fake.requests.map(({ url }) => url.pathname), [
     "/token",
     "/calendar/v3/channels/stop",
@@ -597,53 +613,105 @@ Deno.test("disconnecting stops the channels, and then takes the access back", as
 Deno.test("an access that someone else uses is not taken back", async () => {
   const { server, store, fake, account, accountId } = await begin();
   await connect(server, "luis", account);
-  await runDue(server.deps);
+  await runTask(server.deps);
   assertEquals(fake.channels.size, 2);
   await store.calendarDisconnect("ana", accountId);
-  await runDue(server.deps);
+  await runTask(server.deps);
   assertEquals(fake.revoked, []);
   assertEquals(fake.channels.size, 1);
   assertEquals(store.undos, []);
 });
 
-Deno.test("an undo that fails stays for the next time, and the others go on", async () => {
-  for (const path of ["/token", "/stop", "/revoke"]) {
-    const { server, store, fake, account, accountId } = await begin();
-    const other = await connect(server, "luis", { ...account, sub: "2" });
-    await runDue(server.deps);
+Deno.test("an access that could not be taken back stays for the next time, and the others go on", async () => {
+  const { server, store, fake, account, accountId } = await begin();
+  const other = await connect(server, "luis", { ...account, sub: "2" });
+  await runTask(server.deps);
+  await store.calendarDisconnect("ana", accountId);
+  await store.calendarDisconnect("luis", other.account);
+  let failed = false;
+  fake.instead = (url) => {
+    if (failed || !url.pathname.endsWith("/revoke")) return undefined;
+    failed = true;
+    return refusal(503, "backendError");
+  };
+  const lines = await logged(() => runTask(server.deps));
+  assertEquals(lines.length, 1);
+  assertEquals(store.undos.length, 1);
+  assertEquals(fake.revoked.length, 1);
+  await runTask(server.deps);
+  assertEquals(store.undos, []);
+  assertEquals(fake.revoked.length, 2);
+  assertEquals(fake.channels.size, 0);
+});
+
+Deno.test("an access is taken back even if its channels could not be stopped", async () => {
+  // 401 is an access that is lost, which is not a failure here.
+  for (
+    const [path, status] of [["/token", 503], ["/stop", 503], ["/stop", 401]]
+  ) {
+    const { server, store, fake, accountId, work } = await begin();
+    store.turnOn("ana", work);
+    await runTask(server.deps);
     await store.calendarDisconnect("ana", accountId);
-    await store.calendarDisconnect("luis", other.account);
-    let failed = false;
-    fake.instead = (url) => {
-      if (failed || !url.pathname.endsWith(path)) return undefined;
-      failed = true;
-      return refusal(503, "backendError");
-    };
-    const lines = await logged(() => runDue(server.deps));
-    assertEquals(lines.length, 1, path);
-    assertEquals(store.undos.length, 1);
+    fake.requests.length = 0;
+    fake.instead = (url) =>
+      url.pathname.endsWith(`${path}`)
+        ? refusal(Number(status), "backendError")
+        : undefined;
+    const lines = await logged(() => runTask(server.deps));
+    assertEquals(lines.length, status === 401 ? 0 : 1, `${path} ${status}`);
     assertEquals(fake.revoked.length, 1);
-    await runDue(server.deps);
     assertEquals(store.undos, []);
-    assertEquals(fake.revoked.length, 2);
+    if (path === "/stop") assertEquals(count(server, "/stop"), 2);
+  }
+});
+
+Deno.test("a channel that could not be stopped stays for the next time, if nothing is taken back", async () => {
+  for (
+    const [path, status] of [["/token", 503], ["/stop", 503], ["/stop", 401]]
+  ) {
+    const { server, store, fake, main } = await begin();
+    await runTask(server.deps);
+    store.turnOff("ana", main);
+    fake.instead = (url) =>
+      url.pathname.endsWith(`${path}`)
+        ? refusal(Number(status), "backendError")
+        : undefined;
+    const lines = await logged(() => runTask(server.deps));
+    assertEquals(lines.length, 1, `${path} ${status}`);
+    assertEquals(store.undos.length, 1);
+    assertEquals(fake.revoked, []);
+
+    fake.instead = undefined;
+    await runTask(server.deps);
+    assertEquals(store.undos, []);
     assertEquals(fake.channels.size, 0);
   }
 });
 
+Deno.test("a channel that no longer exists is not tried again", async () => {
+  const { server, store, fake, main } = await begin();
+  await runTask(server.deps);
+  fake.channels.clear();
+  store.turnOff("ana", main);
+  assertEquals(await logged(() => runTask(server.deps)), []);
+  assertEquals(store.undos, []);
+});
+
 Deno.test("what no longer exists in Google is undone", async () => {
   const { server, store, fake, deps, accountId } = await begin();
-  await runDue(deps);
+  await runTask(deps);
   fake.channels.clear();
   await store.calendarDisconnect("ana", accountId);
-  assertEquals(await logged(() => runDue(deps)), []);
+  assertEquals(await logged(() => runTask(deps)), []);
   assertEquals(store.undos, []);
 
   const lost = await connect(server, "ana", server.account);
-  await runDue(deps);
+  await runTask(deps);
   await deps.google.revoke(await decrypt(store.connected[0].access, deps.key));
   await store.calendarDisconnect("ana", lost.account);
   const { length } = fake.revoked;
-  assertEquals(await logged(() => runDue(deps)), []);
+  assertEquals(await logged(() => runTask(deps)), []);
   assertEquals(store.undos, []);
   assertEquals(fake.revoked.length, length);
 });
@@ -651,13 +719,13 @@ Deno.test("what no longer exists in Google is undone", async () => {
 Deno.test("the channels are stopped before any access is taken back", async () => {
   const { server, store, fake, account, accountId, main, work } = await begin();
   store.turnOn("ana", work);
-  await runDue(server.deps);
+  await runTask(server.deps);
   assertEquals(fake.channels.size, 2);
   store.turnOff("ana", work);
   await store.calendarDisconnect("ana", accountId);
   // The one that revokes could come first.
   store.undos.reverse();
-  await runDue(server.deps);
+  await runTask(server.deps);
   assertEquals(fake.channels.size, 0);
   assertEquals(store.undos, []);
   assertEquals(store.watch("ana", main), undefined);
@@ -667,14 +735,14 @@ Deno.test("the channels are stopped before any access is taken back", async () =
 Deno.test("a part of the task that fails does not stop the rest", async () => {
   const { server, store } = await begin();
   store.broken.add("calendarClaim").add("calendarAccountsToList");
-  const lines = await logged(() => runDue(server.deps));
+  const lines = await logged(() => runTask(server.deps));
   assertEquals(lines.length, 2);
   assertEquals(calls(server, "calendarToUndo"), 1);
 
   const other = await begin();
   other.store.broken.add("calendarStoreEvents").add("calendarFailed");
   other.store.turnOn("ana", other.work);
-  assertEquals((await logged(() => runDue(other.deps))).length, 2);
+  assertEquals((await logged(() => runTask(other.deps))).length, 2);
   assertEquals(calls(other.server, "calendarFailed"), 2);
   assertEquals(calls(other.server, "calendarToUndo"), 1);
 });
@@ -689,7 +757,7 @@ Deno.test("no log says whose the calendars are, nor what they have", async () =>
     const { access } = store.connected[0];
     secrets.push(access, await decrypt(access, deps.key), accountId, main);
     if (path === "/stop" || path === "/revoke") {
-      await runDue(deps);
+      await runTask(deps);
       const [channel] = fake.channels.values();
       secrets.push(channel.id, channel.token, channel.resourceId);
       await store.calendarDisconnect("ana", accountId);
@@ -700,7 +768,7 @@ Deno.test("no log says whose the calendars are, nor what they have", async () =>
       }
       return undefined;
     };
-    const written = await logged(() => runDue(server.deps));
+    const written = await logged(() => runTask(server.deps));
     assertEquals(written.length, 1, path);
     lines.push(...written);
   }

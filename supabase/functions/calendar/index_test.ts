@@ -1,7 +1,7 @@
-import { assertEquals, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { createClient } from "@supabase/supabase-js";
 import { logged, publicUrl, start } from "./fake_deps.ts";
-import { handle, personOf, secretKey } from "./index.ts";
+import { accessKey, handle, personOf, secretKey } from "./index.ts";
 
 const app = "dev.elpatron.app://calendar";
 
@@ -150,6 +150,9 @@ Deno.test("the person is who Auth says", async () => {
   assertEquals(asked[0].headers.get("authorization"), "Bearer the-token");
   assertEquals(await withToken(), null);
   assertEquals(await withToken("Basic abc"), null);
+  // A key of the project, which Auth would not take for a session.
+  assertEquals(await withToken("Bearer sb_publishable_abc"), null);
+  assertEquals(await withToken("Bearer sb_secret_abc"), null);
   assertEquals(asked.length, 1);
 
   for (const code of ["bad_jwt", "user_not_found", "session_not_found"]) {
@@ -178,4 +181,40 @@ Deno.test("the new secret key goes before the old one", () => {
     from({ SUPABASE_SECRET_KEYS: "{}", SUPABASE_SERVICE_ROLE_KEY }),
     "old",
   );
+});
+
+Deno.test("secret keys that are not JSON are an error that does not show them", () => {
+  for (const wrong of ["sb_secret_abc", `{"default":"sb_secret_abc"`]) {
+    const error = assertThrows(
+      () =>
+        secretKey({
+          get: (name) => name === "SUPABASE_SECRET_KEYS" ? wrong : "old",
+        }),
+      Error,
+    );
+    assertEquals(error.message, "SUPABASE_SECRET_KEYS is not JSON");
+    assert(!Deno.inspect(error).includes("sb_secret_abc"));
+  }
+});
+
+Deno.test("the key of the access has to be of 32 bytes in base64", () => {
+  const from = (value?: string) => accessKey({ get: () => value });
+  const good = btoa("k".repeat(32));
+  assertEquals(from(good), good);
+  for (
+    const wrong of [
+      btoa("k".repeat(31)),
+      btoa("k".repeat(33)),
+      "k".repeat(32),
+      "not base64!",
+    ]
+  ) {
+    const error = assertThrows(() => from(wrong), Error);
+    assertEquals(
+      error.message,
+      "CALENDAR_ACCESS_KEY is not 32 bytes in base64",
+    );
+    assert(!Deno.inspect(error).includes(wrong));
+  }
+  assertThrows(() => from(), Error, "CALENDAR_ACCESS_KEY is missing");
 });

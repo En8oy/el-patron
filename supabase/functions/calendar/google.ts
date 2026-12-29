@@ -274,7 +274,10 @@ export class Google {
       );
       // Taken for an empty list, it would delete what is stored.
       if (!Array.isArray(page.items)) throw incomplete(what);
-      for (const item of page.items as Item[]) items.set(item.id, item);
+      for (const item of page.items as Item[]) {
+        if (typeof item?.id !== "string") throw incomplete(what);
+        items.set(item.id, item);
+      }
       if (typeof page.nextPageToken !== "string") return [...items.values()];
       next = { pageToken: page.nextPageToken };
     }
@@ -437,11 +440,14 @@ function instant(text?: string): Date | null {
   // Without an offset, it would be read in the time zone of the server.
   if (!text || !/(Z|[+-]\d\d:\d\d)$/i.test(text)) return null;
   const date = new Date(text);
-  return isNaN(date.getTime()) ? null : date;
+  const year = date.getUTCFullYear();
+  // The others are written in a way that the database does not take.
+  return year >= 1 && year <= 9999 ? date : null;
 }
 
 /** Cut to its limit, by whole characters, and without what Postgres does not take in a text. */
-function shortText(text?: string): string | null {
-  const clean = (text ?? "").replaceAll("\u0000", "").toWellFormed();
+function shortText(text: unknown): string | null {
+  if (typeof text !== "string") return null;
+  const clean = text.replaceAll("\u0000", "").toWellFormed();
   return [...clean].slice(0, longestText).join("") || null;
 }
