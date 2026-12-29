@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(200);
+select plan(218);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values
@@ -216,7 +216,7 @@ delete from public.calendar_events where id not in ('e1', 'e2');
 update public.accounts set revision = 6 where user_id = :a;
 
 -- Channels and notices.
-select public.calendar_channel(:a, 'main', 'ch1', 'tok1', 'res1', now() + interval '7 days');
+select is(public.calendar_channel(:a, 'main', 'ch1', 'tok1', 'res1', now() + interval '7 days'), true, 'the channel of a calendar that is on is kept');
 select is(public.calendar_noticed('other', 'tok1', 'res1'), false, 'a notice of an unknown channel is ignored');
 select is(public.calendar_noticed('ch1', 'other', 'res1'), false, 'and one with another token');
 select is(public.calendar_noticed('ch1', 'tok1', 'other'), false, 'and one of another resource');
@@ -334,10 +334,9 @@ select is(public.calendar_noticed('chw', 'tokw', 'resw'), false, 'its notices ar
 select is(public.calendar_store_events(:a, 'work', :'claim', jsonb_build_array(pg_temp.event('w1', 'back'))), false, 'a reading that was running stores nothing');
 select is((select count(*)::int from public.calendar_events where calendar_id = 'work' and deleted_at is null), 0, 'really nothing');
 select public.calendar_undone(id) from public.calendar_to_undo(10);
-select public.calendar_channel(:a, 'work', 'late', 'tok', 'res', now() + interval '7 days');
-select results_eq('select channels from public.calendar_to_undo(10)', $$values ('[{"channel_id": "late", "resource_id": "res"}]'::jsonb)$$, 'a channel that opens late is to be stopped too');
+select is(public.calendar_channel(:a, 'work', 'late', 'tok', 'res', now() + interval '7 days'), false, 'a channel that opens late is for the caller to stop');
 select is((select channel_id from private.calendar_watches where calendar_id = 'work'), null, 'and is not kept');
-select public.calendar_undone(id) from public.calendar_to_undo(10);
+select is((select count(*)::int from private.calendar_undos), 0, 'nor listed, as the caller stops it');
 select is(pg_temp.calls(), 1, 'turning off calls nobody');
 select pg_temp.push_choice(:a, '{"id": "work", "updated_at": "2026-01-06T10:00:00Z", "is_on": 1}');
 select pg_temp.claim(:a, 'work') as claim \gset
@@ -357,6 +356,7 @@ select is((select is_on from public.calendar_choices where id = 'work'), 1, 'its
 select results_eq('select channels from public.calendar_to_undo(10)', $$values ('[{"channel_id": "chw2", "resource_id": "resw"}]'::jsonb)$$, 'and its channel is to be stopped');
 select public.calendar_undone(id) from public.calendar_to_undo(10);
 select is(public.calendar_store_events(:a, 'work', :'claim', '[]'), false, 'its reading stores nothing');
+select is(public.calendar_channel(:a, 'work', 'late', 'tok', 'res', now() + interval '7 days'), false, 'nor is a channel kept that opens after it left');
 select public.calendar_store_list(:a, 'acc', '[
   {"id": "main", "google_id": "g-main", "name": "Main", "is_primary": 1},
   {"id": "work", "google_id": "g-work", "name": "Work", "is_primary": 0}]');
@@ -413,6 +413,7 @@ select public.calendar_failed(:a, 'main', :'claim');
 select public.calendar_access_lost(:a, 'acc', 'secret-a2');
 select public.calendar_disconnect(:a, 'acc');
 select is(pg_temp.revision(:a), :before::bigint + 1, 'nor a list, nor a failure, nor disconnecting twice');
+select is(public.calendar_channel(:a, 'main', 'late', 'tok', 'res', now() + interval '7 days'), false, 'nor a channel that opens after disconnecting');
 select is(pg_temp.revision(:b), :before_b::bigint, 'the other person is untouched');
 select is((select count(*)::int from public.calendar_events where user_id = :b and deleted_at is null), 1, 'and keeps their events');
 select results_eq('select access, channels, revoke from public.calendar_to_undo(10)',
@@ -464,6 +465,71 @@ select is((select count(*)::int from public.accounts where user_id = :a), 0, 'an
 -- The channels are readable whatever the order: they only go after their access.
 select is((select array_agg(confrelid::regclass::text) from pg_constraint where conrelid = 'private.calendar_watches'::regclass and contype = 'f' and confdeltype = 'c'),
   array['private.calendar_access'], 'the channels go with their access, not with the person');
+
+-- Every calendar gets its turn, though none of the readings ever ends.
+insert into public.calendar_choices (user_id, id, updated_at, revision, is_on, mode)
+select :b, 'c' || n, '2026-01-01T10:00:00Z', 1, 1, 'notification' from generate_series(1, 4) n;
+select public.calendar_connected(:b, 'four', 'google-2', 'b@gmail.com', 'secret-4');
+select public.calendar_store_list(:b, 'four', jsonb_agg(jsonb_build_object('id', 'c' || n, 'google_id', 'g' || n, 'name', 'n', 'is_primary', 0)))
+from generate_series(1, 4) n;
+update private.calendar_watches set due_at = now() - (5 - right(calendar_id, 1)::int) * interval '1 minute';
+create temp table turns (tick int, calendars text[]) on commit drop;
+do $$
+begin
+  for t in 1..4 loop
+    insert into turns select t, array_agg(calendar_id order by calendar_id) from public.calendar_claim(2);
+    -- 5 minutes pass.
+    update private.calendar_watches set due_at = due_at - interval '5 minutes', claimed_until = claimed_until - interval '5 minutes';
+  end loop;
+end $$;
+select results_eq('select tick, calendars from turns order by tick',
+  $$values (1, array['c1', 'c2']), (2, array['c3', 'c4']), (3, array['c1', 'c2']), (4, array['c3', 'c4'])$$,
+  'with fewer places than calendars, those that waited go before those whose reading was lost');
+
+-- The wait of a lost reading counts from when it started.
+delete from public.calendar_choices where user_id = :b and id in ('c2', 'c3');
+delete from private.calendar_watches where calendar_id in ('c2', 'c3', 'c4');
+update private.calendar_watches set claim = gen_random_uuid(), claimed_until = now(), due_at = now() - interval '1 hour', failures = 2;
+select is((select count(*)::int from public.calendar_claim(10)), 0, 'the third time it is lost it is not claimed at once');
+select results_eq('select failures, due_at, claim from private.calendar_watches',
+  $$values (3, now() + interval '1 minute', null::uuid)$$, 'but 4 minutes after that reading started');
+update private.calendar_watches set claim = gen_random_uuid(), claimed_until = now(), due_at = now() - interval '1 hour', failures = 20;
+select is((select count(*)::int from public.calendar_claim(10)), 0, 'nor after many');
+select is((select due_at from private.calendar_watches), now() + interval '27 minutes', 'and it never waits more than 30');
+select public.calendar_channel(:b, 'c1', 'chb', 'tokb', 'resb', now() + interval '7 days');
+select public.calendar_noticed('chb', 'tokb', 'resb');
+select is((select count(*)::int from public.calendar_claim(10)), 1, 'a notice makes it due at once');
+select public.calendar_noticed('chb', 'tokb', 'resb');
+update private.calendar_watches set claimed_until = now();
+select is((select count(*)::int from public.calendar_claim(10)), 1, 'also one that came during a reading that was lost');
+select public.calendar_noticed('chb', 'tokb', 'resb');
+select public.calendar_failed(:b, 'c1', (select claim from private.calendar_watches));
+select is((select due_at from private.calendar_watches), now(), 'or that failed');
+select public.calendar_failed(:b, 'c1', (select claim from public.calendar_claim(10)));
+select is((select due_at from private.calendar_watches), now() + interval '30 minutes', 'but only once for each notice');
+
+-- The call is only a hint: a push is stored though it fails.
+create function pg_temp.fail() returns trigger language plpgsql as $$
+begin
+  raise exception 'cannot call % with %', new.url, new.headers;
+end
+$$;
+create trigger fail before insert on net.http_request_queue for each row execute function pg_temp.fail();
+select throws_ok($$select net.http_post('http://calendar.invalid/tick')$$, 'P0001', null, 'calls fail now');
+select pg_temp.push_choice(:b, '{"id": "c1", "updated_at": "2026-01-02T10:00:00Z", "is_on": 0}');
+-- The warning is expected.
+set local client_min_messages = error;
+set local role authenticated;
+select lives_ok($$select public.push_changes(5, '{
+  "tasks": [{"id": "t", "updated_at": "2026-01-03T10:00:00Z", "name": "kept", "type": "normal", "closing": "c", "messages": "[]", "steps": "[]"}],
+  "calendar_choices": [{"id": "c1", "updated_at": "2026-01-03T10:00:00Z", "is_on": 1}]}')$$, 'a push that turns a calendar on does not fail with them');
+reset role;
+reset client_min_messages;
+select is((select name from public.tasks where user_id = :b and id = 't'), 'kept', 'its tasks are stored');
+select is((select is_on from public.calendar_choices where user_id = :b and id = 'c1'), 1, 'and its choice');
+select is((select due_at from private.calendar_watches where calendar_id = 'c1'), now(), 'which is due for the next task');
+create or replace function pg_temp.fail() returns trigger language plpgsql as 'begin return new; end';
+delete from private.calendar_undos where google_id is null;
 
 -- What the task cleans.
 update private.calendar_undos set created_at = now() - interval '6 days 23 hours';
