@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(218);
+select plan(228);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values
@@ -67,7 +67,7 @@ insert into server_functions values
   ('calendar_store_events(uuid, text, uuid, jsonb)'), ('calendar_failed(uuid, text, uuid)'),
   ('calendar_access_lost(uuid, text, text)'), ('calendar_channel(uuid, text, text, text, text, timestamptz)'),
   ('calendar_noticed(text, text, text)'), ('calendar_disconnect(uuid, text)'),
-  ('calendar_to_undo(int)'), ('calendar_undone(uuid)');
+  ('calendar_to_undo(int)'), ('calendar_undone(uuid)'), ('calendar_accounts_of(uuid)'), ('calendar_google_in_use(text)');
 select ok(has_function_privilege('service_role', 'public.' || signature, 'execute')
   and not has_function_privilege('anon', 'public.' || signature, 'execute')
   and not has_function_privilege('authenticated', 'public.' || signature, 'execute'),
@@ -558,6 +558,28 @@ delete from net.http_request_queue;
 select command from cron.job where jobname = 'calendar' \gset
 :command;
 select is(pg_temp.calls(), 1, 'what it runs calls the server once');
+
+-- The accounts of a person, and whether a Google account is connected by anyone.
+insert into auth.users (id, instance_id, aud, role, email)
+values
+  ('dddddddd-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'd@example.com'),
+  ('eeeeeeee-0000-0000-0000-00000000000e', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'e@example.com');
+\set d '''dddddddd-0000-0000-0000-00000000000d''::uuid'
+\set e '''eeeeeeee-0000-0000-0000-00000000000e''::uuid'
+select public.calendar_connected(:d, 'one', 'google-7', 'd@gmail.com', 'secret-1');
+select public.calendar_connected(:d, 'two', 'google-8', 'd2@gmail.com', 'secret-2');
+select public.calendar_connected(:e, 'one', 'google-7', 'd@gmail.com', 'secret-3');
+select set_eq($$select * from public.calendar_accounts_of('dddddddd-0000-0000-0000-00000000000d')$$,
+  $$values ('one', 'secret-1'), ('two', 'secret-2')$$, 'the accounts are those of the person, with their access');
+select public.calendar_access_lost(:d, 'two', 'secret-2');
+select set_eq($$select account_id from public.calendar_accounts_of('dddddddd-0000-0000-0000-00000000000d')$$, array['one'],
+  'without one that has to be connected again');
+select ok(public.calendar_google_in_use('google-8'), 'which still uses its Google account');
+select public.calendar_disconnect(:d, 'one');
+select is_empty($$select * from public.calendar_accounts_of('dddddddd-0000-0000-0000-00000000000d')$$, 'nor one that was disconnected');
+select ok(public.calendar_google_in_use('google-7'), 'a Google account is in use while another person has it');
+select public.calendar_disconnect(:e, 'one');
+select ok(not public.calendar_google_in_use('google-7'), 'and not after the last one leaves');
 
 select * from finish();
 rollback;

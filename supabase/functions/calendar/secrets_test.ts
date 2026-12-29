@@ -7,6 +7,7 @@ import {
 import {
   accountId,
   calendarId,
+  challenge,
   decrypt,
   encrypt,
   hash,
@@ -73,5 +74,13 @@ Deno.test("the ids come from Google's, and are always the same", async () => {
   assertEquals(
     await calendarId(account, "ana@example.com"),
     (await hash(`${account}:ana@example.com`)).slice(0, 32),
+  );
+});
+
+Deno.test("the challenge is the one of the example of PKCE", async () => {
+  // RFC 7636, appendix B.
+  assertEquals(
+    await challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+    "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
   );
 });
