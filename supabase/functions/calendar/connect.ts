@@ -129,20 +129,30 @@ export async function disconnect(
 export async function list(deps: Deps, person: string): Promise<Response> {
   const accounts = await deps.store.calendarAccountsOf(person);
   const results = await Promise.allSettled(
-    accounts.map(async ({ accountId, access }) => {
-      try {
-        await readList(deps, person, accountId, access);
-      } catch (error) {
-        if (!(error instanceof AccessLost)) throw error;
-        await deps.store.calendarAccessLost(person, accountId, access);
-      }
-    }),
+    accounts.map(({ accountId, access }) =>
+      refreshList(deps, person, accountId, access)
+    ),
   );
   const failed = results.filter((result) => result.status === "rejected");
   for (const { reason } of failed) logError("the list of an account", reason);
   return failed.length > 0
     ? refuse(500, "failed")
     : new Response(null, { status: 204 });
+}
+
+/** Lists the calendars of an account that is connected, or marks that its access is lost. */
+export async function refreshList(
+  deps: Deps,
+  person: string,
+  account: string,
+  access: string,
+): Promise<void> {
+  try {
+    await readList(deps, person, account, access);
+  } catch (error) {
+    if (!(error instanceof AccessLost)) throw error;
+    await deps.store.calendarAccessLost(person, account, access);
+  }
 }
 
 /** Brings the list of calendars of an account from Google. */

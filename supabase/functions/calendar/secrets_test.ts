@@ -1,4 +1,5 @@
 import {
+  assert,
   assertEquals,
   assertMatch,
   assertNotEquals,
@@ -12,6 +13,7 @@ import {
   encrypt,
   hash,
   randomToken,
+  sameSecret,
 } from "./secrets.ts";
 
 const key = btoa("k".repeat(32));
@@ -83,4 +85,11 @@ Deno.test("the challenge is the one of the example of PKCE", async () => {
     await challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
     "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
   );
+});
+
+Deno.test("two secrets are the same only if they are equal", async () => {
+  assert(await sameSecret("a secret", "a secret"));
+  for (const other of ["", "a secre", "a secret ", "b secret", "a secreT"]) {
+    assert(!await sameSecret("a secret", other), other);
+  }
 });

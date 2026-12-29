@@ -68,6 +68,7 @@ export class Google {
   readonly #clientSecret: string;
   readonly #fetch: typeof fetch;
   readonly #hosts: Hosts;
+  readonly #isReal: boolean;
 
   constructor(
     o: {
@@ -80,6 +81,7 @@ export class Google {
     this.#clientId = o.clientId;
     this.#clientSecret = o.clientSecret;
     this.#fetch = o.fetch ?? fetch;
+    this.#isReal = !o.hosts;
     this.#hosts = o.hosts ?? {
       accounts: "https://accounts.google.com",
       token: "https://oauth2.googleapis.com",
@@ -180,6 +182,11 @@ export class Google {
     return items.map((item) => storedEvent(item, calendarId)).filter((event) =>
       event !== null
     );
+  }
+
+  /** Whether a channel can send its notices to an address. The real Google asks for https. */
+  admits(address: string): boolean {
+    return !this.#isReal || address.startsWith("https://");
   }
 
   /** Opens a channel, by which Google says that the calendar changed. */

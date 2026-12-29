@@ -35,6 +35,17 @@ export async function hash(text: string): Promise<string> {
   ).join("");
 }
 
+/** Whether two texts are the same, in a time that does not say how much they look alike. */
+export async function sameSecret(one: string, other: string): Promise<boolean> {
+  // The hashes always have the same length.
+  const [a, b] = await Promise.all([hash(one), hash(other)]);
+  let different = 0;
+  for (let i = 0; i < a.length; i++) {
+    different |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return different === 0;
+}
+
 /** The PKCE challenge of a verifier, S256. */
 export async function challenge(verifier: string): Promise<string> {
   const bytes = await crypto.subtle.digest(

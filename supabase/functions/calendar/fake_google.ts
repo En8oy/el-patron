@@ -39,7 +39,9 @@ export class FakeGoogle {
   /** The most that a page of a list has. */
   pageSize = Infinity;
   /** Answers in place of Google when it gives something, to try the failures. */
-  instead?: (url: URL) => Response | undefined;
+  instead?: (
+    url: URL,
+  ) => Response | undefined | Promise<Response | undefined>;
 
   #codes = new Map<
     string,
@@ -69,7 +71,7 @@ export class FakeGoogle {
   async handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
     this.requests.push({ method: request.method, url });
-    const instead = this.instead?.(url);
+    const instead = await this.instead?.(url);
     if (instead) return instead;
 
     const route = `${request.method} ${url.pathname}`;

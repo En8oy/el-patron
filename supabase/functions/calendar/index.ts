@@ -13,6 +13,7 @@ import {
   returned,
 } from "./connect.ts";
 import { Google } from "./google.ts";
+import { noticed, ticked } from "./reading.ts";
 import { type Store, supabaseStore } from "./store.ts";
 
 export type Deps = {
@@ -27,7 +28,12 @@ export type Deps = {
   /** Where Google reaches this function. */
   publicUrl: string;
   now(): Date;
+  /** Lets a work go on after the answer. */
+  background(work: Promise<void>): void;
 };
+
+/** What the runtime of Supabase adds to Deno. */
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 
 type Env = { get(name: string): string | undefined };
 
@@ -52,6 +58,8 @@ export async function handle(request: Request, deps: Deps): Promise<Response> {
   const route = `${request.method} ${name}`;
   try {
     if (route === "GET return") return await returned(deps, url);
+    if (route === "POST notice") return await noticed(deps, request);
+    if (route === "POST tick") return await ticked(deps, request);
     if (!Object.hasOwn(personal, route)) return refuse(404, "not_found");
     const person = await deps.person(request);
     if (!person) return refuse(401, "no_session");
@@ -153,6 +161,7 @@ function depsFrom(env: Env): Deps {
     tickKey: needed(env, "CALENDAR_TICK_KEY"),
     publicUrl: env.get("CALENDAR_PUBLIC_URL") || `${url}/functions/v1/calendar`,
     now: () => new Date(),
+    background: (work) => EdgeRuntime.waitUntil(work),
   };
 }
 
