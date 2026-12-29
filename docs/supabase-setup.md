@@ -65,12 +65,15 @@ Google Cloud is where Google learns about the app.
 11. Click **Continue**.
 12. Click **Create**.
 
-Leave the publishing status in **Testing**, and add no test users. The app asks
-Google only for the name and the email address, and for those Testing does not
-limit who can sign in: nobody has to be in the list, nobody sees a warning, and
-the permission does not expire after seven days
-([Google's help](https://support.google.com/cloud/answer/15549945)). If the app
-ever asks for more, the limits of Testing apply.
+The publishing status begins as **Testing**. That is enough to sign in, and you
+need no test users: signing in asks Google only for the name and the email
+address, and for those Testing does not limit who can do it, shows no warning,
+and does not end the permission after seven days
+([Google's help](https://support.google.com/cloud/answer/15549945)).
+
+For the calendars it is not enough: in Testing, only test users could connect
+one, and Google would end each connection after 7 days. Step 9 changes the
+status to **In production**.
 
 ## 3. Create the Google client
 
@@ -252,6 +255,207 @@ Leave out `EMAIL_CODES=true` until steps 5 and 6 are done. Then check that you
 can create an account with an email and its code, sign in with Google, and
 recover a password. Without it, check Google and signing in with an account
 that exists.
+
+## 9. Set up the calendars
+
+People connect their Google calendars, and the function `calendar` of the server
+reads them. It needs steps 1 to 4 and 7. Do these in order: the last one starts
+the task of the database, and everything has to be ready by then.
+
+### Let the app ask for calendars
+
+1. Open
+   <https://console.cloud.google.com/apis/library/calendar-json.googleapis.com>.
+2. At the top of the page, check that `El Patron` is the chosen project.
+3. Click **Enable**.
+4. Open <https://console.cloud.google.com/auth/clients>.
+5. Click **Create client**.
+6. In **Application type**, choose **Web application**.
+7. In **Name**, type `Calendars`. It is a second client: the one of step 3 stays
+   as it is, for signing in.
+8. Leave **Authorized JavaScript origins** empty.
+9. Under **Authorized redirect URIs**, click **Add URI**.
+10. Paste this, with your project ref:
+
+    ```
+    https://<project ref>.supabase.co/functions/v1/calendar/return
+    ```
+
+11. Click **Create**.
+12. Copy the **Client ID** and the **Client secret** to your password manager,
+    now: Google shows the secret in full only this once.
+13. Open <https://console.cloud.google.com/auth/audience>.
+14. Under **Publishing status**, click **Publish app**, and confirm. The status is
+    now **In production**.
+
+Do not ask Google to verify the app yet. Until it is verified
+([Google's help](https://support.google.com/cloud/answer/15549945)):
+
+- Whoever connects a calendar first sees a warning that Google has not verified
+  the app. To go on, they open **Advanced** and choose to go to El Patrón.
+- Only 100 people can accept after that warning, in the whole life of the
+  project. The count cannot be reset or raised, so do not spend it on trials.
+- Signing in stays as before, without a warning.
+
+### Make the two keys
+
+1. Run this, which needs OpenSSL. It is the access key, which encrypts the access
+   to Google that the server keeps:
+
+   ```sh
+   openssl rand -base64 32
+   ```
+
+2. Save what it writes in your password manager, as `CALENDAR_ACCESS_KEY`. If you
+   lose it or change it, everyone is disconnected and has to connect their
+   calendars again.
+3. Run the same command again. This one is the key with which the database calls
+   the function.
+4. Save it as `CALENDAR_TICK_KEY`.
+
+### Apply the migrations
+
+They go before the app that uses them, and an older app keeps working. Run this
+from the root of the repository, connected to your project as in step 7.
+
+1. Look at what would change, without changing anything:
+
+   ```sh
+   npx supabase@3.7.0 db push --remote --dry-run
+   ```
+
+   The calendars are these three. If step 7 already applied them, the list does not
+   have them.
+
+   ```
+   20261229000005_calendar_tables.sql
+   20261229000006_calendar_server.sql
+   20261229000007_calendar_accounts.sql
+   ```
+
+2. If the list is what you expect, apply it:
+
+   ```sh
+   npx supabase@3.7.0 db push --remote
+   ```
+
+### Give the function its secrets
+
+Paste them in the dashboard, and not in a command, which the history of the shell
+would keep.
+
+1. Open `https://supabase.com/dashboard/project/<project ref>/functions/secrets`.
+2. Under **Add or replace secrets**, fill in **Name** and **Value** for each of
+   these four. **Add another** gives the next row.
+
+   | Name | Value |
+   |---|---|
+   | `GOOGLE_CLIENT_ID` | The client ID of the client `Calendars` |
+   | `GOOGLE_CLIENT_SECRET` | Its client secret |
+   | `CALENDAR_ACCESS_KEY` | The first key |
+   | `CALENDAR_TICK_KEY` | The second key |
+
+3. Click **Bulk save**.
+
+Do not add `GOOGLE_HOSTS` nor `CALENDAR_PUBLIC_URL`: they are for a local server,
+and with either of them the function does not start here.
+
+### Deploy the function
+
+From the root of the repository:
+
+```sh
+npx supabase@3.7.0 functions deploy calendar
+```
+
+It goes to the connected project. If Docker is not running, add `--use-api`. The
+function takes calls without a session, as `supabase/config.jsonc` says: Google and
+the database have none, and the function checks by itself who calls.
+
+### Check it before anything calls it
+
+1. Without parameters, the address to which Google returns answers `400`:
+
+   ```sh
+   curl -i https://<project ref>.supabase.co/functions/v1/calendar/return
+   ```
+
+2. Without its key, the task is refused with `401` and `no_key`:
+
+   ```sh
+   curl -i -X POST https://<project ref>.supabase.co/functions/v1/calendar/tick
+   ```
+
+3. With its key it answers `200`. This command waits for you to write the header,
+   so that the key is not in the history:
+
+   ```sh
+   curl -i -X POST -H @- https://<project ref>.supabase.co/functions/v1/calendar/tick
+   ```
+
+   Type `x-calendar-key: `, paste `CALENDAR_TICK_KEY`, press Enter, and then
+   Ctrl+D.
+
+If one answers `500` or `503`, the function did not start: its logs, below, say
+which secret is missing or wrong.
+
+### Start the task
+
+The database calls the function every 5 minutes, once the Vault has where and with
+what key.
+
+1. Open
+   `https://supabase.com/dashboard/project/<project ref>/integrations/vault/secrets`.
+   If it asks to install or enable the Vault, do it.
+2. Click **Add new secret**.
+3. In **Name**, type `calendar_key`.
+4. In **Secret value**, paste `CALENDAR_TICK_KEY`, without a line break at the end.
+5. Click **Add secret**.
+6. Click **Add new secret** again.
+7. In **Name**, type `calendar_url`.
+8. In **Secret value**, paste this, with your project ref and without a line break:
+
+   ```
+   https://<project ref>.supabase.co/functions/v1/calendar/tick
+   ```
+
+9. Click **Add secret**.
+
+### See that it works
+
+Wait 5 minutes.
+
+1. Open
+   `https://supabase.com/dashboard/project/<project ref>/integrations/cron/jobs`.
+   It has two jobs, `calendar`, which calls the function, and `calendar-clean`,
+   which removes what is old. Click one to see its runs, of the last 7 days. A run
+   of `calendar` that succeeded only says that the call was sent.
+2. To see what the function answered, open
+   `https://supabase.com/dashboard/project/<project ref>/sql/new` and run:
+
+   ```sql
+   select created, status_code, error_msg
+   from net._http_response
+   order by created desc
+   limit 5;
+   ```
+
+   There is one row every 5 minutes, with `200`. Supabase keeps them for 6 hours.
+   `401` means that `calendar_key` is not the same as `CALENDAR_TICK_KEY`. No rows
+   mean that one of the two secrets of the Vault is missing or has another name.
+3. In `https://supabase.com/dashboard/project/<project ref>/functions`, open
+   `calendar` and then **Logs**. What fails is there, without names or addresses.
+
+### Stop the task
+
+1. Open
+   `https://supabase.com/dashboard/project/<project ref>/integrations/vault/secrets`.
+2. In the menu of `calendar_url`, choose **Delete**.
+3. Click **Confirm**.
+
+The database then calls nobody, and nothing is lost: add the secret again to go
+on. The function is still there, so the notices of Google still bring changes, and
+people can still connect.
 
 ## What the security advisor says
 

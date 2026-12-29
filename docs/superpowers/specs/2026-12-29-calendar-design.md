@@ -179,7 +179,7 @@ The app already listens to the counter with Realtime and syncs. It only needs th
 The plan gives the exact steps.
 
 1. In Google Cloud: enable the Calendar API, create the second client, and pass the project from **Testing** to **In production**, without verifying it yet. In Testing, Google ends the connection every 7 days. Unverified, it shows a warning and admits 100 people in the whole life of the project. `docs/supabase-setup.md` says today to leave it in Testing, and changes.
-2. In Firebase: add it to that same project, register the Android app and create the key of the server.
+2. In Firebase: create a project, which can be another than the one of Google Cloud, register the Android app and create the key of the server.
 3. Give the secrets to Supabase, and allow applying the migrations and functions to the hosted project. **Nothing is applied there without permission.** The migrations go before the app that uses them, and an older app keeps working.
 
 No secret enters the repository. Everything but the real notices of Google and FCM is built against the local Supabase with a false Google.
