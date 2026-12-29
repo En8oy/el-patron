@@ -1,6 +1,9 @@
 -- The Google calendars in the sync: five tables, and the functions of the sync
 -- with them. The accounts, the calendars and the events are only written by the
 -- server; the choices of a person are pushed by their devices, as tasks are.
+-- What the server deletes stays as a row, for the devices to delete it too, but it
+-- is emptied: an account has no email, a calendar no name, and an event no name or
+-- place. The email and the name of a calendar are then ''.
 
 create table public.calendar_accounts (
   user_id uuid not null references auth.users on delete cascade,
@@ -31,7 +34,7 @@ create index calendars_user_id_revision_idx on public.calendars (user_id, revisi
 
 -- One row for each date of an event. With hours it has instants, and without
 -- ends_at it has no duration. Of all day it has days, yyyy-mm-dd, both included.
--- An event without a name is one whose details Google does not show.
+-- An event without a name, if it is not deleted, is one whose details Google does not show.
 create table public.calendar_events (
   user_id uuid not null references auth.users on delete cascade,
   id text not null,

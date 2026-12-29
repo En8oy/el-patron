@@ -123,9 +123,9 @@ exception when others then
 end;
 $$;
 
--- Stops reading a calendar: its events are deleted with that revision, and its
--- channel is left to stop. The caller has locked the account. Returns how many
--- synced rows changed.
+-- Stops reading a calendar: its events are deleted and emptied with that revision,
+-- and its channel is left to stop. The calendar keeps its name, to be turned on again.
+-- The caller has locked the account. Returns how many synced rows changed.
 create function private.turn_off_calendar(p_user uuid, p_calendar_id text, p_revision bigint)
 returns int
 language plpgsql
@@ -147,7 +147,8 @@ begin
     channel_id = null, token_hash = null, resource_id = null, channel_expires_at = null
   where user_id = p_user and calendar_id = p_calendar_id;
 
-  update public.calendar_events set deleted_at = now(), updated_at = now(), revision = p_revision
+  update public.calendar_events
+  set deleted_at = now(), updated_at = now(), revision = p_revision, name = null, place = null
   where user_id = p_user and calendar_id = p_calendar_id and deleted_at is null;
   get diagnostics v_events = row_count;
   update public.calendars set silent_since = null, updated_at = now(), revision = p_revision
@@ -391,7 +392,7 @@ begin
   loop
     v_changed := v_changed + private.turn_off_calendar(p_user, v_missing, v_revision);
     delete from private.calendar_watches where user_id = p_user and calendar_id = v_missing;
-    update public.calendars set deleted_at = now(), updated_at = now(), revision = v_revision
+    update public.calendars set deleted_at = now(), updated_at = now(), revision = v_revision, name = ''
     where user_id = p_user and id = v_missing and deleted_at is null;
     get diagnostics v_count = row_count;
     v_changed := v_changed + v_count;
@@ -487,7 +488,7 @@ $$;
 
 -- Stores the whole window of a calendar: [{id, series_id, name, place, all_day,
 -- starts_at, ends_at, first_day, last_day}]. Only what is different is written, and
--- what is missing is deleted, unless it ended more than 2 days ago: it only left the
+-- what is missing is deleted and emptied, unless it ended more than 2 days ago: it only left the
 -- window, and stays until it is cleaned. The days are of the zone of the person,
 -- which is not known here, so those have a day of margin. False, writing nothing, if the claim is not the
 -- current one: turning off, disconnecting and losing the access take it away.
@@ -535,7 +536,8 @@ begin
   get diagnostics v_count = row_count;
   v_changed := v_changed + v_count;
 
-  update public.calendar_events e set deleted_at = now(), updated_at = now(), revision = v_revision
+  update public.calendar_events e
+  set deleted_at = now(), updated_at = now(), revision = v_revision, name = null, place = null
   where e.user_id = p_user and e.calendar_id = p_calendar_id and e.deleted_at is null
     and (coalesce(e.ends_at, e.starts_at) >= v_time or e.last_day >= v_day)
     and e.id not in (select s ->> 'id' from jsonb_array_elements(p_events) s);
@@ -630,8 +632,8 @@ begin
 end;
 $$;
 
--- Deletes an account of Google with its calendars and events. The choices stay,
--- for when it is connected again.
+-- Deletes an account of Google with its calendars and events, and what they said: only
+-- their emptied rows stay. The choices stay too, for when it is connected again.
 create function public.calendar_disconnect(p_user uuid, p_account_id text)
 returns void
 language plpgsql
@@ -646,17 +648,18 @@ begin
   -- Its trigger leaves what is to undo, and the watches go with it.
   delete from private.calendar_access where user_id = p_user and account_id = p_account_id;
 
-  update public.calendar_events e set deleted_at = now(), updated_at = now(), revision = v_revision
+  update public.calendar_events e
+  set deleted_at = now(), updated_at = now(), revision = v_revision, name = null, place = null
   from public.calendars c
   where c.user_id = p_user and c.account_id = p_account_id
     and e.user_id = p_user and e.calendar_id = c.id and e.deleted_at is null;
   get diagnostics v_count = row_count;
   v_changed := v_changed + v_count;
-  update public.calendars set deleted_at = now(), updated_at = now(), revision = v_revision
+  update public.calendars set deleted_at = now(), updated_at = now(), revision = v_revision, name = ''
   where user_id = p_user and account_id = p_account_id and deleted_at is null;
   get diagnostics v_count = row_count;
   v_changed := v_changed + v_count;
-  update public.calendar_accounts set deleted_at = now(), updated_at = now(), revision = v_revision
+  update public.calendar_accounts set deleted_at = now(), updated_at = now(), revision = v_revision, email = ''
   where user_id = p_user and id = p_account_id and deleted_at is null;
   get diagnostics v_count = row_count;
   v_changed := v_changed + v_count;

@@ -349,7 +349,7 @@ select pg_temp.claim(:a, 'work') as claim \gset
 select pg_temp.revision(:a) as before \gset
 select public.calendar_store_list(:a, 'acc', '[{"id": "main", "google_id": "g-main", "name": "Renamed", "is_primary": 1}]');
 select results_eq('select id, name, deleted_at, revision from public.calendars order by id',
-  format('values (''main'', ''Renamed'', null::timestamptz, %1$s::bigint), (''work'', ''Work'', now(), %1$s::bigint)', :before::bigint + 1), 'one is renamed and the missing one deleted, in one revision');
+  format('values (''main'', ''Renamed'', null::timestamptz, %1$s::bigint), (''work'', '''', now(), %1$s::bigint)', :before::bigint + 1), 'one is renamed and the missing one deleted, in one revision');
 select results_eq($$select deleted_at, revision from public.calendar_events where id = 'w1'$$,
   format('values (now(), %s::bigint)', :before::bigint + 1), 'with its events');
 select is((select is_on from public.calendar_choices where id = 'work'), 1, 'its choice stays');
