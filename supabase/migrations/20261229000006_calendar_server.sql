@@ -62,7 +62,9 @@ create index calendar_watches_account_idx on private.calendar_watches (user_id, 
 create index calendar_watches_due_at_idx on private.calendar_watches (due_at);
 
 -- What is left to undo in Google: channels to stop and, with a google_id, an
--- access to revoke. It outlives the person, so it does not say who they were.
+-- access to revoke. It outlives the person, so it does not have their id here, only
+-- that of their Google account, to not revoke it while someone has it connected.
+-- It goes when it is undone or after 7 days.
 create table private.calendar_undos (
   id uuid primary key default gen_random_uuid(),
   access text not null,
@@ -193,6 +195,8 @@ $$;
 -- stores, so whether it was on is in calendar_watches: with a due_at it was.
 -- The choice was stored under the lock of the account, with the revision that is
 -- written at the end, so what is deleted here takes that one too.
+-- Several choices of a transaction call once: the request leaves when it ends, and
+-- then finds them all. The mark that it called ends with the transaction too.
 create function private.calendar_choice_stored()
 returns trigger
 language plpgsql
@@ -203,7 +207,8 @@ begin
   if new.is_on = 1 and new.deleted_at is null then
     update private.calendar_watches set due_at = now(), read_at = now()
     where user_id = new.user_id and calendar_id = new.id and due_at is null;
-    if found then
+    if found and current_setting('calendar.called', true) is distinct from 'yes' then
+      perform set_config('calendar.called', 'yes', true);
       perform private.call_calendar();
     end if;
   else
@@ -235,9 +240,10 @@ $$;
 create trigger calendar_access_deleted before delete on private.calendar_access
   for each row execute function private.calendar_access_deleted();
 
--- Removes what expired: logins, undos of 7 days, and events that ended more than
--- 30 days ago. Those take no revision, as each device removes its own. An account
--- that is locked is left for the next time, so this never waits.
+-- Removes what expired: logins, undos of 7 days, what pg_cron wrote of our tasks more
+-- than 7 days ago, and events that ended more than 30 days ago. Those take no
+-- revision, as each device removes its own. An account that is locked is left for the
+-- next time, so this never waits.
 create function private.clean_calendar()
 returns void
 language plpgsql
@@ -252,6 +258,10 @@ declare
 begin
   delete from private.calendar_logins where created_at <= now() - interval '10 minutes';
   delete from private.calendar_undos where created_at <= now() - interval '7 days';
+  -- By number, as a run that did not start has no times.
+  delete from cron.job_run_details
+  where jobid in (select jobid from cron.job where jobname in ('calendar', 'calendar-clean'))
+    and runid <= (select max(runid) from cron.job_run_details where start_time <= now() - interval '7 days');
   for v_user in
     select a.user_id from public.accounts a
     where exists (select 1 from public.calendar_events e
@@ -419,16 +429,6 @@ as $$
     and (x.listed_at is null or x.listed_at < now() - interval '1 day')
   order by x.listed_at nulls first
   limit p_limit;
-$$;
-
-create function public.calendar_access(p_user uuid, p_account_id text)
-returns text
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select access from private.calendar_access where user_id = p_user and account_id = p_account_id;
 $$;
 
 -- Takes calendars to read, for 3 minutes. One whose earlier reading never ended
@@ -715,7 +715,6 @@ revoke execute on function public.calendar_take_login(uuid, text) from public, a
 revoke execute on function public.calendar_connected(uuid, text, text, text, text) from public, anon, authenticated;
 revoke execute on function public.calendar_store_list(uuid, text, jsonb) from public, anon, authenticated;
 revoke execute on function public.calendar_accounts_to_list(int) from public, anon, authenticated;
-revoke execute on function public.calendar_access(uuid, text) from public, anon, authenticated;
 revoke execute on function public.calendar_claim(int, uuid) from public, anon, authenticated;
 revoke execute on function public.calendar_store_events(uuid, text, uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.calendar_failed(uuid, text, uuid) from public, anon, authenticated;
@@ -731,7 +730,6 @@ grant execute on function public.calendar_take_login(uuid, text) to service_role
 grant execute on function public.calendar_connected(uuid, text, text, text, text) to service_role;
 grant execute on function public.calendar_store_list(uuid, text, jsonb) to service_role;
 grant execute on function public.calendar_accounts_to_list(int) to service_role;
-grant execute on function public.calendar_access(uuid, text) to service_role;
 grant execute on function public.calendar_claim(int, uuid) to service_role;
 grant execute on function public.calendar_store_events(uuid, text, uuid, jsonb) to service_role;
 grant execute on function public.calendar_failed(uuid, text, uuid) to service_role;
@@ -742,4 +740,6 @@ grant execute on function public.calendar_disconnect(uuid, text) to service_role
 grant execute on function public.calendar_to_undo(int) to service_role;
 grant execute on function public.calendar_undone(uuid) to service_role;
 
-select cron.schedule('calendar', '*/5 * * * *', 'select private.clean_calendar(), private.call_calendar()');
+-- Apart, so that a cleaning that fails does not undo the call.
+select cron.schedule('calendar', '*/5 * * * *', 'select private.call_calendar()');
+select cron.schedule('calendar-clean', '*/5 * * * *', 'select private.clean_calendar()');

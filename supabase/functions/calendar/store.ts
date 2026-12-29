@@ -59,7 +59,6 @@ export interface Store {
     user: string,
   ): Promise<{ accountId: string; access: string }[]>;
   calendarGoogleInUse(googleId: string): Promise<boolean>;
-  calendarAccess(user: string, accountId: string): Promise<string | null>;
   calendarClaim(limit: number, user?: string): Promise<ClaimedCalendar[]>;
   calendarStoreEvents(
     user: string,
@@ -171,8 +170,6 @@ export function supabaseStore(client: SupabaseClient): Store {
     },
     calendarGoogleInUse: (googleId) =>
       call("calendar_google_in_use", { p_google_id: googleId }),
-    calendarAccess: (user, accountId) =>
-      call("calendar_access", { p_user: user, p_account_id: accountId }),
     calendarClaim: async (limit, user) => {
       const rows = await call<ClaimedRow[]>("calendar_claim", {
         p_limit: limit,

@@ -84,6 +84,7 @@ export class FakeGoogle {
     if (route === "GET /calendar/v3/users/me/calendarList") {
       return this.#page(
         url,
+        "calendar#calendarList",
         account.calendars.map(({ events: _, noPush: __, ...rest }) => rest),
       );
     }
@@ -103,7 +104,12 @@ export class FakeGoogle {
     );
     if (!calendar) return refusal(404, "notFound");
     if (request.method === "GET" && !watch) {
-      return this.#page(url, calendar.events);
+      const most = Number(url.searchParams.get("maxAttendees") ?? Infinity);
+      return this.#page(
+        url,
+        "calendar#events",
+        calendar.events.map((event) => withAttendees(event, most)),
+      );
     }
     if (request.method === "POST" && watch) {
       return this.#watch(calendar, await request.json());
@@ -170,17 +176,20 @@ export class FakeGoogle {
     return Response.json({});
   }
 
-  #page(url: URL, all: unknown[]): Response {
+  #page(url: URL, kind: string, all: unknown[]): Response {
     const from = Number(url.searchParams.get("pageToken") ?? 0);
     const to = from +
       Math.min(
         this.pageSize,
         Number(url.searchParams.get("maxResults") ?? 100),
       );
-    return Response.json({
+    const page = {
+      kind,
       items: all.slice(from, to),
       ...(to < all.length ? { nextPageToken: `${to}` } : {}),
-    });
+    };
+    const fields = url.searchParams.get("fields");
+    return Response.json(fields === null ? page : only(page, fields));
   }
 
   #watch(
@@ -208,6 +217,36 @@ export class FakeGoogle {
       expiration: `${expiration}`,
     });
   }
+}
+
+/** With more attendees than asked, Google gives only the person. */
+function withAttendees(event: Record<string, unknown>, most: number) {
+  const attendees = event.attendees as { self?: boolean }[] | undefined;
+  return attendees && attendees.length > most
+    ? {
+      ...event,
+      attendeesOmitted: true,
+      attendees: attendees.filter((one) => one.self),
+    }
+    : event;
+}
+
+/** What `fields` asks of a value, as `a,b(c,d)`. */
+function only(value: unknown, fields: string): unknown {
+  if (Array.isArray(value)) return value.map((one) => only(one, fields));
+  if (typeof value !== "object" || value === null) return value;
+  const all = value as Record<string, unknown>;
+  const given: Record<string, unknown> = {};
+  // A name, and what is asked of it, with at most two more levels of parentheses.
+  const parts = fields.matchAll(
+    /(\w+)(?:\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\))?/g,
+  );
+  for (const [, name, inside] of parts) {
+    if (name in all) {
+      given[name] = inside ? only(all[name], inside) : all[name];
+    }
+  }
+  return given;
 }
 
 /** An error with the shape of those of the Calendar API. */

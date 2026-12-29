@@ -213,13 +213,6 @@ export class FakeStore implements Store {
     });
   }
 
-  calendarAccess(user: string, account: string) {
-    return this.#run(
-      "calendarAccess",
-      () => this.#find(user, account)?.access ?? null,
-    );
-  }
-
   calendarClaim(limit: number, user?: string) {
     return this.#run("calendarClaim", () => {
       const due = this.watches

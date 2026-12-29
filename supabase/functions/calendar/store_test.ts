@@ -90,12 +90,6 @@ const values: [(store: Store) => Promise<unknown>, unknown, string, unknown][] =
       { p_user: user, p_state_hash: "h" },
     ],
     [
-      (store) => store.calendarAccess(user, "a"),
-      "x",
-      "calendar_access",
-      { p_user: user, p_account_id: "a" },
-    ],
-    [
       (store) => store.calendarGoogleInUse("g"),
       true,
       "calendar_google_in_use",

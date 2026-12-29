@@ -9,6 +9,7 @@ import {
   encrypt,
   hash,
   randomToken,
+  Unreadable,
 } from "./secrets.ts";
 
 /** Where the app waits: the link on Android, and the first free port on a PC. */
@@ -159,6 +160,21 @@ export async function refreshList(
   }
 }
 
+/**
+ * Decrypts a stored access. One that the key does not open, because the key changed,
+ * is as lost as one that Google ended: only connecting again gives another. It is
+ * logged, as it is a fault of the server and not of the person.
+ */
+export async function openAccess(access: string, key: string): Promise<string> {
+  try {
+    return await decrypt(access, key);
+  } catch (error) {
+    if (!(error instanceof Unreadable)) throw error;
+    logError("opening a stored access", error);
+    throw new AccessLost("The key does not open the access");
+  }
+}
+
 /** Brings the list of calendars of an account from Google. */
 async function readList(
   { store, google, key }: Deps,
@@ -166,7 +182,7 @@ async function readList(
   account: string,
   access: string,
 ): Promise<void> {
-  const token = await google.accessToken(await decrypt(access, key));
+  const token = await google.accessToken(await openAccess(access, key));
   const calendars = await google.calendars(token);
   await store.calendarStoreList(
     person,

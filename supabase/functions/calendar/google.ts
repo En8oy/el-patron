@@ -149,6 +149,7 @@ export class Google {
       "calendars",
       token,
       "users/me/calendarList",
+      "id,summary,summaryOverride,primary",
       {
         maxResults: "250",
       },
@@ -173,9 +174,14 @@ export class Google {
       "events",
       token,
       eventsPath(googleId),
+      "id,status,eventType,summary,location,recurringEventId," +
+        "start(date,dateTime),end(date,dateTime),endTimeUnspecified," +
+        "attendees(self,responseStatus)",
       {
         singleEvents: "true",
         maxResults: "2500",
+        // With more than one guest, Google then gives only the person.
+        maxAttendees: "1",
         timeMin: from.toISOString(),
         timeMax: to.toISOString(),
       },
@@ -258,28 +264,39 @@ export class Google {
     }
   }
 
-  /** Every page of a list, without repeated ids: an item can move between two pages. */
+  /**
+   * Every page of a list, with only those fields of its items, and without repeated
+   * ids: an item can move between two pages.
+   */
   async #list<Item extends { id: string }>(
     what: string,
     token: string,
     path: string,
+    fields: string,
     query: Record<string, string>,
   ): Promise<Item[]> {
-    const items = new Map<string, Item>();
+    const all = new Map<string, Item>();
     let next: Record<string, string> = {};
     while (true) {
       const page = await this.#api(
         what,
         token,
-        `${path}?${new URLSearchParams({ ...query, ...next })}`,
+        `${path}?${new URLSearchParams({
+          fields: `kind,nextPageToken,items(${fields})`,
+          ...query,
+          ...next,
+        })}`,
       );
-      // Taken for an empty list, it would delete what is stored.
-      if (!Array.isArray(page.items)) throw incomplete(what);
-      for (const item of page.items as Item[]) {
+      // Google does not say whether an empty list comes when only some fields are
+      // asked, so its kind tells it from an answer that is not a list. Taken for an
+      // empty one, that would delete what is stored.
+      const items = page.items ?? (typeof page.kind === "string" ? [] : null);
+      if (!Array.isArray(items)) throw incomplete(what);
+      for (const item of items as Item[]) {
         if (typeof item?.id !== "string") throw incomplete(what);
-        items.set(item.id, item);
+        all.set(item.id, item);
       }
-      if (typeof page.nextPageToken !== "string") return [...items.values()];
+      if (typeof page.nextPageToken !== "string") return [...all.values()];
       next = { pageToken: page.nextPageToken };
     }
   }

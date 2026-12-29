@@ -202,6 +202,91 @@ Deno.test("the events are asked date by date, in the window, through every page"
   }
 });
 
+Deno.test("only what is used is asked, and of the guests only the person", async () => {
+  const guests = [1, 2, 3].map((id) => ({
+    email: `guest${id}@example.com`,
+    responseStatus: "declined",
+  }));
+  const event = {
+    ...hours,
+    description: "The description",
+    htmlLink: "https://calendar.example/event",
+    hangoutLink: "https://meet.example/abc",
+    organizer: guests[0],
+  };
+  const me = { email: "ana@example.com", self: true };
+  const all = start({
+    summary: "Mine",
+    accessRole: "owner",
+    events: [
+      {
+        id: "s_1",
+        recurringEventId: "s",
+        summary: "Meeting",
+        location: "Room 2",
+        ...event,
+        attendees: [...guests, { ...me, responseStatus: "accepted" }],
+      },
+      {
+        id: "declined",
+        ...event,
+        attendees: [...guests, { ...me, responseStatus: "declined" }],
+      },
+      { id: "of others", ...event, attendees: guests },
+    ],
+  });
+  all.fake.pageSize = 2;
+  const { token } = await connect(all);
+  const answers: string[] = [];
+  const google = new Google({
+    clientId: all.fake.clientId,
+    clientSecret: all.fake.clientSecret,
+    fetch: async (input, init) => {
+      const answer = await all.fake.fetch(input, init);
+      answers.push(await answer.clone().text());
+      return answer;
+    },
+  });
+  const events = await google.events(token, all.main.id, "cal", from, to);
+  assertEquals(
+    events.map(({ id, series_id, name, place }) => [
+      id,
+      series_id,
+      name,
+      place,
+    ]),
+    [["cal:s_1", "s", "Meeting", "Room 2"], [
+      "cal:of others",
+      null,
+      null,
+      null,
+    ]],
+  );
+  assertEquals((await google.calendars(token)).map(({ name }) => name), [
+    "Mine",
+  ]);
+  assertEquals(answers.length, 3);
+  const given = answers.join("\n");
+  for (
+    const other of [
+      "guest",
+      "description",
+      "https://",
+      "organizer",
+      "accessRole",
+    ]
+  ) assert(!given.includes(other), other);
+});
+
+Deno.test("a list that is empty can come without its items", async () => {
+  const all = start();
+  const { token } = await connect(all);
+  const events = () => all.google.events(token, all.main.id, "cal", from, to);
+  assertEquals(await events(), []);
+  all.fake.instead = () => Response.json({ kind: "calendar#events" });
+  assertEquals(await events(), []);
+});
+
 Deno.test("a page that fails, or is not a list, gives no partial list", async () => {
   const all = start({
     events: [1, 2, 3].map((id) => ({ id: `e${id}`, ...hours })),

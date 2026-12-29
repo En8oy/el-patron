@@ -432,6 +432,23 @@ Deno.test("an access that is lost is marked, and the others go on", async () => 
   );
 });
 
+Deno.test("an access that the key does not open is lost", async () => {
+  const server = start();
+  const { store, fake, deps } = server;
+  await connect(server, "ana");
+  deps.key = btoa("n".repeat(32));
+  fake.requests.length = 0;
+  const lines = await logged(async () =>
+    assertEquals((await post(server, "ana", "list")).status, 204)
+  );
+  assertEquals(lines.length, 1);
+  assertEquals(store.connected.map(({ lost }) => lost), [true]);
+  assertEquals(fake.requests, []);
+
+  await connect(server, "ana");
+  assertEquals(store.connected.map(({ lost }) => lost), [false]);
+});
+
 Deno.test("a list that fails is said, and the others go on", async () => {
   const server = start();
   const { account, store, fake } = server;

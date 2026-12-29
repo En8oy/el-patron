@@ -1,3 +1,8 @@
+/** The encrypted text was touched, or another key encrypted it. */
+export class Unreadable extends Error {
+  override name = "Unreadable";
+}
+
 /** Encrypts with AES-256-GCM and a new IV: "v1.<iv>.<data>". The key has 32 bytes in base64. */
 export async function encrypt(text: string, key: string): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -9,18 +14,24 @@ export async function encrypt(text: string, key: string): Promise<string> {
   return `v1.${toBase64Url(iv)}.${toBase64Url(new Uint8Array(data))}`;
 }
 
-/** Opens what `encrypt` gave. Throws if it was touched, or if the key is another. */
+/** Opens what `encrypt` gave, or throws `Unreadable`. */
 export async function decrypt(sealed: string, key: string): Promise<string> {
   const [version, iv, data, ...rest] = sealed.split(".");
   if (version !== "v1" || !iv || !data || rest.length > 0) {
-    throw new Error("The encrypted text has another shape");
+    throw new Unreadable("The encrypted text has another shape");
   }
-  const text = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: fromBase64Url(iv) },
-    await aesKey(key),
-    fromBase64Url(data),
-  );
-  return new TextDecoder().decode(text);
+  // Out of the try: a key that is not one says nothing of the text.
+  const opener = await aesKey(key);
+  try {
+    const text = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv: fromBase64Url(iv) },
+      opener,
+      fromBase64Url(data),
+    );
+    return new TextDecoder().decode(text);
+  } catch {
+    throw new Unreadable("The key does not open the encrypted text");
+  }
 }
 
 /** SHA-256, in hex. */

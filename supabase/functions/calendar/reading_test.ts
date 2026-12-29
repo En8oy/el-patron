@@ -342,6 +342,26 @@ Deno.test("an access that is lost while reading is said once too", async () => {
   assertEquals(count(server, "/watch"), 0);
 });
 
+Deno.test("an access that the key does not open is lost, and said once", async () => {
+  for (const what of ["reading", "list"]) {
+    const { server, store, fake, deps, work } = await begin();
+    store.turnOn("ana", work);
+    if (what === "list") {
+      for (const watch of store.watches) watch.dueAt = null;
+      store.now = new Date(store.now.getTime() + day + 1);
+    }
+    deps.key = btoa("n".repeat(32));
+    const lines = await logged(() => runTask(deps));
+    assertEquals(lines.length, 1, what);
+    assertEquals(store.connected[0].lost, true);
+    assertEquals(calls(server, "calendarAccessLost"), 1);
+    assertEquals(calls(server, "calendarFailed"), 0);
+    assertEquals(fake.requests, []);
+    // It is not tried again.
+    assertEquals(await logged(() => runTask(deps)), []);
+  }
+});
+
 Deno.test("a late loss does not undo a new connection", async () => {
   const { server, store, fake, account, main } = await begin();
   let again = false;
@@ -703,6 +723,23 @@ Deno.test("an undo whose access is lost is done, as nothing is left to undo", as
     assertEquals(count(server, "/token"), 1);
     assertEquals(count(server, "/stop"), 0);
     assertEquals(count(server, "/revoke"), 0);
+  }
+});
+
+Deno.test("an undo whose access the key does not open is said, and done", async () => {
+  for (const change of ["off", "disconnected", "without channels"]) {
+    const { store, fake, deps, accountId, main } = await begin();
+    if (change !== "without channels") await runTask(deps);
+    if (change === "off") store.turnOff("ana", main);
+    else await store.calendarDisconnect("ana", accountId);
+    assertEquals(store.undos.length, 1);
+    deps.key = btoa("n".repeat(32));
+    fake.requests.length = 0;
+    const lines = await logged(() => runTask(deps));
+    // Turned off, it is still connected, but its list was read today.
+    assertEquals(lines.length, 1, change);
+    assertEquals(store.undos, []);
+    assertEquals(fake.requests, []);
   }
 });
 

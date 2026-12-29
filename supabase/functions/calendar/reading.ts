@@ -1,7 +1,7 @@
-import { logError, refreshList, refuse } from "./connect.ts";
+import { logError, openAccess, refreshList, refuse } from "./connect.ts";
 import { AccessLost, type Google, NoPush } from "./google.ts";
 import type { Deps } from "./index.ts";
-import { decrypt, hash, randomToken, sameSecret } from "./secrets.ts";
+import { hash, randomToken, sameSecret } from "./secrets.ts";
 import type { Channel, ClaimedCalendar, Undo } from "./store.ts";
 
 const day = 24 * 60 * 60 * 1000;
@@ -179,11 +179,19 @@ async function undo(
   { id, access, channels, revoke }: Undo,
 ): Promise<void> {
   const { store, google, key } = deps;
+  let refreshToken: string;
+  try {
+    refreshToken = await openAccess(access, key);
+  } catch (error) {
+    // Without it nothing can be stopped or taken back, now or later.
+    if (error instanceof AccessLost) return await store.calendarUndone(id);
+    throw error;
+  }
   if (channels.length > 0) {
     let token = "";
     let failure: unknown = null;
     try {
-      token = await newToken(deps, access);
+      token = await google.accessToken(refreshToken);
     } catch (error) {
       // Google has already ended it, so nothing is left to stop or take back.
       if (error instanceof AccessLost) return await store.calendarUndone(id);
@@ -195,7 +203,7 @@ async function undo(
       logError("stopping a channel", failure);
     }
   }
-  if (revoke) await google.revoke(await decrypt(access, key));
+  if (revoke) await google.revoke(refreshToken);
   await store.calendarUndone(id);
 }
 
@@ -217,7 +225,7 @@ async function stopChannels(
 }
 
 async function newToken({ google, key }: Deps, access: string) {
-  return await google.accessToken(await decrypt(access, key));
+  return await google.accessToken(await openAccess(access, key));
 }
 
 /** Does something with each one, a few at a time. One that fails is logged, and the others go on. */

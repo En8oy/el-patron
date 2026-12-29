@@ -3,6 +3,7 @@ import {
   assertEquals,
   assertMatch,
   assertNotEquals,
+  assertNotInstanceOf,
   assertRejects,
 } from "@std/assert";
 import {
@@ -14,6 +15,7 @@ import {
   hash,
   randomToken,
   sameSecret,
+  Unreadable,
 } from "./secrets.ts";
 
 const key = btoa("k".repeat(32));
@@ -41,13 +43,21 @@ Deno.test("a changed text does not open", async () => {
       "",
     ]
   ) {
-    await assertRejects(() => decrypt(changed, key), Error, undefined, changed);
+    await assertRejects(
+      () => decrypt(changed, key),
+      Unreadable,
+      undefined,
+      changed,
+    );
   }
 });
 
 Deno.test("another key does not open it", async () => {
   const sealed = await encrypt("access", key);
-  await assertRejects(() => decrypt(sealed, btoa("x".repeat(32))));
+  await assertRejects(
+    () => decrypt(sealed, btoa("x".repeat(32))),
+    Unreadable,
+  );
 });
 
 Deno.test("a key that is not of 32 bytes is refused", async () => {
@@ -55,6 +65,12 @@ Deno.test("a key that is not of 32 bytes is refused", async () => {
     () => encrypt("access", btoa("k".repeat(16))),
     Error,
     "32 bytes",
+  );
+  // Nothing says that the text is not good.
+  const sealed = await encrypt("access", key);
+  assertNotInstanceOf(
+    await assertRejects(() => decrypt(sealed, "short"), Error, "32 bytes"),
+    Unreadable,
   );
 });
 

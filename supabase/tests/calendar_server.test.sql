@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(228);
+select plan(227);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values
@@ -31,10 +31,12 @@ create function pg_temp.event(p_id text, p_name text) returns jsonb language sql
   select jsonb_build_object('id', p_id, 'series_id', null, 'name', p_name, 'place', 'room', 'all_day', 0,
     'starts_at', '2100-01-01T10:00:00-06:00', 'ends_at', '2100-01-01T11:00:00-06:00', 'first_day', null, 'last_day', null)
 $$;
+-- Each push is as in a transaction of its own, which calls once.
 create function pg_temp.push_choice(p_user uuid, p_choice jsonb) returns jsonb language plpgsql as $$
 declare
   v_back jsonb;
 begin
+  perform set_config('calendar.called', '', true);
   perform set_config('request.jwt.claims', jsonb_build_object('sub', p_user, 'role', 'authenticated')::text, true);
   set local role authenticated;
   v_back := public.push_changes(5, jsonb_build_object('calendar_choices', jsonb_build_array(p_choice)));
@@ -63,7 +65,7 @@ create temp table server_functions (signature text) on commit drop;
 insert into server_functions values
   ('calendar_begin(uuid, text, text, text)'), ('calendar_return_to(text)'), ('calendar_take_login(uuid, text)'),
   ('calendar_connected(uuid, text, text, text, text)'), ('calendar_store_list(uuid, text, jsonb)'),
-  ('calendar_accounts_to_list(int)'), ('calendar_access(uuid, text)'), ('calendar_claim(int, uuid)'),
+  ('calendar_accounts_to_list(int)'), ('calendar_claim(int, uuid)'),
   ('calendar_store_events(uuid, text, uuid, jsonb)'), ('calendar_failed(uuid, text, uuid)'),
   ('calendar_access_lost(uuid, text, text)'), ('calendar_channel(uuid, text, text, text, text, timestamptz)'),
   ('calendar_noticed(text, text, text)'), ('calendar_disconnect(uuid, text)'),
@@ -120,8 +122,6 @@ reset role;
 select results_eq(
   format('select id, email, state, deleted_at, revision from public.calendar_accounts where user_id = %L', :a),
   $$values ('acc', 'a@gmail.com', 'connected', null::timestamptz, 1::bigint)$$, 'the account is connected, with the first revision');
-select is(public.calendar_access(:a, 'acc'), 'secret-a', 'the server reads the access');
-select is(public.calendar_access(:b, 'acc'), null, 'which is not of another person');
 select results_eq(
   format('select id, name, is_primary, revision from public.calendars where user_id = %L order by id', :a),
   $$values ('main', 'Main', 1, 2::bigint), ('work', 'Work', 0, 2::bigint)$$, 'the list is stored in one revision');
@@ -406,7 +406,7 @@ select is((select count(*)::int from (
 select results_eq(format('select id, is_on, mode from public.calendar_choices where user_id = %L and id in (''main'', ''work'') and deleted_at is null order by id', :a),
   $$values ('main', 1, 'fullScreen'), ('work', 1, 'fullScreen')$$, 'the choices of its calendars stay');
 select is((select mode from public.event_choices where user_id = :a and id = 'e1' and deleted_at is null), 'onlySeen', 'and those of its events');
-select is(public.calendar_access(:a, 'acc'), null, 'its access is gone');
+select is((select count(*)::int from private.calendar_access where user_id = :a), 0, 'its access is gone');
 select is(public.calendar_store_events(:a, 'main', :'claim', jsonb_build_array(pg_temp.event('e1', 'back'))), false, 'a reading that was running stores nothing');
 select public.calendar_store_list(:a, 'acc', '[{"id": "main", "google_id": "g-main", "name": "Main", "is_primary": 1}]');
 select public.calendar_failed(:a, 'main', :'claim');
@@ -458,7 +458,7 @@ select is((select count(*)::int from private.calendar_access where user_id = :a)
   + (select count(*)::int from private.calendar_logins where user_id = :a), 0, 'the server keeps nothing of theirs');
 select results_eq('select access, channels, revoke from public.calendar_to_undo(10)',
   $$values ('secret-a4', '[{"channel_id": "d1", "resource_id": "r1"}, {"channel_id": "d2", "resource_id": "r2"}]'::jsonb, true)$$, 'but the access to revoke, with its channels');
-select hasnt_column('private', 'calendar_undos', 'user_id', 'which does not say whose it was');
+select hasnt_column('private', 'calendar_undos', 'user_id', 'which does not have the id of the person');
 select ok(not exists (select 1 from private.calendar_undos u where u::text like '%aaaaaaaa-0000%'), 'in any column');
 select is(public.calendar_store_events(:a, 'main', :'claim', jsonb_build_array(pg_temp.event('e1', 'back'))), false, 'a reading that was running stores nothing');
 select is((select count(*)::int from public.accounts where user_id = :a), 0, 'and does not bring the account back');
@@ -553,11 +553,36 @@ select private.clean_calendar();
 select set_eq('select state_hash from private.calendar_logins', array['new'], 'expired logins are removed');
 select set_eq('select id from public.calendar_events', array['hours-kept', 'days-kept'], 'and events that ended more than 30 days ago');
 select is(pg_temp.revision(:b), :before_b::bigint, 'without a new revision: each device removes its own');
-select results_eq($$select schedule, active from cron.job where jobname = 'calendar'$$, $$values ('*/5 * * * *', true)$$, 'the task runs every 5 minutes');
+
+-- The two tasks of the database.
+select results_eq($$select jobname, schedule, active from cron.job where jobname like 'calendar%' order by jobname$$,
+  $$values ('calendar', '*/5 * * * *', true), ('calendar-clean', '*/5 * * * *', true)$$, 'one calls the server and the other cleans, every 5 minutes');
+select command as call from cron.job where jobname = 'calendar' \gset
+select command as clean from cron.job where jobname = 'calendar-clean' \gset
 delete from net.http_request_queue;
-select command from cron.job where jobname = 'calendar' \gset
-:command;
-select is(pg_temp.calls(), 1, 'what it runs calls the server once');
+select public.calendar_begin(:b, 'old', 'v', 'r');
+update private.calendar_logins set created_at = now() - interval '10 minutes' where state_hash = 'old';
+:clean;
+select set_eq('select state_hash from private.calendar_logins', array['new'], 'one cleans');
+select is(pg_temp.calls(), 0, 'without calling');
+savepoint broken;
+create or replace function private.clean_calendar() returns void language plpgsql as 'begin raise exception ''broken''; end';
+:call;
+select is(pg_temp.calls(), 1, 'the other calls the server once, also when the cleaning fails');
+rollback to broken;
+
+-- What pg_cron writes of each run. One that did not start has no times.
+select jobid as job from cron.job where jobname = 'calendar' \gset
+select jobid as clean_job from cron.job where jobname = 'calendar-clean' \gset
+insert into cron.job_run_details (jobid, runid, username, status, start_time, end_time) values
+  (:job, -9, current_user, 'failed', null, null),
+  (:clean_job, -8, current_user, 'succeeded', now() - interval '7 days 1 minute', now() - interval '7 days 1 minute'),
+  (0, -7, current_user, 'succeeded', now() - interval '9 days', now() - interval '9 days'),
+  (:job, -6, current_user, 'succeeded', now() - interval '7 days 1 minute', now() - interval '7 days 1 minute'),
+  (:job, -5, current_user, 'succeeded', now() - interval '6 days 23 hours', now() - interval '6 days 23 hours'),
+  (:clean_job, -4, current_user, 'failed', null, null);
+select private.clean_calendar();
+select set_eq('select runid from cron.job_run_details where runid < 0', array[-7, -5, -4]::bigint[], 'the runs of both tasks are kept for 7 days, and those of others are left alone');
 
 -- The accounts of a person, and whether a Google account is connected by anyone.
 insert into auth.users (id, instance_id, aud, role, email)

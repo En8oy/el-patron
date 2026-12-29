@@ -360,7 +360,7 @@ async function openDatabase() {
       await sql(
         `select 1 from private.calendar_watches where channel_id = '${id}';`,
       ) === "1",
-    // What is left to undo in Google does not say of whom it was.
+    // What is left to undo in Google does not have the id of its person.
     [Symbol.asyncDispose]: async () => {
       await sql(
         `${clean} delete from private.calendar_undos where created_at >= '${start}';`,
