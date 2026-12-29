@@ -29,8 +29,10 @@ permissions:
 
 env:
   FLUTTER_VERSION: 3.50.3
-  # The same that app/test/server/local_server.dart asks for the keys.
+  # The same that app/test/server/local_server.dart and server_test.ts of the
+  # functions run.
   SUPABASE_CLI: supabase@3.7.0
+  DENO: deno@2.9.10
 
 jobs:
   test:
@@ -39,14 +41,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cache the Supabase CLI and the packages of Dart
+      - name: Cache the Supabase CLI, Deno and the packages
         uses: actions/cache@v4
         with:
           path: |
             ~/.npm
             ~/.pub-cache
-          key: server-${{ runner.os }}-${{ env.SUPABASE_CLI }}-${{ hashFiles('app/pubspec.lock') }}
+            ~/.cache/deno
+          key: server-${{ runner.os }}-${{ env.SUPABASE_CLI }}-${{ env.DENO }}-${{ hashFiles('app/pubspec.lock', 'supabase/functions/deno.lock') }}
           restore-keys: server-${{ runner.os }}-
+
+      - name: Check the functions
+        run: npx --yes "$DENO" task --config supabase/functions/deno.json check
+
+      - name: Test the functions
+        run: npx --yes "$DENO" task --config supabase/functions/deno.json test
 
       - name: Install Flutter
         run: |
@@ -58,7 +67,7 @@ jobs:
 
       # Without the services that no test uses.
       - name: Start the local Supabase
-        run: npx --yes "$SUPABASE_CLI" start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,supavisor
+        run: npx --yes "$SUPABASE_CLI" start -x studio,postgres-meta,imgproxy,logflare,vector,supavisor
 
       - name: Test the database
         run: npx --yes "$SUPABASE_CLI" test db
@@ -70,6 +79,10 @@ jobs:
       - name: Test the app against the server
         run: flutter test --run-skipped --tags server
         working-directory: app
+
+      # The last one, as it leaves the local Supabase without functions.
+      - name: Test the calendars against the server, with a false Google
+        run: npx --yes "$DENO" task --config supabase/functions/deno.json test:server
 
       - name: Show the logs of the server
         if: failure()

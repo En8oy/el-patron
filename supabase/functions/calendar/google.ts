@@ -31,7 +31,8 @@ class Refused extends Error {
   }
 }
 
-type Hosts = { accounts: string; token: string; api: string };
+/** Where Google is. */
+export type Hosts = { accounts: string; token: string; api: string };
 type Body = Record<string, unknown>;
 type GoogleCalendar = {
   id: string;

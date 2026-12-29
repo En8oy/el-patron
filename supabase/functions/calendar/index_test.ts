@@ -1,7 +1,13 @@
 import { assert, assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { createClient } from "@supabase/supabase-js";
 import { logged, publicUrl, start } from "./fake_deps.ts";
-import { accessKey, handle, personOf, secretKey } from "./index.ts";
+import {
+  accessKey,
+  googleHosts,
+  handle,
+  personOf,
+  secretKey,
+} from "./index.ts";
 
 const app = "dev.elpatron.app://calendar";
 
@@ -217,4 +223,19 @@ Deno.test("the key of the access has to be of 32 bytes in base64", () => {
     assert(!Deno.inspect(error).includes(wrong));
   }
   assertThrows(() => from(), Error, "CALENDAR_ACCESS_KEY is missing");
+});
+
+Deno.test("the hosts of Google are others only if they are given", () => {
+  const from = (value?: string) => googleHosts({ get: () => value });
+  assertEquals(from(), undefined);
+  assertEquals(from(""), undefined);
+  const hosts = {
+    accounts: "http://a.test",
+    token: "http://t.test",
+    api: "http://api.test",
+  };
+  assertEquals(from(JSON.stringify(hosts)), hosts);
+  for (const wrong of ["{", "null", `{"accounts":"http://a.test"}`]) {
+    assertThrows(() => from(wrong), Error, "GOOGLE_HOSTS is not");
+  }
 });

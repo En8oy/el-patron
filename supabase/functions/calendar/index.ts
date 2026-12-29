@@ -12,7 +12,7 @@ import {
   refuse,
   returned,
 } from "./connect.ts";
-import { Google } from "./google.ts";
+import { Google, type Hosts } from "./google.ts";
 import { noticed, ticked } from "./reading.ts";
 import { isKey } from "./secrets.ts";
 import { type Store, supabaseStore } from "./store.ts";
@@ -156,6 +156,26 @@ export function accessKey(env: Env): string {
   return key;
 }
 
+/**
+ * Where the false Google of the tests is, or nothing for the real one. To give them
+ * also allows a webhook without https, so the hosted project must not have it.
+ */
+export function googleHosts(env: Env): Hosts | undefined {
+  const text = env.get("GOOGLE_HOSTS");
+  if (!text) return undefined;
+  let hosts;
+  try {
+    hosts = JSON.parse(text);
+  } catch {
+    // Said below.
+  }
+  const { accounts, token, api } = hosts ?? {};
+  if (!accounts || !token || !api) {
+    throw new Error("GOOGLE_HOSTS is not JSON with accounts, token and api");
+  }
+  return { accounts, token, api };
+}
+
 function needed(env: Env, name: string): string {
   const value = env.get(name);
   if (!value) throw new Error(`${name} is missing`);
@@ -172,6 +192,7 @@ function depsFrom(env: Env): Deps {
     google: new Google({
       clientId: needed(env, "GOOGLE_CLIENT_ID"),
       clientSecret: needed(env, "GOOGLE_CLIENT_SECRET"),
+      hosts: googleHosts(env),
     }),
     person: personOf(client),
     key: accessKey(env),
