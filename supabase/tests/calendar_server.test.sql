@@ -2,7 +2,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(187);
+select plan(200);
 
 insert into auth.users (id, instance_id, aud, role, email)
 values
@@ -22,14 +22,14 @@ create function pg_temp.claim(p_user uuid, p_calendar text) returns uuid languag
 declare
   v_claim uuid;
 begin
-  update private.calendar_watches set due_at = now(), claimed_until = now() where user_id = p_user and calendar_id = p_calendar;
+  update private.calendar_watches set due_at = now(), claim = null, claimed_until = null where user_id = p_user and calendar_id = p_calendar;
   select c.claim into v_claim from public.calendar_claim(100, p_user) c where c.calendar_id = p_calendar;
   return v_claim;
 end
 $$;
 create function pg_temp.event(p_id text, p_name text) returns jsonb language sql as $$
   select jsonb_build_object('id', p_id, 'series_id', null, 'name', p_name, 'place', 'room', 'all_day', 0,
-    'starts_at', '2026-01-01T10:00:00-06:00', 'ends_at', '2026-01-01T11:00:00-06:00', 'first_day', null, 'last_day', null)
+    'starts_at', '2100-01-01T10:00:00-06:00', 'ends_at', '2100-01-01T11:00:00-06:00', 'first_day', null, 'last_day', null)
 $$;
 create function pg_temp.push_choice(p_user uuid, p_choice jsonb) returns jsonb language plpgsql as $$
 declare
@@ -65,7 +65,7 @@ insert into server_functions values
   ('calendar_connected(uuid, text, text, text, text)'), ('calendar_store_list(uuid, text, jsonb)'),
   ('calendar_accounts_to_list(int)'), ('calendar_access(uuid, text)'), ('calendar_claim(int, uuid)'),
   ('calendar_store_events(uuid, text, uuid, jsonb)'), ('calendar_failed(uuid, text, uuid)'),
-  ('calendar_access_lost(uuid, text)'), ('calendar_channel(uuid, text, text, text, text, timestamptz)'),
+  ('calendar_access_lost(uuid, text, text)'), ('calendar_channel(uuid, text, text, text, text, timestamptz)'),
   ('calendar_noticed(text, text, text)'), ('calendar_disconnect(uuid, text)'),
   ('calendar_to_undo(int)'), ('calendar_undone(uuid)');
 select ok(has_function_privilege('service_role', 'public.' || signature, 'execute')
@@ -159,21 +159,21 @@ select is((select count(*)::int from public.calendar_claim(10, :a) c where c.cla
 select is(public.calendar_store_events(:a, 'main', (select claim from claimed), jsonb_build_array(pg_temp.event('e1', 'one'))), false, 'the old claim stores nothing');
 select is((select count(*)::int from public.calendar_events), 0, 'really nothing');
 select public.calendar_failed(:a, 'main', (select claim from claimed));
-select is((select failures from private.calendar_watches where calendar_id = 'main'), 0, 'nor does its failure count');
+select is((select failures from private.calendar_watches where calendar_id = 'main'), 1, 'nor does its failure count again: it was counted when its time ran out');
 
 -- Storing what was read.
 select pg_temp.claim(:a, 'main') as claim \gset
 select is(public.calendar_store_events(:a, 'main', :'claim', jsonb_build_array(pg_temp.event('e1', 'one'), pg_temp.event('e2', 'two'))), true, 'the current claim stores');
 select is(pg_temp.revision(:a), 3::bigint, 'with one more revision');
 select results_eq('select id, calendar_id, name, place, starts_at, revision from public.calendar_events order by id',
-  $$values ('e1', 'main', 'one', 'room', '2026-01-01T16:00:00Z'::timestamptz, 3::bigint), ('e2', 'main', 'two', 'room', '2026-01-01T16:00:00Z'::timestamptz, 3::bigint)$$, 'the events are there');
+  $$values ('e1', 'main', 'one', 'room', '2100-01-01T16:00:00Z'::timestamptz, 3::bigint), ('e2', 'main', 'two', 'room', '2100-01-01T16:00:00Z'::timestamptz, 3::bigint)$$, 'the events are there');
 select is((select due_at from private.calendar_watches where calendar_id = 'main'), now() + interval '30 minutes', 'it is due in 30 minutes');
 select is((select count(*)::int from public.calendar_claim(10)), 0, 'so nobody claims it now');
 select is(public.calendar_store_events(:a, 'main', :'claim', '[]'), false, 'a claim is spent on storing');
 
 select pg_temp.claim(:a, 'main') as claim \gset
 select is(public.calendar_store_events(:a, 'main', :'claim', jsonb_build_array(
-  pg_temp.event('e1', 'one') || '{"starts_at": "2026-01-01T16:00:00Z", "ends_at": "2026-01-01T17:00:00+00:00"}', pg_temp.event('e2', 'two'))), true, 'the same events, one with its times in UTC');
+  pg_temp.event('e1', 'one') || '{"starts_at": "2100-01-01T16:00:00Z", "ends_at": "2100-01-01T17:00:00+00:00"}', pg_temp.event('e2', 'two'))), true, 'the same events, one with its times in UTC');
 select is(pg_temp.revision(:a), 3::bigint, 'do not move the revision');
 select pg_temp.claim(:a, 'main') as claim \gset
 select throws_ok(format('select public.calendar_store_events(%L, ''main'', %L, null)', :a, :'claim'), '22023', null, 'events that are not a list are refused');
@@ -192,6 +192,28 @@ select pg_temp.claim(:a, 'main') as claim \gset
 select public.calendar_store_events(:a, 'main', :'claim', jsonb_build_array(pg_temp.event('e1', 'one'), pg_temp.event('e2', 'changed')));
 select results_eq('select id, deleted_at, revision from public.calendar_events order by id',
   $$values ('e1', null::timestamptz, 3::bigint), ('e2', null, 6::bigint)$$, 'one that returns is not deleted any more');
+
+-- What is missing because it ended before the window stays as it was.
+insert into public.calendar_events (user_id, id, updated_at, revision, calendar_id, all_day, starts_at, ends_at, first_day, last_day)
+select :a, id, now() - interval '1 day', 6, 'main', all_day, now() - starts, now() - ends,
+  case when all_day = 1 then to_char(now() - interval '9 days', 'YYYY-MM-DD') end, to_char(now() - last, 'YYYY-MM-DD')
+from (values
+  ('hours-left', 0, interval '50 hours', interval '49 hours', null::interval),
+  ('hours-in', 0, interval '50 hours', interval '47 hours', null),
+  ('instant-left', 0, interval '49 hours', null, null),
+  ('instant-in', 0, interval '47 hours', null, null),
+  ('days-left', 1, null, null, interval '3 days'),
+  ('days-margin', 1, null, null, interval '2 days'),
+  ('days-in', 1, null, null, interval '1 day')) v (id, all_day, starts, ends, last);
+select pg_temp.claim(:a, 'main') as claim \gset
+select public.calendar_store_events(:a, 'main', :'claim', jsonb_build_array(pg_temp.event('e1', 'one'), pg_temp.event('e2', 'changed')));
+select results_eq($$select id, revision, updated_at < now() from public.calendar_events where deleted_at is null and id not in ('e1', 'e2') order by id$$,
+  $$values ('days-left', 6::bigint, true), ('days-margin', 6, true), ('hours-left', 6, true), ('instant-left', 6, true)$$,
+  'events that ended more than 2 days ago are left as they are, with a day of margin for those of all day');
+select results_eq($$select id, revision from public.calendar_events where deleted_at is not null order by id$$,
+  $$values ('days-in', 7::bigint), ('hours-in', 7), ('instant-in', 7)$$, 'the other missing ones are deleted');
+delete from public.calendar_events where id not in ('e1', 'e2');
+update public.accounts set revision = 6 where user_id = :a;
 
 -- Channels and notices.
 select public.calendar_channel(:a, 'main', 'ch1', 'tok1', 'res1', now() + interval '7 days');
@@ -244,6 +266,28 @@ select results_eq($$select silent_since, revision from public.calendars where id
   $$values (null::timestamptz, 8::bigint)$$, 'a good reading takes it away');
 select public.calendar_failed(:a, 'main', pg_temp.claim(:a, 'main'));
 select is((select due_at from private.calendar_watches where calendar_id = 'main'), now() + interval '1 minute', 'and the waits start again');
+
+-- A reading that ends without saying anything is a failure too, counted when its calendar is taken again.
+select pg_temp.claim(:a, 'main') as claim \gset
+select public.calendar_store_events(:a, 'main', :'claim', jsonb_build_array(pg_temp.event('e1', 'one'), pg_temp.event('e2', 'changed')));
+select pg_temp.claim(:a, 'main') as claim \gset
+update private.calendar_watches set claimed_until = now() where calendar_id = 'main';
+select is((select count(*)::int from public.calendar_claim(0)) + (select failures from private.calendar_watches where calendar_id = 'main'), 0, 'a calendar that is not taken counts nothing');
+select is((select claim <> :'claim' from public.calendar_claim(10)), true, 'a calendar whose reading never ended is claimed');
+select results_eq($$select w.failures, w.due_at <= now(), c.silent_since, c.revision from private.calendar_watches w join public.calendars c on c.id = w.calendar_id where c.id = 'main'$$,
+  $$values (1, true, null::timestamptz, 8::bigint)$$, 'and it counts as a failure, of which nothing is said yet');
+update private.calendar_watches set claimed_until = now(), read_at = now() - interval '2 hours' where calendar_id = 'main';
+select is((select count(*)::int from public.calendar_claim(10)), 1, 'it is claimed again');
+select results_eq($$select w.failures, c.silent_since, c.revision from private.calendar_watches w join public.calendars c on c.id = w.calendar_id where c.id = 'main'$$,
+  $$values (2, now() - interval '2 hours', 9::bigint)$$, 'and after 2 hours it says since when');
+select is(pg_temp.revision(:a), 9::bigint, 'which a device pulls');
+select claim from private.calendar_watches where calendar_id = 'main' \gset
+select public.calendar_failed(:a, 'main', :'claim');
+select is((select due_at from private.calendar_watches where calendar_id = 'main'), now() + interval '4 minutes', 'the next wait counts all of them');
+select pg_temp.claim(:a, 'main') as claim \gset
+select public.calendar_store_events(:a, 'main', :'claim', jsonb_build_array(pg_temp.event('e1', 'one'), pg_temp.event('e2', 'changed')));
+select results_eq($$select w.failures, c.silent_since from private.calendar_watches w join public.calendars c on c.id = w.calendar_id where c.id = 'main'$$,
+  $$values (0, null::timestamptz)$$, 'a good reading clears both');
 
 -- The secrets of the call.
 select is((select count(*)::int from net.http_request_queue), 0, 'without its secrets nothing was called');
@@ -321,8 +365,8 @@ select is((select due_at from private.calendar_watches where calendar_id = 'work
 -- The access is lost.
 select pg_temp.claim(:a, 'main') as claim \gset
 select pg_temp.revision(:a) as before \gset
-select public.calendar_access_lost(:a, 'acc');
-select public.calendar_access_lost(:a, 'acc');
+select public.calendar_access_lost(:a, 'acc', 'secret-a');
+select public.calendar_access_lost(:a, 'acc', 'secret-a');
 select results_eq('select state, revision from public.calendar_accounts', format('values (''reconnect'', %s::bigint)', :before::bigint + 1), 'the account asks to be connected again, once');
 select is((select count(*)::int from public.calendar_events where calendar_id = 'main' and deleted_at is null), 2, 'its events stay');
 select is(public.calendar_store_events(:a, 'main', :'claim', '[]'), false, 'what was running stores nothing');
@@ -334,6 +378,13 @@ update private.calendar_watches set due_at = now() + interval '30 minutes';
 select public.calendar_connected(:a, 'acc', 'google-1', 'a@gmail.com', 'secret-a2');
 select is((select state from public.calendar_accounts), 'connected', 'connecting takes it back');
 select set_eq('select calendar_id, access from public.calendar_claim(10)', $$values ('main', 'secret-a2'), ('work', 'secret-a2')$$, 'and its calendars are due, with the new access');
+select claim from private.calendar_watches where calendar_id = 'main' \gset
+select pg_temp.revision(:a) as before \gset
+select public.calendar_access_lost(:a, 'acc', 'secret-a');
+select public.calendar_access_lost(:a, 'acc', null);
+select is((select state from public.calendar_accounts), 'connected', 'a late reading that lost the old access does not take it away');
+select is(pg_temp.revision(:a), :before::bigint, 'and changes nothing');
+select is((select claim from private.calendar_watches where calendar_id = 'main'), :'claim', 'nor stops the reading with the new one');
 select is((select count(*)::int from private.calendar_undos), 0, 'the replaced access is not revoked, as that would revoke the new one');
 
 -- Disconnecting, with another person on the same Google account.
@@ -359,7 +410,7 @@ select is(public.calendar_access(:a, 'acc'), null, 'its access is gone');
 select is(public.calendar_store_events(:a, 'main', :'claim', jsonb_build_array(pg_temp.event('e1', 'back'))), false, 'a reading that was running stores nothing');
 select public.calendar_store_list(:a, 'acc', '[{"id": "main", "google_id": "g-main", "name": "Main", "is_primary": 1}]');
 select public.calendar_failed(:a, 'main', :'claim');
-select public.calendar_access_lost(:a, 'acc');
+select public.calendar_access_lost(:a, 'acc', 'secret-a2');
 select public.calendar_disconnect(:a, 'acc');
 select is(pg_temp.revision(:a), :before::bigint + 1, 'nor a list, nor a failure, nor disconnecting twice');
 select is(pg_temp.revision(:b), :before_b::bigint, 'the other person is untouched');

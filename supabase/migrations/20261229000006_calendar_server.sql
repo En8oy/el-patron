@@ -151,6 +151,36 @@ begin
 end;
 $$;
 
+-- Ends a reading that failed, or never ended, and counts it. After 2 hours without a
+-- good one, the calendar says since when there is no news. False if the claim is
+-- not the current one.
+create function private.count_failure(p_user uuid, p_calendar_id text, p_claim uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_revision bigint := private.lock_account(p_user);
+  v_read_at timestamptz;
+begin
+  update private.calendar_watches set claim = null, claimed_until = null, failures = failures + 1
+  where user_id = p_user and calendar_id = p_calendar_id and claim = p_claim
+  returning read_at into v_read_at;
+  if not found then
+    return false;
+  end if;
+  if v_read_at <= now() - interval '2 hours' then
+    update public.calendars set silent_since = v_read_at, updated_at = now(), revision = v_revision
+    where user_id = p_user and id = p_calendar_id and silent_since is distinct from v_read_at;
+    if found then
+      update public.accounts set revision = v_revision where user_id = p_user;
+    end if;
+  end if;
+  return true;
+end;
+$$;
+
 -- A choice turns its calendar on or off. push_rows deletes and inserts what it
 -- stores, so whether it was on is in calendar_watches: with a due_at it was.
 -- The choice was stored under the lock of the account, with the revision that is
@@ -393,22 +423,45 @@ as $$
   select access from private.calendar_access where user_id = p_user and account_id = p_account_id;
 $$;
 
--- Takes calendars to read, for 3 minutes. It only locks rows that nobody holds.
--- If one is turned off or disconnected meanwhile, its row does not match any more
--- when it is locked, because its due_at is null or it is gone.
+-- Takes calendars to read, for 3 minutes. One whose earlier reading never ended
+-- counts it as a failure first, which needs the lock of its account; the accounts
+-- go in order, so that two claims cannot wait for each other. Then it only locks
+-- rows that nobody holds. If a calendar is turned off or disconnected meanwhile, its
+-- row does not match any more when it is locked: its due_at is null, or it is gone.
 create function public.calendar_claim(p_limit int, p_user uuid default null)
 returns table (user_id uuid, calendar_id text, account_id text, google_id text, access text, claim uuid,
   channel_id text, resource_id text, channel_expires_at timestamptz)
-language sql
+language plpgsql
 security definer
 set search_path = ''
 as $$
+#variable_conflict use_column
+declare
+  v_lost record;
+begin
+  for v_lost in
+    select l.user_id, l.calendar_id, l.claim from (
+      select w.user_id, w.calendar_id, w.claim
+      from private.calendar_watches w
+      join public.calendar_accounts a on a.user_id = w.user_id and a.id = w.account_id
+      where w.due_at <= now() and w.claimed_until <= now()
+        and a.state = 'connected' and a.deleted_at is null
+        and (p_user is null or w.user_id = p_user)
+      order by w.due_at
+      limit p_limit
+    ) l
+    order by l.user_id, l.calendar_id
+  loop
+    perform private.count_failure(v_lost.user_id, v_lost.calendar_id, v_lost.claim);
+  end loop;
+
+  return query
   with due as (
     select w.user_id, w.calendar_id, x.access
     from private.calendar_watches w
     join private.calendar_access x on x.user_id = w.user_id and x.account_id = w.account_id
     join public.calendar_accounts a on a.user_id = w.user_id and a.id = w.account_id
-    where w.due_at <= now() and (w.claim is null or w.claimed_until <= now())
+    where w.due_at <= now() and w.claim is null
       and a.state = 'connected' and a.deleted_at is null
       and (p_user is null or w.user_id = p_user)
     order by w.due_at
@@ -421,11 +474,14 @@ as $$
   where w.user_id = due.user_id and w.calendar_id = due.calendar_id
   returning w.user_id, w.calendar_id, w.account_id, w.google_id, due.access, w.claim,
     w.channel_id, w.resource_id, w.channel_expires_at;
+end;
 $$;
 
 -- Stores the whole window of a calendar: [{id, series_id, name, place, all_day,
 -- starts_at, ends_at, first_day, last_day}]. Only what is different is written, and
--- what is missing is deleted. False, writing nothing, if the claim is not the
+-- what is missing is deleted, unless it ended more than 2 days ago: it only left the
+-- window, and stays until it is cleaned. The days are of the zone of the person,
+-- which is not known here, so those have a day of margin. False, writing nothing, if the claim is not the
 -- current one: turning off, disconnecting and losing the access take it away.
 create function public.calendar_store_events(p_user uuid, p_calendar_id text, p_claim uuid, p_events jsonb)
 returns boolean
@@ -438,6 +494,8 @@ declare
   v_revision bigint;
   v_changed int := 0;
   v_count int;
+  v_time timestamptz := now() - interval '2 days';
+  v_day text := to_char(now() - interval '1 day', 'YYYY-MM-DD');
 begin
   if jsonb_typeof(p_events) is distinct from 'array' then
     raise exception 'the events must be a list' using errcode = '22023';
@@ -471,6 +529,7 @@ begin
 
   update public.calendar_events e set deleted_at = now(), updated_at = now(), revision = v_revision
   where e.user_id = p_user and e.calendar_id = p_calendar_id and e.deleted_at is null
+    and (coalesce(e.ends_at, e.starts_at) >= v_time or e.last_day >= v_day)
     and e.id not in (select s ->> 'id' from jsonb_array_elements(p_events) s);
   get diagnostics v_count = row_count;
   v_changed := v_changed + v_count;
@@ -487,35 +546,25 @@ begin
 end;
 $$;
 
--- A reading that failed is tried again after 1, 2, 4... up to 30 minutes. After 2
--- hours without a good one, the calendar says since when there is no news.
+-- A reading that failed is tried again after 1, 2, 4... up to 30 minutes.
 create function public.calendar_failed(p_user uuid, p_calendar_id text, p_claim uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  v_revision bigint := private.lock_account(p_user);
-  v_read_at timestamptz;
 begin
-  update private.calendar_watches
-  set claim = null, claimed_until = null, failures = failures + 1,
-    due_at = now() + least(30, 2 ^ least(failures, 5)) * interval '1 minute'
-  where user_id = p_user and calendar_id = p_calendar_id and claim = p_claim
-  returning read_at into v_read_at;
-  if v_read_at <= now() - interval '2 hours' then
-    update public.calendars set silent_since = v_read_at, updated_at = now(), revision = v_revision
-    where user_id = p_user and id = p_calendar_id and silent_since is distinct from v_read_at;
-    if found then
-      update public.accounts set revision = v_revision where user_id = p_user;
-    end if;
+  if private.count_failure(p_user, p_calendar_id, p_claim) then
+    update private.calendar_watches
+    set due_at = now() + least(30, 2 ^ least(failures - 1, 5)) * interval '1 minute'
+    where user_id = p_user and calendar_id = p_calendar_id;
   end if;
 end;
 $$;
 
--- Google does not accept the access any more: the person has to connect again.
-create function public.calendar_access_lost(p_user uuid, p_account_id text)
+-- Google does not accept that access any more: the person has to connect again. If
+-- they already did, the stored access is another, and nothing changes.
+create function public.calendar_access_lost(p_user uuid, p_account_id text, p_access text)
 returns void
 language plpgsql
 security definer
@@ -524,6 +573,11 @@ as $$
 declare
   v_revision bigint := private.lock_account(p_user);
 begin
+  perform 1 from private.calendar_access
+  where user_id = p_user and account_id = p_account_id and access = p_access;
+  if not found then
+    return;
+  end if;
   update private.calendar_watches set claim = null, claimed_until = null
   where user_id = p_user and account_id = p_account_id;
   update public.calendar_accounts set state = 'reconnect', updated_at = now(), revision = v_revision
@@ -652,6 +706,7 @@ $$;
 revoke execute on function private.lock_account(uuid) from public, anon, authenticated;
 revoke execute on function private.call_calendar() from public, anon, authenticated;
 revoke execute on function private.turn_off_calendar(uuid, text, bigint) from public, anon, authenticated;
+revoke execute on function private.count_failure(uuid, text, uuid) from public, anon, authenticated;
 revoke execute on function private.calendar_choice_stored() from public, anon, authenticated;
 revoke execute on function private.calendar_access_deleted() from public, anon, authenticated;
 revoke execute on function private.clean_calendar() from public, anon, authenticated;
@@ -666,7 +721,7 @@ revoke execute on function public.calendar_access(uuid, text) from public, anon,
 revoke execute on function public.calendar_claim(int, uuid) from public, anon, authenticated;
 revoke execute on function public.calendar_store_events(uuid, text, uuid, jsonb) from public, anon, authenticated;
 revoke execute on function public.calendar_failed(uuid, text, uuid) from public, anon, authenticated;
-revoke execute on function public.calendar_access_lost(uuid, text) from public, anon, authenticated;
+revoke execute on function public.calendar_access_lost(uuid, text, text) from public, anon, authenticated;
 revoke execute on function public.calendar_channel(uuid, text, text, text, text, timestamptz) from public, anon, authenticated;
 revoke execute on function public.calendar_noticed(text, text, text) from public, anon, authenticated;
 revoke execute on function public.calendar_disconnect(uuid, text) from public, anon, authenticated;
@@ -682,7 +737,7 @@ grant execute on function public.calendar_access(uuid, text) to service_role;
 grant execute on function public.calendar_claim(int, uuid) to service_role;
 grant execute on function public.calendar_store_events(uuid, text, uuid, jsonb) to service_role;
 grant execute on function public.calendar_failed(uuid, text, uuid) to service_role;
-grant execute on function public.calendar_access_lost(uuid, text) to service_role;
+grant execute on function public.calendar_access_lost(uuid, text, text) to service_role;
 grant execute on function public.calendar_channel(uuid, text, text, text, text, timestamptz) to service_role;
 grant execute on function public.calendar_noticed(text, text, text) to service_role;
 grant execute on function public.calendar_disconnect(uuid, text) to service_role;
