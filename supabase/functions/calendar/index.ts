@@ -158,10 +158,10 @@ export function accessKey(env: Env): string {
 
 /**
  * Where the false Google of the tests is, or nothing for the real one. To give them
- * also allows a webhook without https, so the hosted project must not have it.
+ * also allows a webhook without https, so a hosted one does not start with them.
  */
 export function googleHosts(env: Env): Hosts | undefined {
-  const text = env.get("GOOGLE_HOSTS");
+  const text = onlyLocal(env, "GOOGLE_HOSTS");
   if (!text) return undefined;
   let hosts;
   try {
@@ -174,6 +174,21 @@ export function googleHosts(env: Env): Hosts | undefined {
     throw new Error("GOOGLE_HOSTS is not JSON with accounts, token and api");
   }
   return { accounts, token, api };
+}
+
+/** Where Google and the browser reach this function. */
+export function publicUrl(env: Env): string {
+  return onlyLocal(env, "CALENDAR_PUBLIC_URL") ||
+    `${needed(env, "SUPABASE_URL")}/functions/v1/calendar`;
+}
+
+/** What the hosted project must not have, where every address is https. */
+function onlyLocal(env: Env, name: string): string | undefined {
+  const value = env.get(name);
+  if (value && needed(env, "SUPABASE_URL").startsWith("https://")) {
+    throw new Error(`${name} is only for a local server`);
+  }
+  return value;
 }
 
 function needed(env: Env, name: string): string {
@@ -197,7 +212,7 @@ function depsFrom(env: Env): Deps {
     person: personOf(client),
     key: accessKey(env),
     tickKey: needed(env, "CALENDAR_TICK_KEY"),
-    publicUrl: env.get("CALENDAR_PUBLIC_URL") || `${url}/functions/v1/calendar`,
+    publicUrl: publicUrl(env),
     now: () => new Date(),
     background: (work) => EdgeRuntime.waitUntil(work),
   };

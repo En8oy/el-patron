@@ -6,6 +6,7 @@ import {
   googleHosts,
   handle,
   personOf,
+  publicUrl as urlFrom,
   secretKey,
 } from "./index.ts";
 
@@ -226,7 +227,10 @@ Deno.test("the key of the access has to be of 32 bytes in base64", () => {
 });
 
 Deno.test("the hosts of Google are others only if they are given", () => {
-  const from = (value?: string) => googleHosts({ get: () => value });
+  const from = (value?: string) =>
+    googleHosts({
+      get: (name) => name === "GOOGLE_HOSTS" ? value : "http://kong:8000",
+    });
   assertEquals(from(), undefined);
   assertEquals(from(""), undefined);
   const hosts = {
@@ -238,4 +242,42 @@ Deno.test("the hosts of Google are others only if they are given", () => {
   for (const wrong of ["{", "null", `{"accounts":"http://a.test"}`]) {
     assertThrows(() => from(wrong), Error, "GOOGLE_HOSTS is not");
   }
+});
+
+Deno.test("the function is where its server is, or where a local one says", () => {
+  const from = (env: Record<string, string>) =>
+    urlFrom({ get: (name) => env[name] });
+  const route = "/functions/v1/calendar";
+  const local = `http://127.0.0.1:54321${route}`;
+  const hosted = "https://a-project.example";
+  assertEquals(from({ SUPABASE_URL: hosted }), hosted + route);
+  assertEquals(
+    from({ SUPABASE_URL: hosted, CALENDAR_PUBLIC_URL: "" }),
+    hosted + route,
+  );
+  assertEquals(
+    from({ SUPABASE_URL: "http://kong:8000", CALENDAR_PUBLIC_URL: local }),
+    local,
+  );
+});
+
+Deno.test("what is only for a local server stops a hosted one", () => {
+  const value = `{"accounts":"http://a","token":"http://t","api":"http://api"}`;
+  const env = {
+    get: (name: string) =>
+      name === "SUPABASE_URL" ? "https://a-project.example" : value,
+  };
+  for (
+    const [read, name] of [
+      [googleHosts, "GOOGLE_HOSTS"],
+      [urlFrom, "CALENDAR_PUBLIC_URL"],
+    ] as const
+  ) {
+    const error = assertThrows(() => read(env), Error);
+    assertEquals(error.message, `${name} is only for a local server`);
+  }
+  assertEquals(
+    googleHosts({ get: (name) => name === "GOOGLE_HOSTS" ? "" : "https://x" }),
+    undefined,
+  );
 });

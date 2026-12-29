@@ -15,6 +15,9 @@ type Local = { api: string; publicKey: string; secretKey: string };
 const cli = "supabase@3.7.0";
 const app = "dev.elpatron.app://calendar";
 const second = 1000;
+/** For each request, as `until` only looks at the time between two of them. */
+const longestRequest = 10 * second;
+const longestEnd = 15 * second;
 /** Of the secrets that the test puts in the Vault, to know them. */
 const mark = "from server_test.ts";
 
@@ -68,9 +71,9 @@ Deno.test("a person connects, sees what changes, chooses and leaves", async (t) 
     const asked = await calendar.call("connect", first, { returnTo: app });
     assertEquals(asked.status, 200);
     const { url, state } = await asked.json();
-    const accepted = await fetch(url, { redirect: "manual" });
+    const accepted = await request(url, { redirect: "manual" });
     await accepted.body?.cancel();
-    const returned = await fetch(accepted.headers.get("location")!, {
+    const returned = await request(accepted.headers.get("location")!, {
       redirect: "manual",
     });
     await returned.body?.cancel();
@@ -113,7 +116,7 @@ Deno.test("a person connects, sees what changes, chooses and leaves", async (t) 
     const channel = await openChannel("ana@gmail.example");
     ana.calendars[0].events[0] = event("dentist", "Dentist", 16);
     // As Google does it: without a session, and to the address that it was given.
-    const answer = await fetch(channel.address, {
+    const answer = await request(channel.address, {
       method: "POST",
       headers: {
         "x-goog-channel-id": channel.id,
@@ -174,6 +177,15 @@ Deno.test("a person connects, sees what changes, chooses and leaves", async (t) 
     },
   );
 });
+
+/** `fetch`, which gives up when it takes too long. */
+const request: typeof fetch = (input, init) => {
+  const limit = AbortSignal.timeout(longestRequest);
+  return fetch(input, {
+    ...init,
+    signal: init?.signal ? AbortSignal.any([init.signal, limit]) : limit,
+  });
+};
 
 /** The address and the keys of the local Supabase, asked to it. */
 async function findServer(): Promise<Local> {
@@ -238,14 +250,14 @@ async function serveFunction(
   );
   const process = new Deno.Command("npx", {
     args: ["--yes", cli, "functions", "serve", "--env-file", file],
+    // npx gives a signal only to its shell. Bash becomes the command, but others,
+    // as the sh of Ubuntu, wait for it and do not pass the signal on.
+    env: { npm_config_script_shell: "bash" },
     stdin: "null",
     stdout: "piped",
     stderr: "piped",
   }).spawn();
-  const log = Promise.all([
-    new Response(process.stdout).text(),
-    new Response(process.stderr).text(),
-  ]);
+  const logs = [gather(process.stdout), gather(process.stderr)];
   let ended = false;
   process.status.then(() => ended = true);
 
@@ -254,7 +266,7 @@ async function serveFunction(
     failed: false,
     /** Does as the task of the database. Gives the status. */
     async tick(): Promise<number> {
-      const answer = await fetch(`${address}/tick`, {
+      const answer = await request(`${address}/tick`, {
         method: "POST",
         headers: { "x-calendar-key": tickKey },
       });
@@ -264,18 +276,29 @@ async function serveFunction(
     /** Calls with the session of a person. */
     async call(route: string, person: SupabaseClient, body: unknown) {
       const { data } = await person.auth.getSession();
-      return await fetch(`${address}/${route}`, {
+      return await request(`${address}/${route}`, {
         method: "POST",
         headers: { authorization: `Bearer ${data.session!.access_token}` },
         body: JSON.stringify(body),
       });
     },
     async [Symbol.asyncDispose]() {
-      if (!ended) process.kill("SIGINT");
-      const texts = await log;
-      await process.status;
-      await Deno.remove(file);
-      if (server.failed) console.error(texts.join("\n"));
+      const left = Promise.all([process.status, ...logs.map((log) => log.end)]);
+      try {
+        if (!ended) process.kill("SIGINT");
+      } finally {
+        await Deno.remove(file);
+      }
+      if (!await within(longestEnd, left)) {
+        if (!ended) process.kill("SIGKILL");
+        // What npx started can go on, and keep them open.
+        for (const log of logs) await log.stop();
+        await left;
+        console.error("`supabase functions serve` did not end when asked to");
+      }
+      if (server.failed) {
+        console.error(logs.map((log) => log.text()).join("\n"));
+      }
     },
   };
   try {
@@ -290,6 +313,35 @@ async function serveFunction(
     throw error;
   }
   return server;
+}
+
+/** Keeps what a process writes, also if it never ends. */
+function gather(stream: ReadableStream<Uint8Array<ArrayBuffer>>) {
+  const reader = stream.pipeThrough(new TextDecoderStream()).getReader();
+  let text = "";
+  const read = async () => {
+    for (let part = await reader.read(); !part.done;) {
+      text += part.value;
+      part = await reader.read();
+    }
+  };
+  return { text: () => text, end: read(), stop: () => reader.cancel() };
+}
+
+/** Whether something ends before a limit. */
+async function within(
+  limit: number,
+  work: Promise<unknown>,
+): Promise<boolean> {
+  let timer;
+  const late = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => resolve(false), limit);
+  });
+  try {
+    return await Promise.race([work.then(() => true), late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** The local database, where the API does not reach. It leaves without what the test left there. */
@@ -339,8 +391,14 @@ async function sql(text: string): Promise<string> {
 /** Creates people, who are removed at the end. */
 function peopleOf({ api, publicKey, secretKey }: Local) {
   const auth = { persistSession: false, autoRefreshToken: false };
-  const admin = createClient(api, secretKey, { auth });
+  const global = { fetch: request };
+  const admin = createClient(api, secretKey, { auth, global });
   const ids: string[] = [];
+  const remove = async (id: string) => {
+    const { error } = await admin.auth.admin.deleteUser(id);
+    // One who deleted their account is no longer there.
+    if (error && error.status !== 404) throw error;
+  };
   return {
     /** A client where someone new signed in. */
     async add(): Promise<SupabaseClient> {
@@ -353,7 +411,7 @@ function peopleOf({ api, publicKey, secretKey }: Local) {
       });
       if (error) throw error;
       ids.push(data.user.id);
-      const client = createClient(api, publicKey, { auth });
+      const client = createClient(api, publicKey, { auth, global });
       const { error: refused } = await client.auth.signInWithPassword({
         email,
         password,
@@ -362,11 +420,9 @@ function peopleOf({ api, publicKey, secretKey }: Local) {
       return client;
     },
     [Symbol.asyncDispose]: async () => {
-      for (const id of ids) {
-        const { error } = await admin.auth.admin.deleteUser(id);
-        // One who deleted their account is no longer there.
-        if (error && error.status !== 404) throw error;
-      }
+      const results = await Promise.allSettled(ids.map(remove));
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
     },
   };
 }

@@ -689,6 +689,23 @@ Deno.test("a channel that could not be stopped stays for the next time, if nothi
   }
 });
 
+Deno.test("an undo whose access is lost is done, as nothing is left to undo", async () => {
+  for (const change of ["off", "disconnected"]) {
+    const { server, store, fake, deps, accountId, main } = await begin();
+    await runTask(deps);
+    const { access } = store.connected[0];
+    if (change === "off") store.turnOff("ana", main);
+    else await store.calendarDisconnect("ana", accountId);
+    await deps.google.revoke(await decrypt(access, deps.key));
+    fake.requests.length = 0;
+    assertEquals(await logged(() => runTask(deps)), [], change);
+    assertEquals(store.undos, []);
+    assertEquals(count(server, "/token"), 1);
+    assertEquals(count(server, "/stop"), 0);
+    assertEquals(count(server, "/revoke"), 0);
+  }
+});
+
 Deno.test("a channel that no longer exists is not tried again", async () => {
   const { server, store, fake, main } = await begin();
   await runTask(server.deps);

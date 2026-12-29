@@ -1,5 +1,5 @@
 import { logError, refreshList, refuse } from "./connect.ts";
-import { AccessLost, NoPush } from "./google.ts";
+import { AccessLost, type Google, NoPush } from "./google.ts";
 import type { Deps } from "./index.ts";
 import { decrypt, hash, randomToken, sameSecret } from "./secrets.ts";
 import type { Channel, ClaimedCalendar, Undo } from "./store.ts";
@@ -178,34 +178,42 @@ async function undo(
   deps: Deps,
   { id, access, channels, revoke }: Undo,
 ): Promise<void> {
-  try {
-    await stopChannels(deps, access, channels);
-  } catch (error) {
-    if (!revoke) throw error;
-    // Without the access there is no way to stop it.
-    if (!(error instanceof AccessLost)) logError("stopping a channel", error);
+  const { store, google, key } = deps;
+  if (channels.length > 0) {
+    let token = "";
+    let failure: unknown = null;
+    try {
+      token = await newToken(deps, access);
+    } catch (error) {
+      // Google has already ended it, so nothing is left to stop or take back.
+      if (error instanceof AccessLost) return await store.calendarUndone(id);
+      failure = error;
+    }
+    failure ??= await stopChannels(google, token, channels);
+    if (failure && !revoke) throw failure;
+    if (failure && !(failure instanceof AccessLost)) {
+      logError("stopping a channel", failure);
+    }
   }
-  if (revoke) await deps.google.revoke(await decrypt(access, deps.key));
-  await deps.store.calendarUndone(id);
+  if (revoke) await google.revoke(await decrypt(access, key));
+  await store.calendarUndone(id);
 }
 
-/** Tries them all, and then throws if one could not be stopped. */
+/** Tries them all. Gives the first error, or null. */
 async function stopChannels(
-  deps: Deps,
-  access: string,
+  google: Google,
+  token: string,
   channels: Channel[],
-): Promise<void> {
-  if (channels.length === 0) return;
-  const token = await newToken(deps, access);
+): Promise<unknown> {
   const errors: unknown[] = [];
   for (const { id, resourceId } of channels) {
     try {
-      await deps.google.stop(token, id, resourceId);
+      await google.stop(token, id, resourceId);
     } catch (error) {
       errors.push(error);
     }
   }
-  if (errors.length > 0) throw errors[0];
+  return errors[0] ?? null;
 }
 
 async function newToken({ google, key }: Deps, access: string) {
