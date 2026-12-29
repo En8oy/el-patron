@@ -68,10 +68,18 @@ has the commands.
 
 ## Server tests
 
-`flutter test` needs no server. The tests of the database, in `supabase/tests`,
-and those of the app tagged `server`, in `app/test/server`, need the local
-Supabase, which needs Docker running and Node.js. From the root of the
-repository:
+`flutter test` needs no server, and neither do the checks and the quick tests of
+the functions, in `supabase/functions`, which only need Node.js. From the root of
+the repository:
+
+```sh
+npx --yes deno@2.9.10 task --config supabase/functions/deno.json check
+npx --yes deno@2.9.10 task --config supabase/functions/deno.json test
+```
+
+The rest need the local Supabase, which needs Docker running: the tests of the
+database, in `supabase/tests`, those of the app tagged `server`, in
+`app/test/server`, and the one of the calendars. From the root of the repository:
 
 ```sh
 npx supabase@3.7.0 start
@@ -84,6 +92,19 @@ Then, from `app`:
 ```sh
 flutter test --run-skipped --tags server
 ```
+
+And the calendars with a false Google, from the root again:
+
+```sh
+npx --yes deno@2.9.10 task --config supabase/functions/deno.json test:server
+```
+
+This one runs the function by itself, with random secrets that it removes at the
+end, so it needs no `supabase/functions/.env`. Without that file the local Supabase
+starts and works, but calling the function fails. The test takes the place of the
+functions of the local Supabase: to have them again, stop it and start it. If the
+function cannot reach the false Google, look at the firewall of the PC: Docker has to
+be able to call it.
 
 The tests ask the running server for its keys: none is written in the
 repository. `npx supabase@3.7.0 db reset` empties the local database and applies

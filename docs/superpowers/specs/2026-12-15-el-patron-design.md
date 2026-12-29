@@ -249,7 +249,7 @@ Each stage has its own plan and leaves something usable, except stage 0.
 1. **Tasks, routines, task bank, alerts, sounds and voice, sessions, notes and history**, local only, with automatic builds.
 2. **Account and sync.**
 3. **Usage tracking, scolding and limits.**
-4. **Google and Outlook calendars**, with test users. In that mode Google allows 100 users and expires the connection every 7 days.
+4. **Google and Outlook calendars**, in production but not verified by Google, which then shows a warning and allows 100 people in all. With test users, it would expire the connection every 7 days.
 5. **Public opening:** privacy notice, domain, Google verification and developer registration.
 
 ## 8. Approaches considered

@@ -21,7 +21,8 @@ select throws_ok($$select public.pull_changes(4, -1)$$, '22023', null, 'a negati
 
 -- Nothing yet.
 select is(public.pull_changes(4, 0) - 'now',
-  '{"revision": 0, "more": false, "rows": {"tasks": [], "schedules": [], "routines": [], "routine_entries": [], "activations": []}}'::jsonb,
+  '{"revision": 0, "more": false, "rows": {"tasks": [], "schedules": [], "routines": [], "routine_entries": [], "activations": [],
+    "calendar_accounts": [], "calendars": [], "calendar_events": [], "calendar_choices": [], "event_choices": []}}'::jsonb,
   'an empty account pulls nothing and keeps the revision');
 select is((public.pull_changes(4, 0) ->> 'now')::timestamptz, now(), 'the empty answer carries the time of the server');
 select ok((public.pull_changes(4, 0) ->> 'now') like '%+00:00', 'in UTC with an explicit zone');
@@ -43,7 +44,8 @@ select is(public.pull_changes(4, 0) #> '{rows,tasks,0}',
 select is(public.pull_changes(4, 0) -> 'revision', '1'::jsonb, 'the revision is the last one included');
 select is((public.pull_changes(4, 0) ->> 'now')::timestamptz, now(), 'an answer with rows carries the time of the server');
 select is(public.pull_changes(4, 0) -> 'more', 'false'::jsonb, 'nothing is left');
-select is(public.pull_changes(4, 1) - 'now', '{"revision": 1, "more": false, "rows": {"tasks": [], "schedules": [], "routines": [], "routine_entries": [], "activations": []}}'::jsonb,
+select is(public.pull_changes(4, 1) - 'now', '{"revision": 1, "more": false, "rows": {"tasks": [], "schedules": [], "routines": [], "routine_entries": [], "activations": [],
+    "calendar_accounts": [], "calendars": [], "calendar_events": [], "calendar_choices": [], "event_choices": []}}'::jsonb,
   'asking after the last revision returns nothing');
 
 -- The zone of the session does not change the text.
