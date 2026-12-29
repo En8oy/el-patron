@@ -29,7 +29,7 @@ select ok(not has_schema_privilege('anon', 'private', 'usage'), 'anon cannot use
 -- The app listens to the account row, never to the synced tables.
 select ok(exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'accounts'), 'accounts is published to realtime');
 select is((select pubinsert and pubupdate and not pubdelete and not pubtruncate from pg_publication where pubname = 'supabase_realtime'), true, 'realtime broadcasts inserts and updates only');
-select is((select count(*)::int from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('tasks', 'schedules', 'routines', 'routine_entries', 'activations')), 0, 'the synced tables are not published to realtime');
+select is((select count(*)::int from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename in ('tasks', 'schedules', 'routines', 'routine_entries', 'activations', 'calendar_accounts', 'calendars', 'calendar_events', 'calendar_choices', 'event_choices')), 0, 'the synced tables are not published to realtime');
 
 set local role anon;
 select throws_ok($$select public.push_changes(4, '{}')$$, '42501', null, 'anon is refused by push_changes');
